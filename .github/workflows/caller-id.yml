@@ -84,6 +84,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash .github/scripts/caller-id.sh
 
+      - name: Pictures to the Test Lab bucket
+        if: always()
+        run: gcloud storage cp -r caller-id-out "gs://$PROJECT-test-lab/caller-id-${{ github.run_id }}-api${{ matrix.api }}/" || true
+
       - name: Pictures and logs
         if: always()
         uses: actions/upload-artifact@v4

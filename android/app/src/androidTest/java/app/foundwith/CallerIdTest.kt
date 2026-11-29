@@ -75,6 +75,7 @@ class CallerIdTest {
         try {
             assertTrue("overlay still allowed", waitUntil(5_000) { !RingPopup.canOverlay(context) })
             ready()
+            File(context.filesDir, "ring-d.ready").writeText("1")
             val manager = context.getSystemService(NotificationManager::class.java)
             val start = System.currentTimeMillis()
             fun ringing() = manager.activeNotifications.firstOrNull { it.tag == "ringing" }
@@ -97,7 +98,8 @@ class CallerIdTest {
         graph.store.ringCard = false
         try {
             ready()
-            assertTrue("a card showed though it's off", !waitUntil(15_000) { RingPopup.cardText() != null })
+            File(context.filesDir, "ring-e.ready").writeText("1")
+            assertTrue("a card showed though it's off", !waitUntil(20_000) { RingPopup.cardText() != null })
             seen("e")
         } finally {
             graph.store.ringCard = true
