@@ -23,7 +23,23 @@ import kotlinx.coroutines.launch
 class CallEndedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (!BuildConfig.CALL_LOG || intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
-        if (intent.getStringExtra(TelephonyManager.EXTRA_STATE) != TelephonyManager.EXTRA_STATE_IDLE) return
+        when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
+            // Ringing: caller ID while it rings (29 Nov 2026). Android sends this twice, once with the
+            // number (only to apps allowed the call log); RingPopup shows one card per call.
+            TelephonyManager.EXTRA_STATE_RINGING -> {
+                @Suppress("DEPRECATION")
+                val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
+                if (number.isNullOrBlank()) return
+                // Stay awake until the card has its answer (a few seconds at most).
+                val job = RingPopup.ringing(context, number) ?: return
+                val pending = goAsync()
+                job.invokeOnCompletion { pending.finish() }
+                return
+            }
+            TelephonyManager.EXTRA_STATE_OFFHOOK -> { RingPopup.gone(context); return }
+            TelephonyManager.EXTRA_STATE_IDLE -> RingPopup.gone(context)
+            else -> return
+        }
         val app = context.applicationContext
         val graph = app.graph
         if (!graph.auth.isSignedIn || !graph.store.syncEnabledHint || !graph.book.hasCallLogPermission()) return

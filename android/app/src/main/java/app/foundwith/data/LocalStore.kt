@@ -225,6 +225,14 @@ class LocalStore(context: Context) {
     var notifyOtherCalls: Boolean
         get() = prefs.getBoolean("n_other_calls", true)
         set(value) { prefs.edit().putBoolean("n_other_calls", value).apply() }
+    /** Caller ID: the card while the phone rings (29 Nov 2026). On unless switched off in Settings. */
+    var ringCard: Boolean
+        get() = prefs.getBoolean("ring_card", true)
+        set(value) { prefs.edit().putBoolean("ring_card", value).apply() }
+    /** The "See who knows the caller while it rings" banner was closed. */
+    var callerIdBannerClosed: Boolean
+        get() = prefs.getBoolean("caller_id_banner_closed", false)
+        set(value) { prefs.edit().putBoolean("caller_id_banner_closed", value).apply() }
     /** The "Get call notifications right after the call" banner was closed. */
     var phoneBannerClosed: Boolean
         get() = prefs.getBoolean("phone_banner_closed", false)

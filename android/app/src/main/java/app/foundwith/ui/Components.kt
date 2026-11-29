@@ -370,18 +370,18 @@ fun NumberRow(
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     e164: String? = null,
-    tag: (@Composable () -> Unit)? = null,
+    tag: app.foundwith.core.Level? = null,
 ) {
     val big = bigText()
     ListItem(
         modifier = rowClick(e164, onClick),
-        leadingContent = leading,
+        leadingContent = { LevelRing(tag) { leading() } },
         headlineContent = { NameText(name) },
         supportingContent = {
             Column {
                 Text(line, maxLines = if (big) 3 else 2, overflow = TextOverflow.Ellipsis)
                 if (sub != null) Text(sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (tag != null) Box(Modifier.padding(top = 4.dp)) { tag() }
+                if (tag != null) Box(Modifier.padding(top = 2.dp)) { LevelWord(tag) }
                 if (big && trailing != null) Box(Modifier.padding(top = 6.dp)) { trailing() }
             }
         },
@@ -406,14 +406,14 @@ fun InfoRow(
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     e164: String? = null,
-    tag: (@Composable () -> Unit)? = null,
+    tag: app.foundwith.core.Level? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().then(rowClick(e164, onClick))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        leading()
+        LevelRing(tag) { leading() }
         Spacer(Modifier.width(12.dp))
         val big = bigText()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -421,7 +421,7 @@ fun InfoRow(
             if (big) {
                 // Large text: the small line, the tag, the line and the button each get the full width.
                 if (sub != null) Text(sub, style = MaterialTheme.typography.labelMedium, color = subColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                tag?.invoke()
+                if (tag != null) LevelWord(tag)
                 if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = lineColor, fontWeight = FontWeight.SemiBold,
                     maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (trailing != null) Box(Modifier.padding(top = 4.dp)) { trailing() }
@@ -430,8 +430,8 @@ fun InfoRow(
             if (!big && (sub != null || tag != null)) Row(verticalAlignment = Alignment.CenterVertically) {
                 if (sub != null) Text(sub, style = MaterialTheme.typography.labelMedium, color = subColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
-                if (sub != null && tag != null) Spacer(Modifier.width(8.dp))
-                tag?.invoke()
+                if (sub != null && tag != null) Text(" · ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (tag != null) LevelWord(tag)
             }
             if (!big && line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = lineColor, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -996,9 +996,39 @@ fun LevelTag(level: app.foundwith.core.Level, modifier: Modifier = Modifier) {
     }
 }
 
-/** The tag on a list row: only Popular and Highly popular. */
-fun rowTag(total: Int?, lowerBound: Boolean = false): (@Composable () -> Unit)? =
-    total?.let { app.foundwith.core.Levels.rowTag(it, lowerBound) }?.let { level -> { LevelTag(level) } }
+/** A row's level, every level (Y, 29 Nov 2026: Not popular too), shown as a ring and a word. */
+fun rowTag(total: Int?, lowerBound: Boolean = false): app.foundwith.core.Level? =
+    total?.let { app.foundwith.core.Levels.of(it, lowerBound) }
+
+/** The ring colour for a level (option C, 29 Nov 2026): grey, blue, gold. */
+@Composable
+fun levelColour(level: app.foundwith.core.Level): Color = when (level) {
+    app.foundwith.core.Level.NOT_POPULAR -> MaterialTheme.colorScheme.outline
+    app.foundwith.core.Level.POPULAR -> MaterialTheme.colorScheme.primary
+    app.foundwith.core.Level.HIGHLY_POPULAR -> LevelGold
+}
+
+val LevelGold = Color(0xFFE0A526)
+
+/**
+ * A coloured ring round a photo or icon circle: thin grey for Not popular, blue for Popular, gold
+ * for Highly popular (Y, 29 Nov 2026, option C). Nothing when the level isn't known.
+ */
+@Composable
+fun LevelRing(level: app.foundwith.core.Level?, content: @Composable () -> Unit) {
+    if (level == null) { content(); return }
+    val width = if (level == app.foundwith.core.Level.NOT_POPULAR) 1.5.dp else 2.5.dp
+    Box(Modifier.border(width, levelColour(level), CircleShape).padding(3.dp), contentAlignment = Alignment.Center) { content() }
+}
+
+/** The level as a small word in its ring colour ("Popular"), on rows under the name. */
+@Composable
+fun LevelWord(level: app.foundwith.core.Level) {
+    val colour = if (level == app.foundwith.core.Level.HIGHLY_POPULAR) {
+        if (MaterialTheme.colorScheme.background.luminance() < 0.5f) LevelGold else Color(0xFF8A5A00)
+    } else if (level == app.foundwith.core.Level.POPULAR) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Text(level.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colour, maxLines = 1)
+}
 
 /**
  * Your own level, inside your number's card: just the tag and its short line (Y, 22 Nov: the bar,

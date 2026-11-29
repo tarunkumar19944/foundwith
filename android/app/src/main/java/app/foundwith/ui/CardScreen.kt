@@ -202,8 +202,17 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
 
         // Who it is.
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The photo with the level ring (Y, 29 Nov 2026, option C), when the count is known.
+            val level = card?.let { Levels.of(total, lowerBound) }
             if (saved || mine) {
-                Text(name.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LevelRing(level) { if (mine) MeAvatar(52.dp) else Avatar(e164, name.text, 52.dp) }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(name.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2)
+                        if (level != null) LevelWord(level)
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (mine) shown(e164) else "${shown(e164)} · In your contacts", color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f, fill = false).clickable { context.copyNumber(e164) })
@@ -214,10 +223,17 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
             } else {
                 CallBackLine(lastCall, e164)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(shown(e164), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f, fill = false).clickable { context.copyNumber(e164) })
-                    Spacer(Modifier.width(10.dp))
-                    CopyNumberButton(e164)
+                    LevelRing(level) { IconAvatar(Icons.Filled.Call, 52.dp) }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(shown(e164), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f, fill = false).clickable { context.copyNumber(e164) })
+                            Spacer(Modifier.width(10.dp))
+                            CopyNumberButton(e164)
+                        }
+                        if (level != null) LevelWord(level)
+                    }
                 }
                 Text("Not in your contacts", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when (name.source) {

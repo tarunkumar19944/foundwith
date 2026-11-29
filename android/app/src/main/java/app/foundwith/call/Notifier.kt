@@ -15,6 +15,7 @@ import app.foundwith.MainActivity
 import app.foundwith.R
 import app.foundwith.core.AfterCallNote
 import app.foundwith.core.Alert
+import app.foundwith.core.PhoneNumbers
 
 /**
  * WhoHas's notifications (22 Nov 2026). One Android channel per kind, so people can also quieten
@@ -139,6 +140,32 @@ class Notifier(private val context: Context) {
         builder.addAction(0, "Truecaller", action(ACTION_TRUECALLER, note.number))
         @Suppress("MissingPermission")
         runCatching { NotificationManagerCompat.from(context).notify(TAG_LAST_CALL, 1, builder.build()) }
+    }
+
+    /**
+     * Caller ID without "Display over other apps" (29 Nov 2026): who you know has the number, as a
+     * pop-up notification while the phone rings. Silent, so it never plays over the ringtone.
+     */
+    fun postRinging(e164: String, title: String, line: String?) {
+        if (!canPost()) return
+        val notification = NotificationCompat.Builder(context, CALLS_QUIET)
+            .setSmallIcon(R.drawable.ic_stat_found_with)
+            .setColor(ACCENT)
+            .setSubText("Calling now")
+            .setContentTitle(title)
+            .setContentText(line ?: PhoneNumbers.display(e164))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(90_000)
+            .build()
+        @Suppress("MissingPermission")
+        runCatching { NotificationManagerCompat.from(context).notify(TAG_RINGING, 1, notification) }
+    }
+
+    fun cancelRinging() {
+        runCatching { NotificationManagerCompat.from(context).cancel(TAG_RINGING, 1) }
     }
 
     /** A button on a notification: opens WhoHas's invisible [NumberActionActivity] with the number. */
@@ -290,6 +317,7 @@ class Notifier(private val context: Context) {
         const val CALLS_QUIET = "calls_other"
         const val LAST_CALL = "after_call"
         private const val TAG_LAST_CALL = "last_call"
+        private const val TAG_RINGING = "ringing"
         const val CHANGES = "number_changes"
         const val LEVEL = "level"
         const val JOINED = "friends_joined"

@@ -527,6 +527,8 @@ private fun Banners(graph: AppGraph, state: AppState, onFix: () -> Unit, onTurnO
                     onAllowPhone: () -> Unit) {
     val now = System.currentTimeMillis()
     var phoneClosed by remember { mutableStateOf(graph.store.phoneBannerClosed) }
+    var callerIdClosed by remember { mutableStateOf(graph.store.callerIdBannerClosed) }
+    val callerId = rememberCallerIdSetup()
     when {
         state.setup == Setup.READY && BuildConfig.CALL_LOG && graph.book.hasCallLogPermission() && (graph.store.notifyUnknownCalls || graph.store.notifyOtherCalls) &&
             graph.store.notifAsked && !graph.notifier.canPost() ->
@@ -538,6 +540,10 @@ private fun Banners(graph: AppGraph, state: AppState, onFix: () -> Unit, onTurnO
             !phoneClosed && graph.store.denials(Manifest.permission.READ_PHONE_STATE) == 0 ->
             Banner(Icons.Filled.Call, "Get call notifications right after the call", "Allow", onAction = onAllowPhone,
                 onClose = { phoneClosed = true; graph.store.phoneBannerClosed = true })
+        // Caller ID (29 Nov 2026): who you know has the number while it rings. Until set up or closed.
+        state.setup == Setup.READY && callerId.available && graph.book.hasCallLogPermission() && !callerId.ready && !callerIdClosed ->
+            Banner(Icons.Filled.Call, "See who knows the caller while it rings", "Set up", onAction = callerId.start,
+                onClose = { callerIdClosed = true; graph.store.callerIdBannerClosed = true })
     }
 }
 
@@ -986,12 +992,14 @@ private fun LazyListScope.callsTab(graph: AppGraph, state: AppState, marks: Map<
         val mark = call.e164?.let { marks[it] } ?: continue
         if (markedNumbers.add(mark.e164)) markedCalls[call.id] = mark
     }
-    state.calls.groupBy { dayHeading(it.at, now) }.forEach { (day, calls) ->
+    // Repeat calls from one number are one row, the latest; every call is inside the card
+    // (Y, 29 Nov 2026: no count on the row).
+    app.foundwith.core.CallGroups.group(state.calls).groupBy { dayHeading(it.latest.at, now) }.forEach { (day, groups) ->
         item(key = "day:$day") { SectionLabel(day) }
-        itemsIndexed(calls, key = { _, it -> "c:" + it.id }) { i, call ->
+        itemsIndexed(groups, key = { _, it -> "c:" + it.latest.id }) { i, group ->
             Column {
-                CallRow(state, call, markedCalls[call.id], onNumber)
-                if (i < calls.lastIndex) RowLine()
+                CallRow(state, group.latest, group.ids.firstNotNullOfOrNull { markedCalls[it] }, onNumber)
+                if (i < groups.lastIndex) RowLine()
             }
         }
     }

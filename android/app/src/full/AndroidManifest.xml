@@ -5,8 +5,20 @@
     <!-- Phone (24 Nov 2026): only to know at once when a call ends, so the after-call notification
          comes in a second or two. WhoHas never listens to or records calls. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Caller ID (29 Nov 2026): the small card over the ringing screen. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application>
+        <!-- Caller ID (29 Nov 2026): Android calls this when a call starts, if WhoHas is the caller ID
+             app. It never blocks a call; it shows who you know has the number. -->
+        <service
+            android:name="app.foundwith.call.WhoHasScreeningService"
+            android:permission="android.permission.BIND_SCREENING_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
         <receiver
             android:name="app.foundwith.call.CallEndedReceiver"
             android:exported="true">

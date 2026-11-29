@@ -83,6 +83,17 @@ class NotificationsTest {
     }
 
     @Test
+    fun whileItRingsWhoHasTellsQuietlyAndTheNoteGoesAfter() {
+        // Caller ID without "Display over other apps" (29 Nov 2026): a silent pop-up while it rings.
+        notifier.postRinging("+917760934418", "Known to Priya and Meena", "3 people on WhoHas · Not popular")
+        val ringing = posted().single()
+        assertEquals("calls_other", ringing.channelId)
+        assertEquals("Known to Priya and Meena", ringing.extras.getString("android.title"))
+        notifier.cancelRinging()
+        assertEquals(0, posted().size)
+    }
+
+    @Test
     fun aMissedCallHasCopyAndTruecallerButtons() {
         notifier.postCall(AfterCallNote(Alert.SOUND, "Missed call: +91 77609 34418", "Known to Priya and Meena", "+917760934418"))
         val n = posted().single()

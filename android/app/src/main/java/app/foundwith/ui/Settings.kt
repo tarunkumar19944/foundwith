@@ -189,6 +189,18 @@ fun NotificationsScreen(graph: AppGraph, onBack: () -> Unit, onFix: () -> Unit) 
             }
         }
         if (BuildConfig.CALL_LOG) {
+            // Caller ID (29 Nov 2026): the card while the phone rings.
+            val callerId = rememberCallerIdSetup()
+            var ring by remember { mutableStateOf(graph.store.ringCard) }
+            ToggleRow("Show who knows the caller while it rings",
+                if (callerId.ready || !callerId.available) "A small card over the ringing screen, before you pick up."
+                else "Needs two Android settings: caller ID app and display over other apps.", ring) {
+                ring = it; graph.store.ringCard = it
+                if (it && !callerId.ready && callerId.available) callerId.start()
+            }
+            if (ring && callerId.available && !callerId.ready) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = callerId.start) { Text("Set up caller ID") }
+            }
             ToggleRow("Calls from unknown numbers", "A missed call from a number not in your contacts, when someone has it. Pops up, with sound.", unknown) {
                 unknown = it; graph.store.notifyUnknownCalls = it
             }

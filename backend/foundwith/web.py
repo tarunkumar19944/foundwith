@@ -374,6 +374,8 @@ times, not call lengths and not recordings.</li>
 <li><b>Phone</b> (only in the version of the app that asks for it, after you allow it): used only on your phone, to know
 when a call ends so the after-call notification comes at once, and to call a number when you tap Call. Nothing from it
 is sent to WhoHas. WhoHas never listens to or records calls.</li>
+<li><b>Caller ID</b> (only if you set WhoHas as your caller ID app): while a call rings, the caller's number is checked
+the same way as after a call, to show which of your people have it. WhoHas never blocks, silences or answers a call.</li>
 <li><b>Numbers you search</b> and numbers WhoHas checks after a call, with the time.</li>
 <li><b>People you block</b>, numbers you hide, and reports you make.</li>
 <li><b>Numbers you tell about WhoHas</b> (Tell), so that person sees who told them when they join, and whether
