@@ -12,9 +12,19 @@ TEST=android/app/build/outputs/apk/androidTest/full/debug/app-full-debug-android
 adb install -r -g "$APK" && adb install -r -g "$TEST" || exit 1
 adb logcat -c
 
+# The emulator signs in as the Test Caller (+91 90000 00009), not the phones' account: the real
+# phones on Test Lab use that one and would overwrite this phone's contacts mid-test (30 Nov 2026).
+# The Test Caller keeps +91 90000 00077 saved, which the phone tests count on.
+adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
+RAW=$(adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id | tail -1 | sed 's/.*_id=\([0-9]*\).*/\1/' | tr -d '\r')
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW \
+  --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:"FW Test 77"
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW \
+  --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:+919000000077
+
 journey() {
   adb shell am instrument -w -e class "app.foundwith.PhoneJourneyTest#$1" \
-    -e fwCode "$FW_CODE" -e fwNumber 9000000010 "$RUN" | tee -a "$OUT/sign-in.log"
+    -e fwCode "$FW_CODE" -e fwNumber 9000000009 "$RUN" | tee -a "$OUT/sign-in.log"
 }
 journey step01_signsInWithTheTestNumber
 journey step02_allowsContactsAndCalls
@@ -47,11 +57,11 @@ ring() {   # step, number, how it ends (cancel or answer)
   adb emu gsm cancel "$number"
   sleep 5
 }
-ring a 9000000077 cancel
-ring b 9000000009 cancel
-ring c 9000000077 answer
-ring d 9000000077 cancel
-ring e 9000000077 cancel
+ring a 9000000078 cancel
+ring b 9000000010 cancel
+ring c 9000000078 answer
+ring d 9000000078 cancel
+ring e 9000000078 cancel
 
 wait $TEST_PID
 cat "$OUT/caller-id.log"

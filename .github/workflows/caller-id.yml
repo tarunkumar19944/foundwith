@@ -23,6 +23,11 @@ env:
   PROJECT: whohas-prod-515506
   API_URL: https://found-with-api-lg62ek6lma-el.a.run.app
 
+# One run at a time: the emulators share the Test Caller account.
+concurrency:
+  group: caller-id
+  cancel-in-progress: false
+
 jobs:
   emulator:
     if: github.repository == 'tarunkumar19944/foundwith'
@@ -56,7 +61,7 @@ jobs:
           gcloud secrets versions access latest --project=$PROJECT --secret=found-with-android-google-services > android/app/google-services.json
           gcloud secrets versions access latest --project=$PROJECT --secret=found-with-android-debug-keystore | base64 -d > "$RUNNER_TEMP/debug.keystore"
           gcloud secrets versions access latest --project=$PROJECT --secret=found-with-test-accounts > "$RUNNER_TEMP/live.json"
-          code=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['test_numbers']['+919000000010'])" "$RUNNER_TEMP/live.json")
+          code=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['test_numbers']['+919000000009'])" "$RUNNER_TEMP/live.json")
           echo "::add-mask::$code"
           echo "FW_CODE=$code" >> "$GITHUB_ENV"
 

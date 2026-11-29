@@ -51,7 +51,7 @@ class CallerIdTest {
 
     @Test
     fun b_aContactIsToldToo() {
-        addContact("FW Ring Contact", "+919000000009")
+        addContact("FW Ring Contact", "+919000000010")
         ready()
         val (title, _, ms) = cardWhileRinging("b")
         assertTrue("card said: $title", !title.startsWith("Checking") && !title.startsWith("Couldn't"))
