@@ -31,7 +31,7 @@ class CallEndedReceiver : BroadcastReceiver() {
                 val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
                 if (number.isNullOrBlank()) return
                 // Stay awake until the card has its answer (a few seconds at most).
-                val job = RingPopup.ringing(context, number) ?: return
+                val job = RingPopup.ringing(context, number, alreadyRinging = true) ?: return
                 val pending = goAsync()
                 job.invokeOnCompletion { pending.finish() }
                 return
