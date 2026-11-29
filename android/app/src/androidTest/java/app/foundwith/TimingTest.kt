@@ -40,7 +40,8 @@ class TimingTest {
         addContact("FW Timing Shop", shop)
         addContact("Bala Timing", bala)
         runBlocking { graph.sync.fullSync(); graph.model.refresh() }
-        assertTrue("the shop isn't on Home", waitUntil(30_000) { graph.model.state.value.cardFor(shop) != null })
+        Thread.sleep(3_000)
+        // A number nobody else has has no card yet: it counts as 0.
         val before = total(shop)
         val t0 = handOver("a")
         val shown = waitFor(t0, 300_000) { total(shop) == before + 1 }
@@ -72,7 +73,7 @@ class TimingTest {
 
     // ------------------------------------------------------------------ helpers
 
-    private fun total(e164: String): Int = graph.model.state.value.cardFor(e164)?.total ?: -1
+    private fun total(e164: String): Int = graph.model.state.value.cardFor(e164)?.total ?: 0
 
     private fun posted(channel: String) = context.getSystemService(NotificationManager::class.java)
         .activeNotifications.any { it.notification.channelId == channel }

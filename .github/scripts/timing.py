@@ -41,7 +41,7 @@ def main() -> None:
         u.clean_up()
         time.sleep(3)
         u = user(config)
-        u.join([])
+        u.join([{"number": "+919000000096", "name": "Timing Friend"}])   # joining means sharing contacts
     elif what == "clean":
         u.clean_up()
         return
