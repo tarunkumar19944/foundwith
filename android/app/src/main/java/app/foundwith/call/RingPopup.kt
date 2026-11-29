@@ -57,12 +57,13 @@ object RingPopup {
         val app = context.applicationContext
         val graph = app.graph
         val e164 = PhoneNumbers.normalise(raw) ?: return null
-        if (!graph.auth.isSignedIn || !graph.store.ringCard) return null
+        if (!graph.auth.isSignedIn || !graph.store.ringCard) { Log.i(TAG, "ringing: off or signed out"); return null }
         val now = System.currentTimeMillis()
         synchronized(this) {
             if (shownNumber == e164 && now - shownAt < 60_000) return null
             shownNumber = e164; shownAt = now
         }
+        Log.i(TAG, "ringing: card for a call, overlay=${canOverlay(app)}, callerId=${isCallerId(app)}")
         show(app, e164, "Checking who you know has it…", null)
         return graph.scope.launch {
             val text = try {
@@ -130,6 +131,7 @@ object RingPopup {
 
     private fun show(context: Context, e164: String, title: String, line: String?) {
         if (!canOverlay(context)) {
+            Log.i(TAG, "show: as a notification (can post: ${context.graph.notifier.canPost()})")
             context.graph.notifier.postRinging(e164, title, line)
             return
         }

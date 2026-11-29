@@ -59,5 +59,5 @@ for f in $(adb shell run-as $PKG ls files/ring-screens 2>/dev/null | tr -d '\r')
   adb exec-out run-as $PKG cat "files/ring-screens/$f" > "$OUT/$f"
 done
 adb logcat -d -s FoundWithRing FoundWithCallerIdTest FoundWithAfterCall > "$OUT/logcat.txt"
-grep -E "FoundWithCallerIdTest|FoundWithRing" "$OUT/logcat.txt" | tail -20
+grep -E "FoundWithCallerIdTest|FoundWithRing" "$OUT/logcat.txt" | tail -30
 grep -q "^OK (5 tests)" "$OUT/caller-id.log" || { echo "::error::caller ID test failed"; exit 1; }
