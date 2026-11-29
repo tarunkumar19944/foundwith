@@ -99,9 +99,7 @@ object RingPopup {
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val cb = object : android.telephony.TelephonyCallback(), android.telephony.TelephonyCallback.CallStateListener {
-                    override fun onCallStateChanged(state: Int) {
-                        if (state != android.telephony.TelephonyManager.CALL_STATE_RINGING) gone(context)
-                    }
+                    override fun onCallStateChanged(state: Int) = changed(context, state)
                 }
                 @Suppress("MissingPermission")
                 tm.registerTelephonyCallback(context.mainExecutor, cb)
@@ -110,9 +108,7 @@ object RingPopup {
                 @Suppress("DEPRECATION")
                 val listener = object : android.telephony.PhoneStateListener() {
                     @Deprecated("Deprecated in Java")
-                    override fun onCallStateChanged(state: Int, phoneNumber: String?) {
-                        if (state != android.telephony.TelephonyManager.CALL_STATE_RINGING) gone(context)
-                    }
+                    override fun onCallStateChanged(state: Int, phoneNumber: String?) = changed(context, state)
                 }
                 @Suppress("DEPRECATION")
                 tm.listen(listener, android.telephony.PhoneStateListener.LISTEN_CALL_STATE)
@@ -121,7 +117,19 @@ object RingPopup {
         }.onFailure { Log.w(TAG, "can't watch the call state", it) }
     }
 
+    /**
+     * Caller ID can start before the phone rings (Android asks WhoHas first), so "not ringing" counts
+     * only after it has rung: answered or ended.
+     */
+    private var sawRinging = false
+
+    private fun changed(context: Context, state: Int) {
+        if (state == android.telephony.TelephonyManager.CALL_STATE_RINGING) sawRinging = true
+        else if (sawRinging) gone(context)
+    }
+
     private fun stopWatching(context: Context) {
+        sawRinging = false
         val watch = stateWatch ?: return
         stateWatch = null
         val tm = context.getSystemService(android.telephony.TelephonyManager::class.java) ?: return
