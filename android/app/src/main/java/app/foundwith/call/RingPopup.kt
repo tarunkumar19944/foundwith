@@ -80,8 +80,15 @@ object RingPopup {
         }
     }
 
-    /** The phone is ringing right now (a late "ended" for an earlier call mustn't take this card). */
-    fun stillRinging(context: Context): Boolean = runCatching {
+    /**
+     * A late "ended" for the call before mustn't take a new card: the phone is ringing right now, or the
+     * card is only seconds old (caller ID starts just before the phone rings). A real quick hang-up is
+     * still caught at once by the call-state watch.
+     */
+    fun stillRinging(context: Context): Boolean =
+        (shownNumber != null && System.currentTimeMillis() - shownAt < 5_000) || ringingNow(context)
+
+    private fun ringingNow(context: Context): Boolean = runCatching {
         @Suppress("DEPRECATION", "MissingPermission")
         context.getSystemService(android.telephony.TelephonyManager::class.java).callState ==
             android.telephony.TelephonyManager.CALL_STATE_RINGING
