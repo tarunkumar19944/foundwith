@@ -88,6 +88,15 @@ object RingPopup {
         context.graph.notifier.cancelRinging()
     }
 
+    /** For the caller ID test: what the card over the ringing screen says now (title, line), or null. */
+    @androidx.annotation.VisibleForTesting
+    fun cardText(): Pair<String, String?>? {
+        val v = shown ?: return null
+        val title = v.findViewWithTag<TextView>("title")?.text?.toString() ?: return null
+        val line = v.findViewWithTag<TextView>("line")?.takeIf { it.visibility == View.VISIBLE }?.text?.toString()
+        return title to line
+    }
+
     private data class Words(val title: String, val line: String?)
 
     private suspend fun words(context: Context, e164: String): Words {

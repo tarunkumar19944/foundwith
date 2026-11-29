@@ -1,0 +1,165 @@
+package app.foundwith
+
+import android.app.NotificationManager
+import android.content.ContentProviderOperation
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
+import android.provider.ContactsContract
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.foundwith.call.RingPopup
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.FixMethodOrder
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import java.io.File
+
+/**
+ * Caller ID while the phone rings (Y, 29 Nov 2026, "test it thoroughly"). Runs on an emulator, where
+ * the workflow (caller-id.yml) makes real incoming calls with `adb emu gsm call`. The two take turns
+ * through files: this test writes `ring-<step>.ready` and waits; the workflow sees it, rings the
+ * phone, and when this test writes `ring-<step>.seen`, ends (or answers) the call.
+ *
+ * Needs the app signed in (the journey's first two steps run before this), WhoHas as the caller ID
+ * app, "Display over other apps" and Phone allowed (the workflow sets these with adb).
+ */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class CallerIdTest {
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context: Context get() = instrumentation.targetContext
+    private val graph get() = context.applicationContext.graph
+
+    @Test
+    fun a_unknownNumberShowsWhoKnowsItWhileItRings() {
+        ready()
+        assertTrue("WhoHas isn't the caller ID app", RingPopup.isCallerId(context))
+        val (title, line, ms) = cardWhileRinging("a")
+        assertTrue("card said: $title", title.startsWith("Known to") || title.startsWith("None of your people") ||
+            title.startsWith("No one else"))
+        assertTrue("the answer took $ms ms", ms < 8_000)
+        Log.i(TAG, "a: '$title' / '$line' in $ms ms")
+        seen("a")
+        assertTrue("the card stayed after the call ended", waitUntil(30_000) { RingPopup.cardText() == null })
+        shot("a-after")
+    }
+
+    @Test
+    fun b_aContactIsToldToo() {
+        addContact("FW Ring Contact", "+919000000009")
+        ready()
+        val (title, _, ms) = cardWhileRinging("b")
+        assertTrue("card said: $title", !title.startsWith("Checking") && !title.startsWith("Couldn't"))
+        assertTrue("the answer took $ms ms", ms < 8_000)
+        seen("b")
+        assertTrue("the card stayed after the call ended", waitUntil(30_000) { RingPopup.cardText() == null })
+    }
+
+    @Test
+    fun c_answeringTheCallTakesTheCardAway() {
+        ready()
+        cardWhileRinging("c")
+        seen("c")   // the workflow answers this one
+        assertTrue("the card stayed after the call was answered", waitUntil(20_000) { RingPopup.cardText() == null })
+        shot("c-answered")
+    }
+
+    @Test
+    fun d_withoutDisplayOverAppsItIsASilentNotification() {
+        shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW deny")
+        try {
+            assertTrue("overlay still allowed", waitUntil(5_000) { !RingPopup.canOverlay(context) })
+            ready()
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val start = System.currentTimeMillis()
+            fun ringing() = manager.activeNotifications.firstOrNull { it.tag == "ringing" }
+            assertTrue("no notification while it rang", waitUntil(60_000) {
+                ringing()?.notification?.extras?.getString("android.title")?.let { !it.startsWith("Checking") } == true
+            })
+            val n = ringing()!!.notification
+            Log.i(TAG, "d: '${n.extras.getString("android.title")}' in ${System.currentTimeMillis() - start} ms")
+            assertTrue("the ringing note must be silent", n.channelId == "calls_other")
+            shot("d-notification")
+            seen("d")
+            assertTrue("the note stayed after the call", waitUntil(30_000) { ringing() == null })
+        } finally {
+            shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow")
+        }
+    }
+
+    @Test
+    fun e_switchedOffInSettingsShowsNothing() {
+        graph.store.ringCard = false
+        try {
+            ready()
+            assertTrue("a card showed though it's off", !waitUntil(15_000) { RingPopup.cardText() != null })
+            seen("e")
+        } finally {
+            graph.store.ringCard = true
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private fun ready() {
+        assumeTrue("not signed in", graph.auth.isSignedIn)
+    }
+
+    /** Tells the workflow to ring, then waits for the card and its answer: (title, line, ms from card to answer). */
+    private fun cardWhileRinging(step: String): Triple<String, String?, Long> {
+        File(context.filesDir, "ring-$step.ready").writeText("1")
+        assertTrue("no card while it rang", waitUntil(90_000) { RingPopup.cardText() != null })
+        val start = System.currentTimeMillis()
+        shot("$step-ringing")
+        assertTrue("the card never got its answer: ${RingPopup.cardText()}", waitUntil(15_000) {
+            RingPopup.cardText()?.first?.startsWith("Checking") == false
+        })
+        val ms = System.currentTimeMillis() - start
+        shot("$step-answer")
+        val text = RingPopup.cardText()
+        assertNotNull(text)
+        return Triple(text!!.first, text.second, ms)
+    }
+
+    private fun seen(step: String) = File(context.filesDir, "ring-$step.seen").writeText("1")
+
+    private fun waitUntil(ms: Long, check: () -> Boolean): Boolean {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) {
+            if (runCatching(check).getOrDefault(false)) return true
+            Thread.sleep(200)
+        }
+        return false
+    }
+
+    private fun shot(name: String) = runCatching {
+        val bitmap: Bitmap = instrumentation.uiAutomation.takeScreenshot() ?: return@runCatching
+        val dir = File(context.filesDir, "ring-screens").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
+    private fun shell(command: String): String = runCatching {
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { String(it.readBytes()) }
+    }.getOrDefault("")
+
+    private fun addContact(name: String, number: String) {
+        val ops = arrayListOf(
+            ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null).withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null).build(),
+            ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI).withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name).build(),
+            ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI).withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, number).build(),
+        )
+        runCatching { context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops) }
+    }
+
+    private companion object { const val TAG = "FoundWithCallerIdTest" }
+}
