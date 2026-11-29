@@ -110,6 +110,10 @@ class CallerIdTest {
 
     private fun ready() {
         assumeTrue("not signed in", graph.auth.isSignedIn)
+        // Each step starts with no card and no ringing note from the one before.
+        assertTrue("the phone is still ringing from the last step", waitUntil(30_000) { !RingPopup.stillRinging(context) })
+        RingPopup.gone(context)
+        waitUntil(5_000) { RingPopup.cardText() == null }
     }
 
     /** Tells the workflow to ring, then waits for the card and its answer: (title, line, ms from card to answer). */

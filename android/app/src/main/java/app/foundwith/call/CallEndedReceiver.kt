@@ -36,8 +36,10 @@ class CallEndedReceiver : BroadcastReceiver() {
                 job.invokeOnCompletion { pending.finish() }
                 return
             }
-            TelephonyManager.EXTRA_STATE_OFFHOOK -> { RingPopup.gone(context); return }
-            TelephonyManager.EXTRA_STATE_IDLE -> RingPopup.gone(context)
+            // Android can hand over "ended" for a call late, after the next one started ringing: then
+            // the phone is ringing now, and that card stays (29 Nov 2026, the emulator test).
+            TelephonyManager.EXTRA_STATE_OFFHOOK -> { if (!RingPopup.stillRinging(context)) RingPopup.gone(context); return }
+            TelephonyManager.EXTRA_STATE_IDLE -> if (!RingPopup.stillRinging(context)) RingPopup.gone(context)
             else -> return
         }
         val app = context.applicationContext

@@ -78,6 +78,13 @@ object RingPopup {
         }
     }
 
+    /** The phone is ringing right now (a late "ended" for an earlier call mustn't take this card). */
+    fun stillRinging(context: Context): Boolean = runCatching {
+        @Suppress("DEPRECATION", "MissingPermission")
+        context.getSystemService(android.telephony.TelephonyManager::class.java).callState ==
+            android.telephony.TelephonyManager.CALL_STATE_RINGING
+    }.getOrDefault(false)
+
     /** The call was answered or ended. */
     fun gone(context: Context) {
         synchronized(this) { shownNumber = null }
@@ -149,6 +156,8 @@ object RingPopup {
                 }
                 wm.addView(view, params)
                 shown = view
+                // Never stuck: if no "answered" or "ended" comes, the card goes by itself.
+                main.postDelayed({ if (shown === view) gone(context) }, 120_000)
             }.onFailure { Log.w(TAG, "couldn't show the ringing card", it); context.graph.notifier.postRinging(e164, title, line) }
         }
     }
