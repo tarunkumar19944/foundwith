@@ -65,6 +65,7 @@ object RingPopup {
         }
         Log.i(TAG, "ringing: card for a call, overlay=${canOverlay(app)}, callerId=${isCallerId(app)}")
         show(app, e164, "Checking who you know has it…", null)
+        main.post { watchCallState(app) }
         return graph.scope.launch {
             val text = try {
                 withTimeout(6_000) { words(app, e164) }
@@ -86,12 +87,58 @@ object RingPopup {
             android.telephony.TelephonyManager.CALL_STATE_RINGING
     }.getOrDefault(false)
 
+    /**
+     * While a card is up, the phone's call state straight from Android: "answered" and "ended" come
+     * at once this way, where the broadcast can come many seconds late (29 Nov 2026, Android 13 test).
+     */
+    private var stateWatch: Any? = null
+
+    private fun watchCallState(context: Context) {
+        if (stateWatch != null) return
+        val tm = context.getSystemService(android.telephony.TelephonyManager::class.java) ?: return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val cb = object : android.telephony.TelephonyCallback(), android.telephony.TelephonyCallback.CallStateListener {
+                    override fun onCallStateChanged(state: Int) {
+                        if (state != android.telephony.TelephonyManager.CALL_STATE_RINGING) gone(context)
+                    }
+                }
+                @Suppress("MissingPermission")
+                tm.registerTelephonyCallback(context.mainExecutor, cb)
+                stateWatch = cb
+            } else {
+                @Suppress("DEPRECATION")
+                val listener = object : android.telephony.PhoneStateListener() {
+                    @Deprecated("Deprecated in Java")
+                    override fun onCallStateChanged(state: Int, phoneNumber: String?) {
+                        if (state != android.telephony.TelephonyManager.CALL_STATE_RINGING) gone(context)
+                    }
+                }
+                @Suppress("DEPRECATION")
+                tm.listen(listener, android.telephony.PhoneStateListener.LISTEN_CALL_STATE)
+                stateWatch = listener
+            }
+        }.onFailure { Log.w(TAG, "can't watch the call state", it) }
+    }
+
+    private fun stopWatching(context: Context) {
+        val watch = stateWatch ?: return
+        stateWatch = null
+        val tm = context.getSystemService(android.telephony.TelephonyManager::class.java) ?: return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && watch is android.telephony.TelephonyCallback) tm.unregisterTelephonyCallback(watch)
+            else @Suppress("DEPRECATION") if (watch is android.telephony.PhoneStateListener)
+                tm.listen(watch, android.telephony.PhoneStateListener.LISTEN_NONE)
+        }
+    }
+
     /** The call was answered or ended. */
     fun gone(context: Context) {
         synchronized(this) { shownNumber = null }
         main.post {
             shown?.let { v -> runCatching { (context.applicationContext.getSystemService(WindowManager::class.java)).removeView(v) } }
             shown = null
+            stopWatching(context.applicationContext)
         }
         context.graph.notifier.cancelRinging()
     }
