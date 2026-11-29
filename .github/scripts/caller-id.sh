@@ -19,7 +19,12 @@ journey() {
 journey step01_signsInWithTheTestNumber
 journey step02_allowsContactsAndCalls
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/journey" >/dev/null 2>&1
-grep -q "FAILURES" "$OUT/sign-in.log" && { echo "::error::sign-in failed"; adb exec-out screencap -p > "$OUT/sign-in-failed.png"; exit 1; }
+if grep -q "FAILURES" "$OUT/sign-in.log"; then
+  echo "::error::sign-in failed"; adb exec-out screencap -p > "$OUT/sign-in-failed.png"
+  adb logcat -d -b crash > "$OUT/crash.txt"; adb logcat -d -t 400 > "$OUT/logcat-tail.txt"
+  head -40 "$OUT/crash.txt"; grep -iE "FATAL|AndroidRuntime|FirebaseAuth|GooglePlayServices|play services" "$OUT/logcat-tail.txt" | head -20
+  exit 1
+fi
 
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell cmd role add-role-holder android.app.role.CALL_SCREENING $PKG

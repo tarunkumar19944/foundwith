@@ -114,7 +114,8 @@ object RingPopup {
             names.isNotEmpty() -> Words(HolderText.knownTo(names, result.total, result.totalIsLowerBound),
                 "${HolderText.count(result.total, result.totalIsLowerBound)} on WhoHas · $level")
             result.total > 0 -> Words("None of your people have this number",
-                "${HolderText.count(result.total, result.totalIsLowerBound)} on WhoHas have it · $level")
+                "${HolderText.count(result.total, result.totalIsLowerBound)} on WhoHas " +
+                    (if (result.total == 1 && !result.totalIsLowerBound) "has" else "have") + " it · $level")
             saved -> Words("No one else on WhoHas has this number", null)
             else -> Words("None of your people have this number", "Be careful if they ask for money or an OTP")
         }
@@ -141,7 +142,11 @@ object RingPopup {
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT,
-                ).apply { gravity = Gravity.TOP; y = dp(context, 90) }
+                ).apply {
+                    // The middle of the screen: clear of the incoming-call banner at the top (unlocked)
+                    // and of Answer / Decline at the bottom (locked), on every phone (29 Nov 2026).
+                    gravity = Gravity.TOP; y = (context.resources.displayMetrics.heightPixels * 0.36f).toInt()
+                }
                 wm.addView(view, params)
                 shown = view
             }.onFailure { Log.w(TAG, "couldn't show the ringing card", it); context.graph.notifier.postRinging(e164, title, line) }
