@@ -84,7 +84,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/caller-id.sh
+          script: LIVE_JSON=$RUNNER_TEMP/live.json RUN_TIMING=${{ matrix.api == 34 && '1' || '0' }} bash .github/scripts/caller-id.sh
 
       - name: Pictures to the Test Lab bucket
         if: always()

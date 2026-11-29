@@ -62,7 +62,12 @@ adb logcat -d -s FoundWithRing FoundWithCallerIdTest FoundWithAfterCall > "$OUT/
 grep -E "FoundWithCallerIdTest|FoundWithRing" "$OUT/logcat.txt" | tail -30
 CALLER_OK=1; grep -q "^OK (5 tests)" "$OUT/caller-id.log" || CALLER_OK=0
 
-# ---- Timing (30 Nov 2026): how fast real changes on the server reach the phone.
+# ---- Timing (30 Nov 2026): how fast real changes on the server reach the phone. One emulator
+# only: they share the phones' account, so two at once would see each other's changes.
+if [ "${RUN_TIMING:-0}" != 1 ]; then
+  [ "$CALLER_OK" = 1 ] || { echo "::error::caller ID test failed"; exit 1; }
+  exit 0
+fi
 python3 .github/scripts/timing.py "$LIVE_JSON" prep >/dev/null || echo "::warning::timing prep failed"
 adb shell am instrument -w -e class app.foundwith.TimingTest "$RUN" > "$OUT/timing.log" 2>&1 &
 TIMING_PID=$!
