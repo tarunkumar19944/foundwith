@@ -12,6 +12,8 @@ on:
       - "android/app/src/full/AndroidManifest.xml"
       - ".github/workflows/caller-id.yml"
       - ".github/scripts/caller-id.sh"
+      - ".github/scripts/timing.py"
+      - "android/app/src/androidTest/java/app/foundwith/TimingTest.kt"
 
 permissions:
   contents: read
@@ -82,7 +84,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash .github/scripts/caller-id.sh
+          script: LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/caller-id.sh
 
       - name: Pictures to the Test Lab bucket
         if: always()

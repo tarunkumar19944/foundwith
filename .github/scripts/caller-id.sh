@@ -60,4 +60,25 @@ for f in $(adb shell run-as $PKG ls files/ring-screens 2>/dev/null | tr -d '\r')
 done
 adb logcat -d -s FoundWithRing FoundWithCallerIdTest FoundWithAfterCall > "$OUT/logcat.txt"
 grep -E "FoundWithCallerIdTest|FoundWithRing" "$OUT/logcat.txt" | tail -30
-grep -q "^OK (5 tests)" "$OUT/caller-id.log" || { echo "::error::caller ID test failed"; exit 1; }
+CALLER_OK=1; grep -q "^OK (5 tests)" "$OUT/caller-id.log" || CALLER_OK=0
+
+# ---- Timing (30 Nov 2026): how fast real changes on the server reach the phone.
+python3 .github/scripts/timing.py "$LIVE_JSON" prep >/dev/null || echo "::warning::timing prep failed"
+adb shell am instrument -w -e class app.foundwith.TimingTest "$RUN" > "$OUT/timing.log" 2>&1 &
+TIMING_PID=$!
+change() {   # step, what Bala does
+  if ! wait_for "time-$1.ready" 300; then echo "::warning::timing step $1 never got ready"; return; fi
+  t0=$(python3 .github/scripts/timing.py "$LIVE_JSON" "$2")
+  echo "== timing $1: $2 at $t0"
+  adb shell run-as $PKG sh -c "'echo $t0 > files/time-$1.t0'"
+}
+change a save
+change b remove
+change c rejoin
+wait $TIMING_PID
+python3 .github/scripts/timing.py "$LIVE_JSON" clean >/dev/null
+cat "$OUT/timing.log" | grep -E "OK|FAIL|Assertion" | head
+echo "---- timings"
+adb shell run-as $PKG cat files/timing.txt | tee "$OUT/timing.txt"
+[ "$CALLER_OK" = 1 ] || { echo "::error::caller ID test failed"; exit 1; }
+grep -q "^OK (3 tests)" "$OUT/timing.log" || { echo "::error::timing test failed"; exit 1; }
