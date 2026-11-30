@@ -156,6 +156,9 @@ class LocalStore(context: Context) {
         get() = prefs.getLong("contacts_tab_seen", 0L)
         set(value) { prefs.edit().putLong("contacts_tab_seen", value).apply() }
 
+    /** Updates was opened at least once since signing in (30 Nov 2026): before that, its red count is the total. */
+    val updatesEverOpened: Boolean get() = prefs.getLong("updates_seen", 0L) > 0L
+
     var updatesSeenAt: Long
         get() = prefs.getLong("updates_seen", 0L).takeIf { it > 0 } ?: lastOpenedAt
         set(value) { prefs.edit().putLong("updates_seen", value).apply() }

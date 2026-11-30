@@ -332,7 +332,8 @@ fun HomeScreen(
                         modifier = Modifier.semantics { if (inContacts > 0) stateDescription = "$inContacts new" },
                         icon = { TabBadge(if (tab == Tab.CONTACTS) 0 else inContacts) { Icon(Icons.Filled.Person, contentDescription = null) } })
                     // Someone not on this phone who joined with your link has no row of their own, only the note on top of Updates.
-                    val unseen = if (tab == Tab.UPDATES) 0 else UpdatesOrder.newSince(updates, state.updatesSeenAt, state.seenNumbers).size +
+                    // Before Updates was ever opened, the count is every update (Y, 30 Nov 2026): "18 waiting for you".
+                    val unseen = if (tab == Tab.UPDATES) 0 else if (state.updatesFirstTime) updates.size else UpdatesOrder.newSince(updates, state.updatesSeenAt, state.seenNumbers).size +
                         state.linkJoins().count { it.e164 == null && state.updatesSeenAt > 0 && (it.at ?: 0L) > state.updatesSeenAt }
                     NavigationBarItem(selected = tab == Tab.UPDATES, onClick = { pick(Tab.UPDATES) }, label = { Text("Updates", maxLines = 1, softWrap = false) }, colors = tabColors,
                         modifier = Modifier.semantics { if (unseen > 0) stateDescription = "$unseen new" },

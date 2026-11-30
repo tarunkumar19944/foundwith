@@ -62,6 +62,8 @@ data class AppState(
     val updatesSeenAt: Long = 0L,
     /** The last refresh reached the server but failed (30 Nov 2026): "Live" turns grey with when it last updated. */
     val refreshFailed: Boolean = false,
+    /** Updates never opened yet (Y, 30 Nov 2026): its red count is every update, and all of them are New. */
+    val updatesFirstTime: Boolean = false,
     val callsTabSeenAt: Long = 0L,
     val contactsTabSeenAt: Long = 0L,
     /** When each number's card was last opened: its change is no longer marked new (23 Nov 2026). */
@@ -118,6 +120,7 @@ class AppModel(private val graph: AppGraph) {
                 lateCalls = lateAt.count { t -> t >= weekAgo },
                 dotsSince = store.updatesSeenAt,
                 updatesSeenAt = store.updatesSeenAt,
+                updatesFirstTime = !store.updatesEverOpened,
                 callsTabSeenAt = store.callsTabSeenAt,
                 contactsTabSeenAt = store.contactsTabSeenAt,
                 seenNumbers = store.seenNumbers(),
@@ -292,9 +295,17 @@ class AppModel(private val graph: AppGraph) {
     }
 
     fun openedUpdates(now: Long = System.currentTimeMillis()) {
-        val before = store.updatesSeenAt
+        val first = !store.updatesEverOpened
+        // The first time, every row is New (marked since the start), and Call log and Contacts start
+        // counting from now, so they don't light up with the same rows (Y, 30 Nov 2026).
+        val before = if (first) 1L else store.updatesSeenAt
         store.updatesSeenAt = now
-        _state.update { it.copy(dotsSince = before, updatesSeenAt = now) }
+        if (first) { store.callsTabSeenAt = now; store.contactsTabSeenAt = now }
+        _state.update {
+            it.copy(dotsSince = before, updatesSeenAt = now, updatesFirstTime = false,
+                callsTabSeenAt = if (first) now else it.callsTabSeenAt,
+                contactsTabSeenAt = if (first) now else it.contactsTabSeenAt)
+        }
     }
 
     /**
