@@ -37,6 +37,8 @@ if grep -q "FAILURES" "$OUT/sign-in.log"; then
 fi
 
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
+has() { adb shell run-as $PKG ls "files/$1" >/dev/null 2>&1; }
+wait_for() { local f=$1 secs=$2; for _ in $(seq 1 "$secs"); do has "$f" && return 0; sleep 1; done; return 1; }
 if [ "${ONLY_TIMING:-0}" = 1 ]; then CALLER_OK=1; else
 adb shell cmd role add-role-holder android.app.role.CALL_SCREENING $PKG
 echo "Caller ID app: $(adb shell cmd role get-role-holders android.app.role.CALL_SCREENING)"
@@ -44,8 +46,6 @@ echo "Caller ID app: $(adb shell cmd role get-role-holders android.app.role.CALL
 adb shell am instrument -w -e class app.foundwith.CallerIdTest "$RUN" > "$OUT/caller-id.log" 2>&1 &
 TEST_PID=$!
 
-has() { adb shell run-as $PKG ls "files/$1" >/dev/null 2>&1; }
-wait_for() { local f=$1 secs=$2; for _ in $(seq 1 "$secs"); do has "$f" && return 0; sleep 1; done; return 1; }
 
 ring() {   # step, number, how it ends (cancel or answer)
   local step=$1 number=$2 end=$3
