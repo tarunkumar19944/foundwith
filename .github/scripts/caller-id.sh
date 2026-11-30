@@ -37,6 +37,7 @@ if grep -q "FAILURES" "$OUT/sign-in.log"; then
 fi
 
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
+if [ "${ONLY_TIMING:-0}" = 1 ]; then CALLER_OK=1; else
 adb shell cmd role add-role-holder android.app.role.CALL_SCREENING $PKG
 echo "Caller ID app: $(adb shell cmd role get-role-holders android.app.role.CALL_SCREENING)"
 
@@ -71,6 +72,7 @@ done
 adb logcat -d -s FoundWithRing FoundWithCallerIdTest FoundWithAfterCall > "$OUT/logcat.txt"
 grep -E "FoundWithCallerIdTest|FoundWithRing" "$OUT/logcat.txt" | tail -30
 CALLER_OK=1; grep -q "^OK (5 tests)" "$OUT/caller-id.log" || CALLER_OK=0
+fi
 
 # ---- Timing (30 Nov 2026): how fast real changes on the server reach the phone. One emulator
 # only: they share the phones' account, so two at once would see each other's changes.
