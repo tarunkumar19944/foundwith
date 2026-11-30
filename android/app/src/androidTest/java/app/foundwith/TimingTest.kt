@@ -35,19 +35,23 @@ class TimingTest {
     private val bala = "+919000000003"
 
     @Test
-    fun a_aNewHolderShowsOnThePhone() {
+    fun a_aContactJoinsWithANumberYouHave() {
         assumeTrue("not signed in", graph.auth.isSignedIn)
         addContact("FW Timing Shop", shop)
         addContact("Bala Timing", bala)
         runBlocking { graph.sync.fullSync(); graph.model.refresh() }
-        Thread.sleep(3_000)
-        // A number nobody else has has no card yet: it counts as 0.
-        val before = total(shop)
+        Thread.sleep(5_000)
+        runBlocking { graph.model.refresh() }
+        val before = total(shop)                      // a number nobody else has has no card: 0
         val t0 = handOver("a")
-        val shown = waitFor(t0, 300_000) { total(shop) == before + 1 }
-        val noted = waitFor(t0, 60_000) { posted("number_changes") }
-        record("a", "new holder: on the phone ${secs(shown)}, notification ${secs(noted)} (count $before -> ${total(shop)})")
+        val shown = waitFor(t0, 180_000) { total(shop) == before + 1 }
+        val joined = waitFor(t0, 60_000) { posted("friends_joined") }
+        val changed = waitFor(t0, 60_000) { posted("number_changes") }
+        record("a", "Bala joined with the shop saved: count on the phone ${secs(shown)}, joined note ${secs(joined)}, " +
+            "change note ${secs(changed)} (count $before -> ${total(shop)})")
         assertTrue("the new holder never reached the phone", shown != null)
+        assertTrue("the join was never told", joined != null)
+        assertTrue("the first holder (0 -> 1) wasn't told as a change", changed != null)
     }
 
     @Test
@@ -55,20 +59,21 @@ class TimingTest {
         assumeTrue("not signed in", graph.auth.isSignedIn)
         val before = total(shop)
         val t0 = handOver("b")
-        val shown = waitFor(t0, 300_000) { total(shop) == before - 1 }
+        val shown = waitFor(t0, 180_000) { total(shop) == before - 1 }
         record("b", "holder removed: on the phone ${secs(shown)} (count $before -> ${total(shop)})")
         assertTrue("the removal never reached the phone", shown != null)
+        assertTrue("the removal took over 75 s", shown!! < 75_000)
     }
 
     @Test
-    fun c_aContactJoiningIsToldAtOnce() {
+    fun c_aChangeSoonAfterAnotherStillComesFast() {
         assumeTrue("not signed in", graph.auth.isSignedIn)
-        clearNotifications()
+        val before = total(shop)
         val t0 = handOver("c")
-        val noted = waitFor(t0, 180_000) { posted("friends_joined") }
-        val shown = waitFor(t0, 60_000) { graph.model.state.value.changes.joined.isNotEmpty() }
-        record("c", "contact joined: notification ${secs(noted)}, in Updates ${secs(shown)}")
-        assertTrue("the join was never told", noted != null)
+        val shown = waitFor(t0, 180_000) { total(shop) == before + 1 }
+        record("c", "added back right after: on the phone ${secs(shown)} (count $before -> ${total(shop)})")
+        assertTrue("the change never reached the phone", shown != null)
+        assertTrue("the change took over 100 s", shown!! < 100_000)
     }
 
     // ------------------------------------------------------------------ helpers

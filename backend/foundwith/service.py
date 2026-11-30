@@ -607,8 +607,9 @@ class Service:
         except Exception:  # noqa: BLE001
             log.warning("could not queue live updates", exc_info=True, extra={"event": "push_queue_failed"})
             return
-        if joined:
-            await self._push_now()
+        # Sent now, not at the next minute's run (30 Nov 2026, the timing test: a removal took 105 s).
+        # Someone pushed in the last cards_push_gap_s still waits for the gap, then the next run.
+        await self._push_now()
 
     async def _push_now(self) -> None:
         """Best effort, at most a few seconds: what isn't sent now goes at the next minute's dispatch."""

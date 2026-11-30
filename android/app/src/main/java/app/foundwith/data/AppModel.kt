@@ -363,10 +363,11 @@ class AppModel(private val graph: AppGraph) {
                 .associate { card -> card.ref to card.known.map { it.id }.toSet() }
             val members = circle?.memberRefs?.toSet()
             val old = store.changeLog()
-            val updated = Changes.update(old ?: ChangeLog(), totals, System.currentTimeMillis(),
-                first = first || old == null, members = members, known = known, linkJoined = circle?.invite?.joinedRefs?.toSet())
-            store.saveChangeLog(updated)
             val index = store.index()
+            val updated = Changes.update(old ?: ChangeLog(), totals, System.currentTimeMillis(),
+                first = first || old == null, members = members, known = known, linkJoined = circle?.invite?.joinedRefs?.toSet(),
+                tracked = index.byRef.keys)
+            store.saveChangeLog(updated)
             // Someone joined with your link: told on its own (it names the link), so not again as "joined WhoHas".
             val newLinks = updated.linked.keys - old?.linked?.keys.orEmpty()
             if (newLinks.isNotEmpty()) notifyLinkJoins(newLinks, mine, index)

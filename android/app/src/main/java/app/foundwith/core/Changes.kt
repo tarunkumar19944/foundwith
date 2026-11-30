@@ -23,6 +23,11 @@ data class ChangeLog(
     val linkRefs: Set<String>? = null,
     /** People who joined with the viewer's link: ref -> when it was noticed. Kept a week. */
     val linked: Map<String, Long> = emptyMap(),
+    /**
+     * Refs of all the viewer's numbers as last seen, with or without a card (30 Nov 2026): a number
+     * nobody had has no card, so when its first holder comes, 0 -> 1 is a change, not a new card.
+     */
+    val tracked: Set<String>? = null,
 )
 
 /**
@@ -45,11 +50,14 @@ object Changes {
         members: Set<String>? = null,
         known: Map<String, Set<String>>? = null,
         linkJoined: Set<String>? = null,
+        tracked: Set<String>? = null,
     ): ChangeLog {
-        if (first) return ChangeLog(totals, emptyMap(), members, emptyMap(), known, emptyMap(), linkJoined, emptyMap())
+        if (first) return ChangeLog(totals, emptyMap(), members, emptyMap(), known, emptyMap(), linkJoined, emptyMap(), tracked)
         val changes = log.changes.filterValues { now - it.at <= KEEP_MS }.toMutableMap()
         for ((ref, total) in totals) {
-            val before = log.baseline[ref] ?: continue          // a new card isn't "more people"
+            // A new card isn't "more people", unless the number was already the viewer's with nobody
+            // else having it: then its first holder is news (0 -> 1).
+            val before = log.baseline[ref] ?: (if (log.tracked?.contains(ref) == true) 0 else continue)
             val earlier = changes[ref]
             if (total > before) {
                 changes[ref] = CountChange(ref, earlier?.before ?: before, total, now)
@@ -79,7 +87,8 @@ object Changes {
         // People who joined with your link since last time. The first time the list is known, it is only the baseline.
         val linked = log.linked.filterValues { now - it <= KEEP_MS }.toMutableMap()
         if (linkJoined != null && log.linkRefs != null) for (ref in linkJoined - log.linkRefs) linked[ref] = now
-        return ChangeLog(totals, changes, members ?: log.members, joined, known ?: log.known, gains, linkJoined ?: log.linkRefs, linked)
+        return ChangeLog(totals, changes, members ?: log.members, joined, known ?: log.known, gains, linkJoined ?: log.linkRefs, linked,
+            tracked ?: log.tracked)
     }
 
     /** Whether a change happened on the same day as [now] (for the green "Today" line). */

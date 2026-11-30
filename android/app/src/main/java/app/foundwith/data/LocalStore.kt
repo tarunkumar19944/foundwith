@@ -42,6 +42,7 @@ private data class ChangeFile(
     val gains: List<GainRow> = emptyList(),
     @SerialName("link_refs") val linkRefs: List<String>? = null,
     val linked: Map<String, Long> = emptyMap(),
+    val tracked: List<String>? = null,
 )
 
 @Serializable
@@ -327,6 +328,7 @@ class LocalStore(context: Context) {
             file.gains.associate { it.ref to KnownGain(it.ref, it.ids, it.at) },
             file.linkRefs?.toSet(),
             file.linked,
+            file.tracked?.toSet(),
         )
     }
 
@@ -340,6 +342,7 @@ class LocalStore(context: Context) {
             value.gains.values.map { GainRow(it.ref, it.ids, it.at) },
             value.linkRefs?.toList(),
             value.linked,
+            value.tracked?.toList(),
         ))
 
     // ---------------------------------------------------------------- after calls

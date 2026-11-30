@@ -96,4 +96,20 @@ class SearchAndChangesTest {
         assertEquals(emptyMap<String, Long>(), old.joined)
         assertEquals(emptyMap<String, KnownGain>(), old.gains)
     }
+
+    @Test
+    fun theFirstPersonToHaveANumberYouHaveIsAChange() {
+        // 30 Nov 2026, the timing test: a number nobody else had has no card, so its first holder
+        // was taken as "a new card" and nobody was told. Numbers the phone already had are tracked.
+        val t = 1_000_000L
+        val start = Changes.update(ChangeLog(), mapOf("r1" to 3), t, first = true, tracked = setOf("r1", "shop"))
+        val next = Changes.update(start, mapOf("r1" to 3, "shop" to 1), t + 60_000, tracked = setOf("r1", "shop", "new"))
+        assertEquals(CountChange("shop", 0, 1, t + 60_000), next.changes["shop"])
+        // A number just saved on the phone, with a card from the start, is new, not a change.
+        val after = Changes.update(next, mapOf("r1" to 3, "shop" to 1, "fresh" to 4), t + 120_000, tracked = setOf("r1", "shop", "new", "fresh"))
+        assertEquals(null, after.changes["fresh"])
+        // A tracked number with nobody: its first holder later is a change too.
+        val later = Changes.update(after, mapOf("r1" to 3, "shop" to 1, "fresh" to 4, "new" to 2), t + 180_000)
+        assertEquals(CountChange("new", 0, 2, t + 180_000), later.changes["new"])
+    }
 }

@@ -89,9 +89,9 @@ change() {   # step, what Bala does
   echo "== timing $1: $2 at $t0"
   adb shell run-as $PKG sh -c "'echo $t0 > files/time-$1.t0'"
 }
-change a save
+change a join
 change b remove
-change c rejoin
+change c save
 wait $TIMING_PID
 python3 .github/scripts/timing.py "$LIVE_JSON" clean >/dev/null
 cat "$OUT/timing.log" | grep -E "OK|FAIL|Assertion" | head
