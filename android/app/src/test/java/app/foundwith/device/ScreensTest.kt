@@ -76,7 +76,6 @@ import app.foundwith.ui.CodeBoxes
 import app.foundwith.ui.CodeStatus
 import app.foundwith.ui.CompareBox
 import app.foundwith.ui.DeletedView
-import app.foundwith.ui.EmptyHero
 import app.foundwith.ui.FoundWithTheme
 import app.foundwith.ui.HeroCard
 import app.foundwith.ui.InfoRow
@@ -304,13 +303,11 @@ class ScreensTest {
     @Test
     fun yourLevelOnHome() {
         shot("01-home-levels") {
-            EmptyHero("+91 98450 31207")
             HeroCard("+91 98450 31207", 8, "people have it", "You know Priya and Meena", listOf("p" to "Priya", "m" to "Meena"),
                 extra = { LevelBlock(8) })
             HeroCard("+91 98450 31207", 23, "people have it", "You know Priya, Meena and 4 more", extra = { LevelBlock(23) })
         }
-        compose.onNodeWithText("No one on WhoHas has your number yet").assertExists()
-        compose.onAllNodesWithText("Share WhoHas so people you know can find you.").assertCountEquals(2)
+        compose.onAllNodesWithText("Share WhoHas so people you know can find you.").assertCountEquals(1)
         compose.onNodeWithText("More people means more callers you can recognise.").assertExists()
         compose.onAllNodesWithText("Share in group").assertCountEquals(0)          // no link inside the card (Y, 22 Nov)
     }
@@ -330,7 +327,7 @@ class ScreensTest {
             YourNumberBar(total = 0, up = 0, onClick = {})
         }
         compose.onNodeWithText("+1").assertExists()
-        compose.onNodeWithText("No one on WhoHas has your number yet").assertExists()
+        compose.onNodeWithText("Your number").assertExists()                       // no "no one has it" (Y, 30 Nov 2026)
         compose.onNodeWithText("Popular").assertExists()
         compose.onAllNodesWithText("Not popular").assertCountEquals(2)
     }

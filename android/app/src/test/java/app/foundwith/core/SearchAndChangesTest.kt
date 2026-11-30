@@ -116,7 +116,7 @@ class SearchAndChangesTest {
     /** A join shows when they joined, not when the phone noticed (Y, 30 Nov 2026: Muneer at 8:45 am). */
     @Test fun joinKeepsTheirOwnTime() {
         val day = 24 * 60 * 60 * 1000L
-        val now = 10 * day
+        val now = 100 * day
         var log = Changes.update(ChangeLog(), emptyMap(), now = 0, first = true, members = setOf("meena"))
         log = Changes.update(log, emptyMap(), now = now, members = setOf("meena", "muneer", "old"),
             memberSince = mapOf("muneer" to now - 2 * 60 * 60 * 1000L, "old" to now - 30 * day))

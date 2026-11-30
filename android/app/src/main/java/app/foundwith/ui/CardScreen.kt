@@ -292,13 +292,13 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                                 Text(if (checking) "Checking…" else "Couldn't check this number",
                                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             }
+                        } else if (total <= 0 && mine) {
+                            // Your own number before anyone has it: your level and how far Popular is, no "no one" (Y, 30 Nov 2026).
+                            LevelBlock(0)
+                            LevelProgress(0)
                         } else if (total <= 0) {
-                            Text(when {
-                                mine -> "No one on WhoHas has your number yet"
-                                saved -> HolderText.NO_ONE_ELSE
-                                else -> "No one on WhoHas has this number yet"
-                            }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            if (mine) LevelProgress(0)
+                            Text(if (saved) HolderText.NO_ONE_ELSE else "No one on WhoHas has this number yet",
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         } else {
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(HolderText.grouped(total) + if (lowerBound) "+" else "", fontSize = 48.sp, fontWeight = FontWeight.Bold, lineHeight = 48.sp,

@@ -737,22 +737,6 @@ fun HeroCard(
     }
 }
 
-/** Your number before anyone has it: "No one on WhoHas has your number yet", then your level. */
-@Composable
-fun EmptyHero(number: String?) {
-    Surface(color = HeroColor, contentColor = MaterialTheme.colorScheme.onSurface, shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, HeroEdge), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row {
-                Text("Your number", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                if (number != null) Text(number, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text("No one on WhoHas has your number yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            LevelBlock(0)
-        }
-    }
-}
-
 /**
  * Press and hold a number in Updates, Contacts or Call log: Copy number, Truecaller, Call back, Open card.
  * Most unknown callers have no name, so copying the number to search elsewhere is the common need.
@@ -800,7 +784,8 @@ fun YourNumberBar(total: Int, up: Int, onClick: (() -> Unit)?, onShare: (() -> U
             androidx.compose.material3.Icon(Icons.Filled.Person, contentDescription = null, tint = blue,
                 modifier = Modifier.size(20.dp))
             Text(
-                if (total <= 0) androidx.compose.ui.text.AnnotatedString("No one on WhoHas has your number yet")
+                // Before anyone has it, just "Your number" with the level and the bar (Y, 30 Nov 2026).
+                if (total <= 0) androidx.compose.ui.text.AnnotatedString("Your number")
                 else androidx.compose.ui.text.buildAnnotatedString {
                     pushStyle(androidx.compose.ui.text.SpanStyle(color = blue, fontWeight = FontWeight.Bold))
                     append(HolderText.grouped(total))

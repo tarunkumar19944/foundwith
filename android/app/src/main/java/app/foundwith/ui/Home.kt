@@ -922,8 +922,9 @@ private fun knownColour(card: Card?): androidx.compose.ui.graphics.Color =
 private fun HeroBefore(state: AppState, line: String?) {
     val total = state.cards?.mine?.total ?: 0
     val phone = state.profile?.phone?.let(::shown)
-    if (total <= 0) EmptyHero(phone)
-    else HeroCard(phone, total, countLabel(total), line, extra = { LevelBlock(total) })
+    // Before anyone has your number, nothing here (Y, 30 Nov 2026: "no one has your number" kills the
+    // motivation); the bar above the tabs shows your level and how far Popular is.
+    if (total > 0) HeroCard(phone, total, countLabel(total), line, extra = { LevelBlock(total) })
 }
 
 /** "Their number is with 7 people on WhoHas"; "No one else on WhoHas has it yet". */
