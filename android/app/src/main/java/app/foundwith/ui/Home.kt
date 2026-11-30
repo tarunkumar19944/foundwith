@@ -356,7 +356,7 @@ fun HomeScreen(
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Wordmark()
-                        if (state.setup != Setup.NOT_ALLOWED || state.cards != null) LiveStatus(state.cards?.savedAt, state.offline)
+                        if (state.setup != Setup.NOT_ALLOWED || state.cards != null) LiveStatus(state.cards?.savedAt, state.offline, state.refreshFailed)
                     }
                     // Share in group: solid blue, on every Home screen (22 Nov 2026).
                     // Large text: "Share" only, so WhoHas keeps its one line.

@@ -69,6 +69,7 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
     when (state.gate) {
         Gate.UPDATE_NEEDED -> return UpdateNeededScreen()
         Gate.SUSPENDED -> return SuspendedScreen(graph, onSignedOut = { nav.startOver(Routes.LOGIN) })
+        Gate.SIGNED_OUT -> return SignedOutScreen(graph, onSignIn = { nav.startOver(Routes.LOGIN) })
         Gate.NONE -> Unit
     }
 

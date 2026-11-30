@@ -39,7 +39,7 @@ enum class Setup {
 }
 
 /** A screen that replaces the whole app until it's dealt with. */
-enum class Gate { NONE, UPDATE_NEEDED, SUSPENDED }
+enum class Gate { NONE, UPDATE_NEEDED, SUSPENDED, SIGNED_OUT }
 
 /** Everything the screens show, from the phone and from the server. */
 data class AppState(
@@ -60,6 +60,8 @@ data class AppState(
     val dotsSince: Long = 0L,
     /** Updates newer than this count on the Updates tab's badge: when Updates was last looked at. */
     val updatesSeenAt: Long = 0L,
+    /** The last refresh reached the server but failed (30 Nov 2026): "Live" turns grey with when it last updated. */
+    val refreshFailed: Boolean = false,
     val callsTabSeenAt: Long = 0L,
     val contactsTabSeenAt: Long = 0L,
     /** When each number's card was last opened: its change is no longer marked new (23 Nov 2026). */
@@ -166,7 +168,7 @@ class AppModel(private val graph: AppGraph) {
             store.blockedRefs = blocks.mapNotNullTo(HashSet()) { it.ref }
             _state.update {
                 it.copy(profile = profile, cards = cards, index = store.index(), changes = store.changeLog() ?: it.changes,
-                    blocks = blocks, setup = setupFrom(profile, cards, it.setup), offline = false, gate = Gate.NONE)
+                    blocks = blocks, setup = setupFrom(profile, cards, it.setup), offline = false, gate = Gate.NONE, refreshFailed = false)
             }
             store.gate = null
             registerPush()
@@ -177,6 +179,7 @@ class AppModel(private val graph: AppGraph) {
             _state.update { it.copy(offline = true) }
         } catch (e: ApiException) {
             handle(e)
+            _state.update { it.copy(refreshFailed = true) }
         } finally {
             _state.update { it.copy(refreshing = false) }
         }
@@ -485,6 +488,9 @@ class AppModel(private val graph: AppGraph) {
         when (e.code) {
             "update_required", "consent_required" -> setGate("update")
             "account_suspended" -> setGate("suspended")
+            // The account was deleted (here, on another phone, or by a test) or the sign-in no longer
+            // works: say so and ask to sign in again, instead of showing old data as Live (Y, 30 Nov 2026).
+            "reauth_required", "invalid_identity", "unauthenticated" -> setGate("signed_out")
             else -> Log.w(TAG, "refresh failed: ${e.status} ${e.code}")
         }
     }
@@ -497,6 +503,7 @@ class AppModel(private val graph: AppGraph) {
     private fun gateFrom(value: String?): Gate = when (value) {
         "update" -> Gate.UPDATE_NEEDED
         "suspended" -> Gate.SUSPENDED
+        "signed_out" -> Gate.SIGNED_OUT
         else -> Gate.NONE
     }
 

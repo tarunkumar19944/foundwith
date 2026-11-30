@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -435,6 +436,23 @@ fun UpdateNeededScreen() {
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.Center) {
         EmptyState(Icons.Filled.Warning, "Update WhoHas", "This version is too old. Update from the Play Store.", "Update") {
             context.openUrl("https://play.google.com/store/apps/details?id=${context.packageName}")
+        }
+    }
+}
+
+/**
+ * Shown instead of the app when the account is gone or the sign-in stopped working (30 Nov 2026):
+ * deleted on another phone, or the sign-in expired. Old data isn't shown as if it were live.
+ */
+@Composable
+fun SignedOutScreen(graph: AppGraph, onSignIn: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.Center) {
+        EmptyState(Icons.AutoMirrored.Filled.ExitToApp, "You're signed out",
+            "Your sign-in stopped working, or this account was deleted. Sign in again with your number.")
+        Button(onClick = { scope.launch { graph.forgetEverything(); withContext(Dispatchers.Main) { onSignIn() } } },
+            modifier = Modifier.fillMaxWidth()) {
+            Text("Sign in again")
         }
     }
 }

@@ -581,7 +581,7 @@ fun agoText(at: Long?, now: Long = System.currentTimeMillis()): String {
 
 /** "Live · just now" with a slow green pulse, or what's shown while offline. */
 @Composable
-fun LiveStatus(checkedAt: Long?, offline: Boolean) {
+fun LiveStatus(checkedAt: Long?, offline: Boolean, failed: Boolean = false) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(checkedAt) {
         while (true) {
@@ -592,6 +592,12 @@ fun LiveStatus(checkedAt: Long?, offline: Boolean) {
     if (offline) {
         Text("No internet · showing what we had at ${checkedAt?.let { whenText(it, now) } ?: "last open"}",
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    // The server answered with an error and what's shown is over 5 minutes old: never call it Live (30 Nov 2026).
+    if (failed && checkedAt != null && now - checkedAt > 5 * 60_000L) {
+        Text("Not updated since ${whenText(checkedAt, now)}", style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         return
     }
     val pulse = rememberInfiniteTransition(label = "live")

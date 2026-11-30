@@ -443,4 +443,16 @@ class ScreensTest {
         compose.onNodeWithText("Waiting for the SMS. The code fills in by itself.").assertExists()
         compose.onNodeWithText("Signing you in…").assertExists()
     }
+
+    /** Old data after a failed refresh is never called Live (Y, 30 Nov 2026: "Live · 30 min ago"). */
+    @Test
+    fun staleIsNotLive() {
+        val old = System.currentTimeMillis() - 30 * 60_000L
+        shot("11-not-updated") { androidx.compose.foundation.layout.Column {
+            app.foundwith.ui.LiveStatus(old, offline = false, failed = true)
+            app.foundwith.ui.LiveStatus(System.currentTimeMillis(), offline = false, failed = false)
+        } }
+        compose.onNodeWithText("Not updated since", substring = true).assertExists()
+        compose.onNodeWithText("Live · ", substring = true).assertExists()
+    }
 }
