@@ -274,7 +274,7 @@ class PhoneJourneyTest {
         assertTrue(onHome(30_000))
         assertAppOnScreen()
         // The bar shows once Home has loaded (Settings is there a moment earlier).
-        val bar = hasText("your number", substring = true) and hasClickAction()
+        val bar = hasText("your number", substring = true, ignoreCase = true) and hasClickAction()   // "Your number" at 0 (30 Nov)
         try {
             compose.waitUntil(30_000) { has(bar) }
         } catch (e: ComposeTimeoutException) {
