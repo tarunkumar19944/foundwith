@@ -143,6 +143,7 @@ class AppModel(private val graph: AppGraph) {
         _state.update { it.copy(refreshing = true) }
         try {
             val profile = ensureProfile()
+            returningAccount(profile)
             var cards = fetchCards()
             // The number rules changed (Indian numbers only; extensions, labels and two numbers in a
             // field): send the whole book again once, so the server drops foreign numbers and picks
@@ -345,6 +346,22 @@ class AppModel(private val graph: AppGraph) {
         saveProfile(profile)
         if (profile.suspended) throw ApiException(403, "account_suspended", "This account is suspended.")
         return profile
+    }
+
+    /**
+     * Signed in again to an account that already had its first sync (Y, 30 Nov 2026): the red total on
+     * Updates is only for a new account. Everything up to now counts as seen; only what changes later is New.
+     */
+    private fun returningAccount(profile: Profile) {
+        val now = System.currentTimeMillis()
+        if (store.signedInSeenAt == 0L) store.signedInSeenAt = now
+        if (store.updatesEverOpened) return
+        val firstSync = profile.sync.firstSyncAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: return
+        if (firstSync >= store.signedInSeenAt - 60_000L) return          // a new account: its first sync came after signing in
+        store.updatesSeenAt = now
+        store.callsTabSeenAt = now
+        store.contactsTabSeenAt = now
+        _state.update { it.copy(updatesFirstTime = false, updatesSeenAt = now, dotsSince = now, callsTabSeenAt = now, contactsTabSeenAt = now) }
     }
 
     private fun saveProfile(profile: Profile) {
