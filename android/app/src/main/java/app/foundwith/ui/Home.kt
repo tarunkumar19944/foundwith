@@ -199,6 +199,9 @@ fun HomeScreen(
     val contactsList = rememberLazyListState()
     val callsList = rememberLazyListState()
     fun listFor(t: Tab) = when (t) { Tab.UPDATES -> updatesList; Tab.CONTACTS -> contactsList; Tab.CALLS -> callsList }
+    // Opening Updates starts at the top: the New heading comes in above the first row as it opens, and
+    // the list would otherwise keep that row on top with New out of sight (30 Nov 2026 emulator test).
+    LaunchedEffect(state.dotsSince) { if (tab == Tab.UPDATES) runCatching { updatesList.scrollToItem(0) } }
     // Search results have a list of their own (24 Nov 2026): they always start at the top, right under
     // the search box, and clearing the search returns each tab to where it was.
     val searchList = rememberLazyListState()

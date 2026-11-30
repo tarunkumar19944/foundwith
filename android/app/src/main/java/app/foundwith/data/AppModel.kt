@@ -6,6 +6,7 @@ import app.foundwith.BuildConfig
 import app.foundwith.core.CallEvent
 import app.foundwith.core.ChangeItem
 import app.foundwith.core.ChangeNotes
+import app.foundwith.core.UpdatesOrder
 import app.foundwith.core.LevelRules
 import app.foundwith.core.Levels
 import app.foundwith.core.LinkJoins
@@ -302,7 +303,7 @@ class AppModel(private val graph: AppGraph) {
         val first = !store.updatesEverOpened
         // The first time, every row is New (marked since the start), and Call log and Contacts start
         // counting from now, so they don't light up with the same rows (Y, 30 Nov 2026).
-        val before = if (first) 1L else store.updatesSeenAt
+        val before = if (first) UpdatesOrder.FIRST_OPEN else store.updatesSeenAt
         store.updatesSeenAt = now
         if (first) { store.callsTabSeenAt = now; store.contactsTabSeenAt = now }
         _state.update {

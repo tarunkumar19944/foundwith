@@ -26,8 +26,8 @@ contact() {   # name, number
 BALA_AT=$($PY prep | tail -1); echo "Bala joined at $BALA_AT"
 # A brand-new account for this phone.
 echo "delete 09: $($PY delete09)"
-contact "FW Test 77" +919000000077
-contact "FW Badge 67" +919000000067
+contact FWTest77 +919000000077
+contact FWBadge67 +919000000067
 adb shell content insert --uri content://call_log/calls --bind number:s:+919000000066 --bind type:i:1 \
   --bind date:l:$(( $(date +%s) * 1000 - 600000 )) --bind duration:i:30 --bind new:i:0
 
@@ -58,7 +58,7 @@ feat f1_badgesClearAndNoCallLogFlood & P=$!
 serve c $PY change
 wait $P
 
-add_bala() { contact "Bala Test" +919000000003 >/dev/null; echo "$BALA_AT"; }
+add_bala() { contact BalaTest +919000000003 >/dev/null; echo "$BALA_AT"; }
 feat f3_joinTime & P=$!
 serve e add_bala
 wait $P

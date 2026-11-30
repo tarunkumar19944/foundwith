@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -186,6 +187,11 @@ class FeaturesTest {
         assertTrue("Home didn't open", onHome(60_000))
         compose.onAllNodes(hasContentDescription("Settings")).onFirst().performClick()
         compose.waitForIdle()
+        // Sign out sits at the bottom of Settings: scroll to it first.
+        runCatching {
+            compose.onNode(androidx.compose.ui.test.hasScrollAction())
+                .performScrollToNode(hasText("Sign out"))
+        }
         tap("Sign out")
         compose.waitForIdle()
         // The dialog's own Sign out button: the last one on screen.

@@ -50,8 +50,16 @@ object UpdatesOrder {
     fun newSince(items: List<UpdateItem>, seenAt: Long, seen: Map<String, Long> = emptyMap()): List<UpdateItem> =
         if (seenAt <= 0L) emptyList() else items.filter { isNew(it, seenAt, seen[it.e164]) }
 
-    fun isNew(item: UpdateItem, seenAt: Long, seenNumber: Long?): Boolean =
-        seenAt > 0L && (item.at ?: Long.MIN_VALUE) > maxOf(seenAt, seenNumber ?: 0L)
+    fun isNew(item: UpdateItem, seenAt: Long, seenNumber: Long?): Boolean = when {
+        seenAt <= 0L -> false
+        // Updates opened for the first time on a new account: every row is New, also numbers with no
+        // recent change, as the red total said (Y, 30 Nov 2026), unless its card was opened already.
+        seenAt == FIRST_OPEN -> seenNumber == null
+        else -> (item.at ?: Long.MIN_VALUE) > maxOf(seenAt, seenNumber ?: 0L)
+    }
+
+    /** The [newSince] mark for the first time Updates is opened. */
+    const val FIRST_OPEN = 1L
 
     private fun later(e: UpdateEvent, than: UpdateEvent?): Boolean =
         than == null || e.at > than.at || (e.at == than.at && e.what.ordinal < than.what.ordinal)

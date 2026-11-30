@@ -124,4 +124,13 @@ class SearchAndChangesTest {
         // Joined a month ago and only just saved: not news.
         assertEquals(null, log.joined["old"])
     }
+
+    /** First open of Updates on a new account: every row is New, as the red total said (30 Nov 2026). */
+    @Test fun firstOpenMarksEveryRowNew() {
+        val quiet = UpdateItem("+919000000001", null, null)
+        val opened = UpdateItem("+919000000002", null, null)
+        val news = UpdatesOrder.newSince(listOf(quiet, opened), UpdatesOrder.FIRST_OPEN, mapOf("+919000000002" to 5L))
+        assertEquals(listOf(quiet), news)
+        assertEquals(emptyList<UpdateItem>(), UpdatesOrder.newSince(listOf(quiet), 100L))
+    }
 }
