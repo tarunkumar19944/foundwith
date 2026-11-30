@@ -865,7 +865,8 @@ internal fun UpdateRow(state: AppState, item: UpdateItem, isNew: Boolean, onNumb
         trailing = time,
         onClick = { onNumber(e164) },
         e164 = e164,
-        tag = rowTag(card?.total, card?.totalIsLowerBound == true),
+        // A contact nobody else has has no card: 0, Not popular, with its grey ring (30 Nov 2026).
+        tag = rowTag(card?.total ?: 0, card?.totalIsLowerBound == true),
     )
 }
 
@@ -1050,7 +1051,7 @@ internal fun CallRow(state: AppState, call: CallEvent, mark: UpdateItem?, onNumb
             trailing = if (!state.isSaved(e164) && !blocked) { { TruecallerPill(e164) } } else null,
             onClick = { onNumber(e164) },
             e164 = e164,
-            tag = rowTag(state.cardFor(e164)?.total, state.cardFor(e164)?.totalIsLowerBound == true),
+            tag = rowTag(state.cardFor(e164)?.total ?: if (state.isSaved(e164)) 0 else null, state.cardFor(e164)?.totalIsLowerBound == true),
         )
     }
 }
@@ -1126,7 +1127,7 @@ internal fun ContactRow(state: AppState, contact: SavedNumber, mark: UpdateItem?
             isNew = mark != null,
             onClick = { onNumber(e164) },
             e164 = e164,
-            tag = rowTag(state.cardFor(e164)?.total, state.cardFor(e164)?.totalIsLowerBound == true),
+            tag = rowTag(state.cardFor(e164)?.total ?: if (state.isSaved(e164)) 0 else null, state.cardFor(e164)?.totalIsLowerBound == true),
         )
     }
 }
