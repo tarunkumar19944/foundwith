@@ -12,6 +12,9 @@ PY="python3 .github/scripts/features.py $LIVE_JSON"
 
 adb install -r -g "$APK" && adb install -r -g "$TEST" || exit 1
 adb logcat -c
+# The slow emulator's "Pixel Launcher isn't responding" box covered the sign-in (30 Nov 2026): hide such boxes.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put global anr_show_background 0
 
 contact() {   # name, number
   adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
@@ -32,6 +35,7 @@ adb shell content insert --uri content://call_log/calls --bind number:s:+9190000
   --bind date:l:$(( $(date +%s) * 1000 - 600000 )) --bind duration:i:30 --bind new:i:0
 
 journey() {
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
   adb shell am instrument -w -e class "app.foundwith.PhoneJourneyTest#$1" \
     -e fwCode "$FW_CODE" -e fwNumber 9000000009 "$RUN" >> "$OUT/journey.log" 2>&1
   grep -q "FAILURES" "$OUT/journey.log" && { echo "::warning::journey $1 failed"; tail -20 "$OUT/journey.log"; }
