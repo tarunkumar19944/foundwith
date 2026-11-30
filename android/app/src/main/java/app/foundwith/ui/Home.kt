@@ -611,15 +611,16 @@ internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit) {
         // Google Play's prominent disclosure: what is sent and why, right before the Android prompts,
         // with a button that agrees to it (User Data policy).
         // Two short lines right above the button (Y, 23 Nov: no box).
-        Text(DataNotice.text(false), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp))
-        PrimaryButton("Allow contacts", onAllow)
-        Row(Modifier.clickable(onClick = onHowItWorks).padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-            Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Reassurance first, with a lock, right above the button (Y, 30 Nov 2026).
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.padding(top = 2.dp).size(18.dp),
+                tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
-            Text("No one sees your contact list. If a friend checks a number you have, they see your name. How WhoHas works",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(DataNotice.text(false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         }
+        PrimaryButton("Allow contacts", onAllow)
+        Text("How WhoHas works", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable(onClick = onHowItWorks).padding(vertical = 6.dp))
     }
 }
 

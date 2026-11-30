@@ -6,11 +6,13 @@ package app.foundwith.core
  */
 object DataNotice {
     fun text(callLog: Boolean): String =
+        // Reassurance first, then what is sent and what others see (Y, 30 Nov 2026: the old first line was
+        // the scariest sentence at the most fearful moment). Still Google Play's prominent disclosure.
         if (callLog) {
-            "WhoHas sends your contact and call log numbers to its server to match them. " +
-                "People who have your number see your name."
+            "Only phone numbers are sent, from your contacts and call log, to match them. " +
+                "The names you saved stay on your phone. People who have your number see your name."
         } else {
-            "WhoHas sends your contact numbers to its server to match them. " +
+            "Only phone numbers are sent, to match them. The names you saved stay on your phone. " +
                 "People who have your number see your name."
         }
 }
