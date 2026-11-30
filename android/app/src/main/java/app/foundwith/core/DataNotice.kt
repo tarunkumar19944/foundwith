@@ -12,7 +12,7 @@ object DataNotice {
             "Only phone numbers are sent, from your contacts and call log, to match them. " +
                 "The names you saved stay on your phone. People who have your number see your name."
         } else {
-            "Only phone numbers are sent, to match them. The names you saved stay on your phone. " +
-                "People who have your number see your name."
+            // Just this line on the Allow card (Y, 30 Nov 2026); the rest is in How WhoHas works.
+            "Only phone numbers are sent, to match them."
         }
 }
