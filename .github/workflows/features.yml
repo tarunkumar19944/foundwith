@@ -1,0 +1,94 @@
+# Today's seven features (Y, 30 Nov 2026: "Check all 7 features"), played out on an emulator with
+# real changes on the live server. See .github/scripts/features.sh.
+name: Features
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT: whohas-prod-515506
+  API_URL: https://found-with-api-lg62ek6lma-el.a.run.app
+
+# Shares the Test Caller account (+91 90000 00009) with the caller ID runs.
+concurrency:
+  group: caller-id
+  cancel-in-progress: false
+
+jobs:
+  features:
+    if: github.repository == 'tarunkumar19944/foundwith'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/462748736171/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: found-with-android-ci@whohas-prod-515506.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Config, signing key and test account
+        run: |
+          set -euo pipefail
+          umask 077
+          gcloud secrets versions access latest --project=$PROJECT --secret=found-with-android-google-services > android/app/google-services.json
+          gcloud secrets versions access latest --project=$PROJECT --secret=found-with-android-debug-keystore | base64 -d > "$RUNNER_TEMP/debug.keystore"
+          gcloud secrets versions access latest --project=$PROJECT --secret=found-with-test-accounts > "$RUNNER_TEMP/live.json"
+          code=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['test_numbers']['+919000000009'])" "$RUNNER_TEMP/live.json")
+          echo "::add-mask::$code"
+          echo "FW_CODE=$code" >> "$GITHUB_ENV"
+
+      - name: The test caller is on WhoHas (keeps the phones' account as it is)
+        run: cd tests/live && python3 phone_fixture.py "$RUNNER_TEMP/live.json" --keep-phones-account
+
+      - name: Build the app and its tests
+        working-directory: android
+        run: >-
+          ./gradlew --no-daemon assembleFullDebug assembleFullDebugAndroidTest
+          -Pfoundwith.apiUrl=$API_URL -Pfoundwith.debugKeystore=$RUNNER_TEMP/debug.keystore
+          -Pfoundwith.versionCode=${{ github.run_number }}
+
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Play out the seven features
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/features.sh
+
+      - name: Pictures to the Test Lab bucket
+        if: always()
+        run: gcloud storage cp -r features-out "gs://$PROJECT-test-lab/features-${{ github.run_id }}/" || true
+
+      - name: Pictures and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: features
+          path: features-out/
+
+      - name: The test caller back as the phone tests expect
+        if: always()
+        run: cd tests/live && python3 phone_fixture.py "$RUNNER_TEMP/live.json" --keep-phones-account
+
