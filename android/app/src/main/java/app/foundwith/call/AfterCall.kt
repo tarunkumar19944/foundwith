@@ -189,6 +189,9 @@ object AfterCall {
             if (info == null) continue
             val note = AfterCallRules.decide(call, info, hour, CallCatchUp.repeats(call, calls), everyCall = graph.store.notifyEveryCall)
             Log.i(TAG, "call ${call.id} ${call.type}: ${note.alert} (has ${info.total}, name ${info.ownerName != null})")
+            // Asking for permissions when they're needed (30 Nov 2026): a call WhoHas had an answer for
+            // is the moment to offer notifications and, after three, caller ID.
+            if (info.total > 0 && !call.isHidden) graph.store.foundCaller(info.knownNames.firstOrNull(), call.at)
             val wanted = when (note.alert) {
                 Alert.SOUND -> graph.store.notifyUnknownCalls
                 Alert.SILENT -> graph.store.notifyOtherCalls

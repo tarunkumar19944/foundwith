@@ -123,7 +123,7 @@ class PhoneJourneyTest {
             shot("05-allow-card")
             // The card can go by itself (another phone on this test account already took part).
             // On tall-text phones (a Galaxy on Android 16) the button sits below the screen: scroll first.
-            runCatching { compose.onAllNodes(hasText("Agree and allow")).onFirst().performScrollTo().performClick() }
+            runCatching { compose.onAllNodes(hasText("Allow contacts")).onFirst().performScrollTo().performClick() }
         }
         waitFor("Updates", 120_000)
         // The notification and name cards wait until names have shown; put both off.

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
@@ -116,7 +117,12 @@ fun SettingsScreen(graph: AppGraph, onBack: () -> Unit, onPage: (String) -> Unit
     val callsOn = remember(tick, state) { graph.book.hasCallLogPermission() }
     val notesOn = remember(tick, state) { graph.notifier.canPost() }
 
+    val phoneOn = remember(tick, state) { graph.book.hasPhonePermission() }
+    val callerId = rememberCallerIdSetup()
     Page(onBack, "Settings") {
+        // What WhoHas can use (30 Nov 2026): each is asked when it's needed, and all are here.
+        Text("What WhoHas can use", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 2.dp))
         // Before the person agreed on Home's Allow card (what WhoHas sends), these go back to that card
         // instead of asking Android directly: Play wants the notice first.
         val agreed = graph.store.syncEnabledHint
@@ -137,6 +143,14 @@ fun SettingsScreen(graph: AppGraph, onBack: () -> Unit, onPage: (String) -> Unit
             }
         }
         SettingRow(Icons.Filled.Notifications, "Notifications", if (notesOn) "On" else "Off", notesOn) { onPage("notifications") }
+        if (BuildConfig.CALL_LOG) {
+            SettingRow(Icons.Filled.Phone, "Phone · told right after calls", if (phoneOn) "On" else "Turn on", phoneOn) {
+                if (phoneOn) context.openAppSettings() else permission(Manifest.permission.READ_PHONE_STATE)
+            }
+            if (callerId.available) SettingRow(Icons.Filled.Call, "Caller ID · while it rings", if (callerId.ready) "On" else "Set up", callerId.ready) {
+                if (callerId.ready) onPage("notifications") else callerId.start()
+            }
+        }
         SettingRow(Icons.Filled.AccountCircle, "Your name", state.profile?.name ?: "Not set") { onPage("name") }
         SettingRow(Icons.Filled.Share, "Invite friends", onClick = onInvite)
         SettingRow(Icons.Filled.Lock, "Your data") { onPage("data") }

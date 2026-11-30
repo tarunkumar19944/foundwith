@@ -211,16 +211,9 @@ fun HomeScreen(
     }
 
     // Allow asks only for what the reward needs. Notifications are asked once names have shown.
-    val allowPermissions = remember {
-        buildList {
-            add(Manifest.permission.READ_CONTACTS)
-            if (BuildConfig.CALL_LOG) {
-                add(Manifest.permission.READ_CALL_LOG)
-                // Phone (24 Nov 2026): to know at once when a call ends; also lets Call call directly.
-                add(Manifest.permission.READ_PHONE_STATE)
-            }
-        }.toTypedArray()
-    }
+    // Only contacts at sign-in (Y, 30 Nov 2026): the call log is asked on the Call log tab,
+    // notifications and Phone after the first call WhoHas has an answer for, caller ID after three.
+    val allowPermissions = remember { arrayOf(Manifest.permission.READ_CONTACTS) }
     val askAll = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         results.forEach { (permission, granted) -> if (granted) graph.store.clearDenials(permission) else graph.store.addDenial(permission) }
         scope.launch { graph.model.reloadPhone(); graph.model.startTakingPart() }
@@ -241,6 +234,24 @@ fun HomeScreen(
             asking = permission
             askOne.launch(permission)
         }
+    }
+    // "Tell me after calls" (30 Nov 2026): notifications, then Phone, from one tap.
+    val askPhoneAfter = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) graph.store.clearDenials(Manifest.permission.READ_PHONE_STATE) else graph.store.addDenial(Manifest.permission.READ_PHONE_STATE)
+    }
+    val askNotifThenPhone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        graph.store.notifAsked = true
+        if (granted) graph.store.clearDenials(Manifest.permission.POST_NOTIFICATIONS) else graph.store.addDenial(Manifest.permission.POST_NOTIFICATIONS)
+        if (!graph.book.hasPhonePermission() && graph.store.denials(Manifest.permission.READ_PHONE_STATE) < 2)
+            askPhoneAfter.launch(Manifest.permission.READ_PHONE_STATE)
+    }
+    val tellAfterCalls: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= 33 && !graph.notifier.canPost() && graph.store.denials(Manifest.permission.POST_NOTIFICATIONS) < 2)
+            askNotifThenPhone.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else if (!graph.book.hasPhonePermission()) {
+            if (graph.store.denials(Manifest.permission.READ_PHONE_STATE) >= 2) context.openAppSettings()
+            else askPhoneAfter.launch(Manifest.permission.READ_PHONE_STATE)
+        } else context.openNotificationSettings()
     }
     val turnOnNotifications = {
         graph.store.notifAsked = true
@@ -363,7 +374,7 @@ fun HomeScreen(
                 return@LazyColumn
             }
 
-            item { Banners(graph, state, onFix, turnOnNotifications, onAllowPhone = { ask(Manifest.permission.READ_PHONE_STATE) }) }
+            item { Banners(graph, state, onFix, turnOnNotifications, onTellAfterCalls = tellAfterCalls) }
             state.profile?.takeIf { it.invitedBy.isNotEmpty() && state.setup != Setup.READY }?.let { profile ->
                 item { InvitedCard(profile.invitedBy, profile.invitedByCount, state.cards?.mine?.total ?: 0) }
             }
@@ -524,26 +535,32 @@ private fun HintBox(icon: ImageVector, title: String, text: String) {
 
 @Composable
 private fun Banners(graph: AppGraph, state: AppState, onFix: () -> Unit, onTurnOnNotifications: () -> Unit,
-                    onAllowPhone: () -> Unit) {
+                    onTellAfterCalls: () -> Unit) {
     val now = System.currentTimeMillis()
-    var phoneClosed by remember { mutableStateOf(graph.store.phoneBannerClosed) }
-    var callerIdClosed by remember { mutableStateOf(graph.store.callerIdBannerClosed) }
+    var closedTick by remember { mutableStateOf(0) }
+    closedTick.let { }   // recompose after a close
     val callerId = rememberCallerIdSetup()
+    val callsOn = state.setup == Setup.READY && BuildConfig.CALL_LOG && graph.book.hasCallLogPermission()
+    val afterCallsOn = graph.notifier.canPost() && graph.book.hasPhonePermission()
     when {
-        state.setup == Setup.READY && BuildConfig.CALL_LOG && graph.book.hasCallLogPermission() && (graph.store.notifyUnknownCalls || graph.store.notifyOtherCalls) &&
-            graph.store.notifAsked && !graph.notifier.canPost() ->
+        // Asked once already and refused: a plain warning, as before.
+        callsOn && (graph.store.notifyUnknownCalls || graph.store.notifyOtherCalls) &&
+            graph.store.notifAsked && !graph.notifier.canPost() && graph.store.foundCallers == 0 ->
             Banner(Icons.Filled.Notifications, "Notifications are off. You won't know who called.", "Turn on", warning = true, onAction = onTurnOnNotifications)
         state.lateCalls >= 2 && now - graph.store.fixDismissedAt > Changes.KEEP_MS ->
             Banner(Icons.Filled.Warning, "Your phone stopped WhoHas. Last ${state.lateCalls} calls weren't checked.", "Fix", warning = true, onAction = onFix)
-        // People from before Phone was asked on Allow (24 Nov 2026): once, until allowed or closed.
-        state.setup == Setup.READY && BuildConfig.CALL_LOG && graph.book.hasCallLogPermission() && !graph.book.hasPhonePermission() &&
-            !phoneClosed && graph.store.denials(Manifest.permission.READ_PHONE_STATE) == 0 ->
-            Banner(Icons.Filled.Call, "Get call notifications right after the call", "Allow", onAction = onAllowPhone,
-                onClose = { phoneClosed = true; graph.store.phoneBannerClosed = true })
-        // Caller ID (29 Nov 2026): who you know has the number while it rings. Until set up or closed.
-        state.setup == Setup.READY && callerId.available && graph.book.hasCallLogPermission() && !callerId.ready && !callerIdClosed ->
-            Banner(Icons.Filled.Call, "See who knows the caller while it rings", "Set up", onAction = callerId.start,
-                onClose = { callerIdClosed = true; graph.store.callerIdBannerClosed = true })
+        // Step 3 (30 Nov 2026): the first call WhoHas had an answer for, in its own words.
+        callsOn && !afterCallsOn && graph.store.foundCallers >= 1 && graph.store.bannerShows("after_calls") -> {
+            val at = graph.store.foundAt
+            val who = graph.store.foundName
+            val title = if (at > 0 && who != null) "Your ${timeOfDay(at)} caller is known to $who" else "WhoHas found who has a caller's number"
+            Banner(Icons.Filled.Notifications, "$title. Get told right after every call.", "Turn on", onAction = onTellAfterCalls,
+                onClose = { graph.store.closeBanner("after_calls"); closedTick++ })
+        }
+        // Step 4: caller ID, after three calls WhoHas had an answer for.
+        callsOn && callerId.available && !callerId.ready && graph.store.foundCallers >= 3 && graph.store.bannerShows("caller_id") ->
+            Banner(Icons.Filled.Call, "See this while it rings, not after. Set WhoHas as your caller ID app.", "Set up", onAction = callerId.start,
+                onClose = { graph.store.closeBanner("caller_id"); closedTick++ })
     }
 }
 
@@ -572,18 +589,16 @@ internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit) {
     WhCard(padding = 20.dp) {
         Text("See who has each number", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         // Only the core points (Y, 24 Nov 2026).
-        Text(if (BuildConfig.CALL_LOG) "Allow contacts, call log and phone. Then you can:" else "Allow contacts. Then you can:",
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Only contacts at sign-in (Y, 30 Nov 2026); the rest is asked when it's needed.
+        Text("Allow contacts. Then you can:", color = MaterialTheme.colorScheme.onSurfaceVariant)
         TickLine("Find out who has your number")
-        TickLine("See who has each number on your phone")
-        if (BuildConfig.CALL_LOG) TickLine("Right after a call, know if someone has the caller's number")
-        else TickLine("Know when something new happens or changes")
+        TickLine("See who has each of your contacts")
         // Google Play's prominent disclosure: what is sent and why, right before the Android prompts,
         // with a button that agrees to it (User Data policy).
         // Two short lines right above the button (Y, 23 Nov: no box).
-        Text(DataNotice.text(BuildConfig.CALL_LOG), style = MaterialTheme.typography.bodyMedium,
+        Text(DataNotice.text(false), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp))
-        PrimaryButton("Agree and allow", onAllow)
+        PrimaryButton("Allow contacts", onAllow)
         Row(Modifier.clickable(onClick = onHowItWorks).padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
             Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(8.dp))
@@ -976,7 +991,10 @@ private fun LazyListScope.callsTab(graph: AppGraph, state: AppState, marks: Map<
             if (graph.store.denials(Manifest.permission.READ_CALL_LOG) >= 2) {
                 EmptyState(Icons.Filled.Lock, "Call log is off", "Open Settings › Permissions › Call logs › Allow.", "Open Settings", onAllow)
             } else {
-                EmptyState(Icons.Filled.Call, "See who has your callers' numbers", "Allow the call log.", "Allow", onAllow)
+                // Step 2 (30 Nov 2026): asked here, with what's sent (Play's prominent disclosure).
+                EmptyState(Icons.Filled.Call, "Who has the numbers that called you?",
+                    "Allow your call log, and WhoHas checks your recent calls. It sends their numbers to its server to match them; " +
+                        "it never sees what was said.", "Allow call log", onAllow)
             }
         }
         return

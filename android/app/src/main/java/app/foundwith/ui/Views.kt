@@ -195,3 +195,7 @@ fun startOfToday(now: Long = System.currentTimeMillis()): Long =
 
 /** The number as people read it. */
 fun shown(e164: String): String = PhoneNumbers.display(e164)
+
+/** "4:10 pm", for "Your 4:10 pm caller is known to Priya" (30 Nov 2026). */
+fun timeOfDay(at: Long): String =
+    Instant.ofEpochMilli(at).atZone(IST).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)).lowercase(Locale.ENGLISH)

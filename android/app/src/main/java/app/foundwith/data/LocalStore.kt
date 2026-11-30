@@ -226,6 +226,29 @@ class LocalStore(context: Context) {
     var notifyOtherCalls: Boolean
         get() = prefs.getBoolean("n_other_calls", true)
         set(value) { prefs.edit().putBoolean("n_other_calls", value).apply() }
+    /**
+     * Calls WhoHas had an answer for (30 Nov 2026), for asking permissions when they're needed: the
+     * latest one's known name and time (for "Your 4:10 pm caller is known to Priya"), and how many.
+     */
+    fun foundCaller(knownName: String?, at: Long) {
+        prefs.edit().putInt("found_callers", prefs.getInt("found_callers", 0) + 1)
+            .putString("found_name", knownName).putLong("found_at", at).apply()
+    }
+    val foundCallers: Int get() = prefs.getInt("found_callers", 0)
+    val foundName: String? get() = prefs.getString("found_name", null)
+    val foundAt: Long get() = prefs.getLong("found_at", 0L)
+
+    /** A banner the person closed comes back after a week, at most twice (30 Nov 2026). */
+    fun bannerShows(key: String, now: Long = System.currentTimeMillis()): Boolean {
+        val closes = prefs.getInt("banner_${key}_closes", 0)
+        val at = prefs.getLong("banner_${key}_closed_at", 0L)
+        return closes == 0 || (closes < 2 && now - at > 7 * 24 * 3_600_000L)
+    }
+    fun closeBanner(key: String, now: Long = System.currentTimeMillis()) {
+        prefs.edit().putInt("banner_${key}_closes", prefs.getInt("banner_${key}_closes", 0) + 1)
+            .putLong("banner_${key}_closed_at", now).apply()
+    }
+
     /** Caller ID: the card while the phone rings (29 Nov 2026). On unless switched off in Settings. */
     var ringCard: Boolean
         get() = prefs.getBoolean("ring_card", true)
