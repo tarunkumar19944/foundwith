@@ -148,6 +148,14 @@ class LocalStore(context: Context) {
      * When the person last looked at Updates (22 Nov 2026): newer updates count on the Updates tab's
      * badge and get a dot. Before this existed, the last time the app was left stood in for it.
      */
+    /** When the Call log and Contacts tabs were last opened (30 Nov 2026): opening a tab clears its red count. */
+    var callsTabSeenAt: Long
+        get() = prefs.getLong("calls_tab_seen", 0L)
+        set(value) { prefs.edit().putLong("calls_tab_seen", value).apply() }
+    var contactsTabSeenAt: Long
+        get() = prefs.getLong("contacts_tab_seen", 0L)
+        set(value) { prefs.edit().putLong("contacts_tab_seen", value).apply() }
+
     var updatesSeenAt: Long
         get() = prefs.getLong("updates_seen", 0L).takeIf { it > 0 } ?: lastOpenedAt
         set(value) { prefs.edit().putLong("updates_seen", value).apply() }

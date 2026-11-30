@@ -156,8 +156,9 @@ fun HomeScreen(
     val marks = remember(updates, state.dotsSince, state.seenNumbers) { state.marked(updates) }
     // How many of them are in Call log and in Contacts, for the red counts on those tabs.
     val callNumbers = remember(state.calls) { state.calls.mapNotNullTo(HashSet()) { it.e164 } }
-    val inCalls = marks.keys.count { it in callNumbers }
-    val inContacts = marks.keys.count { state.isSaved(it) }
+    // Opening a tab clears its own count (Y, 30 Nov 2026); only changes after that count again.
+    val inCalls = marks.values.count { it.e164 in callNumbers && (it.at ?: 0L) > state.callsTabSeenAt }
+    val inContacts = marks.values.count { state.isSaved(it.e164) && (it.at ?: 0L) > state.contactsTabSeenAt }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // Call log first (Y, 22 Nov 2026): the app opens on it; Contacts in the contacts-only build.
@@ -173,10 +174,20 @@ fun HomeScreen(
     LaunchedEffect(tab) {
         if (tab == shownTab) return@LaunchedEffect
         if (shownTab == Tab.UPDATES) graph.model.leftUpdates()
+        // Call log and Contacts: seen on opening and again on leaving, so what came in meanwhile doesn't count.
+        if (shownTab == Tab.CALLS || tab == Tab.CALLS) graph.model.openedCallsTab()
+        if (shownTab == Tab.CONTACTS || tab == Tab.CONTACTS) graph.model.openedContactsTab()
         if (tab == Tab.UPDATES) graph.model.openedUpdates()
         shownTab = tab
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (tab == Tab.UPDATES) graph.model.leftUpdates() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        when (tab) {
+            Tab.UPDATES -> graph.model.leftUpdates()
+            Tab.CALLS -> graph.model.openedCallsTab()
+            Tab.CONTACTS -> graph.model.openedContactsTab()
+            else -> {}
+        }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var found by remember { mutableStateOf<Found>(Found.Idle) }
     // A short number or another country's: looked up only after the Search button (23 Nov 2026).
@@ -315,11 +326,11 @@ fun HomeScreen(
                     if (BuildConfig.CALL_LOG) {
                         NavigationBarItem(selected = tab == Tab.CALLS, onClick = { pick(Tab.CALLS) }, label = { Text("Call log", maxLines = 1, softWrap = false) }, colors = tabColors,
                             modifier = Modifier.semantics { if (inCalls > 0) stateDescription = "$inCalls new" },
-                            icon = { TabBadge(inCalls) { Icon(Icons.Filled.Call, contentDescription = null) } })
+                            icon = { TabBadge(if (tab == Tab.CALLS) 0 else inCalls) { Icon(Icons.Filled.Call, contentDescription = null) } })
                     }
                     NavigationBarItem(selected = tab == Tab.CONTACTS, onClick = { pick(Tab.CONTACTS) }, label = { Text("Contacts", maxLines = 1, softWrap = false) }, colors = tabColors,
                         modifier = Modifier.semantics { if (inContacts > 0) stateDescription = "$inContacts new" },
-                        icon = { TabBadge(inContacts) { Icon(Icons.Filled.Person, contentDescription = null) } })
+                        icon = { TabBadge(if (tab == Tab.CONTACTS) 0 else inContacts) { Icon(Icons.Filled.Person, contentDescription = null) } })
                     // Someone not on this phone who joined with your link has no row of their own, only the note on top of Updates.
                     val unseen = if (tab == Tab.UPDATES) 0 else UpdatesOrder.newSince(updates, state.updatesSeenAt, state.seenNumbers).size +
                         state.linkJoins().count { it.e164 == null && state.updatesSeenAt > 0 && (it.at ?: 0L) > state.updatesSeenAt }

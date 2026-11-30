@@ -60,6 +60,8 @@ data class AppState(
     val dotsSince: Long = 0L,
     /** Updates newer than this count on the Updates tab's badge: when Updates was last looked at. */
     val updatesSeenAt: Long = 0L,
+    val callsTabSeenAt: Long = 0L,
+    val contactsTabSeenAt: Long = 0L,
     /** When each number's card was last opened: its change is no longer marked new (23 Nov 2026). */
     val seenNumbers: Map<String, Long> = emptyMap(),
     val loaded: Boolean = false,
@@ -114,6 +116,8 @@ class AppModel(private val graph: AppGraph) {
                 lateCalls = lateAt.count { t -> t >= weekAgo },
                 dotsSince = store.updatesSeenAt,
                 updatesSeenAt = store.updatesSeenAt,
+                callsTabSeenAt = store.callsTabSeenAt,
+                contactsTabSeenAt = store.contactsTabSeenAt,
                 seenNumbers = store.seenNumbers(),
                 loaded = true,
             )
@@ -273,6 +277,17 @@ class AppModel(private val graph: AppGraph) {
     }
 
     /** Updates opened: the badge clears; what's new keeps its dot for this visit. */
+    /** Call log or Contacts was opened (30 Nov 2026): its red count clears; the rows keep their dots. */
+    fun openedCallsTab(now: Long = System.currentTimeMillis()) {
+        store.callsTabSeenAt = now
+        _state.update { it.copy(callsTabSeenAt = now) }
+    }
+
+    fun openedContactsTab(now: Long = System.currentTimeMillis()) {
+        store.contactsTabSeenAt = now
+        _state.update { it.copy(contactsTabSeenAt = now) }
+    }
+
     fun openedUpdates(now: Long = System.currentTimeMillis()) {
         val before = store.updatesSeenAt
         store.updatesSeenAt = now
