@@ -160,7 +160,10 @@ class FeaturesTest {
         check("5 old data isn't shown as Live", !exists("Live ·"))
         if (shown) {
             tap("Sign in again")
-            val login = try { compose.waitUntil(30_000) { exists("Get started") || exists("Your mobile number") }; true } catch (e: ComposeTimeoutException) { false }
+            // The sign-in screen; Android's own phone number picker may open over it.
+            val login = try {
+                compose.waitUntil(30_000) { exists("Get started") || exists("Your mobile number") || exists("Unknown number calling?") }; true
+            } catch (e: ComposeTimeoutException) { false }
             shot("f5-after-sign-in-again")
             check("5 'Sign in again' leads to signing in", login)
         }
@@ -187,7 +190,8 @@ class FeaturesTest {
         assertTrue("Home didn't open", onHome(60_000))
         compose.onAllNodes(hasContentDescription("Settings")).onFirst().performClick()
         compose.waitForIdle()
-        // Sign out sits at the bottom of Settings: scroll to it first.
+        // Sign out is in Settings > Your data, at the bottom: scroll to it first.
+        tap("Your data")
         runCatching {
             compose.onNode(androidx.compose.ui.test.hasScrollAction())
                 .performScrollToNode(hasText("Sign out"))
@@ -197,7 +201,7 @@ class FeaturesTest {
         // The dialog's own Sign out button: the last one on screen.
         val buttons = compose.onAllNodes(hasText("Sign out") and hasClickAction()).fetchSemanticsNodes()
         compose.onAllNodes(hasText("Sign out") and hasClickAction())[buttons.size - 1].performSemanticsAction(SemanticsActions.OnClick)
-        val out = try { compose.waitUntil(30_000) { exists("Get started") || exists("Your mobile number") }; true } catch (e: ComposeTimeoutException) { false }
+        val out = try { compose.waitUntil(30_000) { exists("Get started") || exists("Your mobile number") || exists("Unknown number calling?") }; true } catch (e: ComposeTimeoutException) { false }
         shot("f7-signed-out")
         check("7 signed out from Settings", out)
     }
