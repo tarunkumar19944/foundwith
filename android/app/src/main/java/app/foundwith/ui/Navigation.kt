@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -66,11 +68,18 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
         }
     }
 
+    // From the signed-out and suspended screens, sign-in opens only once the app's screens are back:
+    // while those screens cover everything the navigation isn't there, and the move got lost, leaving
+    // Home with no account (30 Nov 2026 emulator test).
+    var toLogin by remember { mutableStateOf(false) }
     when (state.gate) {
         Gate.UPDATE_NEEDED -> return UpdateNeededScreen()
-        Gate.SUSPENDED -> return SuspendedScreen(graph, onSignedOut = { nav.startOver(Routes.LOGIN) })
-        Gate.SIGNED_OUT -> return SignedOutScreen(graph, onSignIn = { nav.startOver(Routes.LOGIN) })
+        Gate.SUSPENDED -> return SuspendedScreen(graph, onSignedOut = { toLogin = true })
+        Gate.SIGNED_OUT -> return SignedOutScreen(graph, onSignIn = { toLogin = true })
         Gate.NONE -> Unit
+    }
+    LaunchedEffect(toLogin) {
+        if (toLogin) { nav.startOver(Routes.LOGIN); toLogin = false }
     }
 
     // Phones use the full width. On tablets, foldables and landscape the app stays a readable
