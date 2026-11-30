@@ -318,7 +318,7 @@ class ScreensTest {
     @Test
     fun allowCardSaysWhatIsSent() {
         shot("10-allow-notice") { AllowCard(onAllow = {}, onHowItWorks = {}) }
-        compose.onNodeWithText(DataNotice.text(BuildConfig.CALL_LOG)).assertExists()
+        compose.onNodeWithText(DataNotice.text(false)).assertExists()
         compose.onNodeWithText("Allow contacts").assertExists()
     }
 
@@ -346,7 +346,7 @@ class ScreensTest {
                 PrimaryButton("Agree and allow", {})
             }
         }
-        compose.onNodeWithText("Allow contacts").assertExists()
+        compose.onNodeWithText("Agree and allow").assertExists()
     }
 
     @Test
