@@ -98,7 +98,8 @@ class AppModel(private val graph: AppGraph) {
     private val api get() = graph.api
 
     fun reset() {
-        _state.value = AppState(loaded = true)
+        // Signed out: the next person starts fresh, with the red total on Updates (30 Nov 2026).
+        _state.value = AppState(loaded = true, updatesFirstTime = true)
     }
 
     /** Fast: the last saved answers plus the phone's own contacts and calls. No network. */
@@ -171,7 +172,9 @@ class AppModel(private val graph: AppGraph) {
             store.blockedRefs = blocks.mapNotNullTo(HashSet()) { it.ref }
             _state.update {
                 it.copy(profile = profile, cards = cards, index = store.index(), changes = store.changeLog() ?: it.changes,
-                    blocks = blocks, setup = setupFrom(profile, cards, it.setup), offline = false, gate = Gate.NONE, refreshFailed = false)
+                    blocks = blocks, setup = setupFrom(profile, cards, it.setup), offline = false, gate = Gate.NONE, refreshFailed = false,
+                    // Read again each time: signing in again doesn't reload the app (Y, 30 Nov 2026: no count seen).
+                    updatesFirstTime = it.updatesFirstTime && !store.updatesEverOpened)
             }
             store.gate = null
             registerPush()
