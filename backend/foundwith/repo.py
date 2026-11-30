@@ -537,22 +537,23 @@ async def may_list_holders(conn: Conn, user_id: int, number_hmac: bytes) -> bool
 
 # ---------------------------------------------------------------- circle and invites
 
-async def circle_members(conn: Conn, user_id: int, excluded: Sequence[int], consent_version: str) -> list[bytes]:
+async def circle_members(conn: Conn, user_id: int, excluded: Sequence[int], consent_version: str) -> list[tuple[bytes, Any]]:
     """Which of the person's contacts and call-log numbers belong to people taking part in Found
     With: sync on, current terms, not suspended, not blocked either way. One index lookup per
     number in their own address book."""
     rows = await conn.fetch(
-        """SELECT vc.number_hmac
+        """SELECT vc.number_hmac, member.since
            FROM user_numbers vc
            CROSS JOIN LATERAL (
-               SELECT 1 FROM users x
+               SELECT COALESCE(x.first_sync_at, x.created_at) AS since FROM users x
                WHERE x.phone_hmac = vc.number_hmac AND x.sync_enabled AND x.consent_version = $3
                  AND x.suspended_at IS NULL AND x.id <> $1 AND x.id <> ALL($2::bigint[])
                LIMIT 1
            ) member
            WHERE vc.user_id = $1 AND (vc.in_contacts OR vc.in_call_log) AND NOT vc.hidden""",
         user_id, list(excluded), consent_version)
-    return [bytes(r["number_hmac"]) for r in rows]
+    # With when each one joined (30 Nov 2026), so "Joined WhoHas" shows that time, not when the phone noticed.
+    return [(bytes(r["number_hmac"]), r["since"]) for r in rows]
 
 
 async def invite_code(conn: Conn, user_id: int) -> str | None:

@@ -794,7 +794,9 @@ class Service:
             joined = await repo.invite_joined(conn, user["id"])
         return {
             "members": len(members),
-            "member_refs": [to_ref(h) for h in members],
+            "member_refs": [to_ref(h) for h, _ in members],
+            # When each of them joined (epoch ms), so a join shows its own time (Y, 30 Nov 2026).
+            "member_since": {to_ref(h): int(since.timestamp() * 1000) for h, since in members if since is not None},
             "goal": s.circle_goal,
             "invite": {
                 "code": code,

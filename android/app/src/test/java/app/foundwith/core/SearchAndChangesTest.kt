@@ -112,4 +112,16 @@ class SearchAndChangesTest {
         val later = Changes.update(after, mapOf("r1" to 3, "shop" to 1, "fresh" to 4, "new" to 2), t + 180_000)
         assertEquals(CountChange("new", 0, 2, t + 180_000), later.changes["new"])
     }
+
+    /** A join shows when they joined, not when the phone noticed (Y, 30 Nov 2026: Muneer at 8:45 am). */
+    @Test fun joinKeepsTheirOwnTime() {
+        val day = 24 * 60 * 60 * 1000L
+        val now = 10 * day
+        var log = Changes.update(ChangeLog(), emptyMap(), now = 0, first = true, members = setOf("meena"))
+        log = Changes.update(log, emptyMap(), now = now, members = setOf("meena", "muneer", "old"),
+            memberSince = mapOf("muneer" to now - 2 * 60 * 60 * 1000L, "old" to now - 30 * day))
+        assertEquals(now - 2 * 60 * 60 * 1000L, log.joined["muneer"])
+        // Joined a month ago and only just saved: not news.
+        assertEquals(null, log.joined["old"])
+    }
 }

@@ -335,6 +335,7 @@ async def test_circle_counts_contacts_on_found_with(people, service):
     await people.add(MEENA, "Meena Iyer", contacts=[])
     circle = await service.circle(arjun, "https://api.example/")
     assert circle["members"] == 2 and len(circle["member_refs"]) == 2       # Ravi, and Meena from calls
+    assert set(circle["member_since"]) == set(circle["member_refs"])        # with when each joined
     assert circle["goal"] == 20
     code = circle["invite"]["code"]
     assert len(code) == 8 and circle["invite"]["link"] == f"https://api.example/i/{code}"

@@ -149,6 +149,8 @@ data class Circle(
     val members: Int = 0,
     /** References of the viewer's numbers that belong to people on WhoHas. */
     @SerialName("member_refs") val memberRefs: List<String> = emptyList(),
+    /** When each of them joined, epoch ms (30 Nov 2026): "Joined WhoHas" shows this, not when the phone noticed. */
+    @SerialName("member_since") val memberSince: Map<String, Long> = emptyMap(),
     val goal: Int = 20,
     val invite: InviteInfo = InviteInfo(),
 )

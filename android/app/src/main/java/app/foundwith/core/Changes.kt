@@ -52,6 +52,7 @@ object Changes {
         known: Map<String, Set<String>>? = null,
         linkJoined: Set<String>? = null,
         tracked: Set<String>? = null,
+        memberSince: Map<String, Long> = emptyMap(),
     ): ChangeLog {
         if (first) return ChangeLog(totals, emptyMap(), members, emptyMap(), known, emptyMap(), linkJoined, emptyMap(), tracked)
         val changes = log.changes.filterValues { now - it.at <= KEEP_MS }.toMutableMap()
@@ -72,7 +73,11 @@ object Changes {
 
         // Contacts who joined since last time. The first time members are known, they are only the baseline.
         val joined = log.joined.filterValues { now - it <= KEEP_MS }.toMutableMap()
-        if (members != null && log.members != null) for (ref in members - log.members) joined[ref] = now
+        if (members != null && log.members != null) for (ref in members - log.members) {
+            // When they really joined, if the server says (30 Nov 2026): the phone may notice hours later.
+            val at = memberSince[ref]?.takeIf { it in 1..now } ?: now
+            if (now - at <= KEEP_MS) joined[ref] = at
+        }
         if (members != null) joined.keys.retainAll(members)
 
         // People the viewer knows who newly have a tracked number. A number tracked for the first time isn't a gain.

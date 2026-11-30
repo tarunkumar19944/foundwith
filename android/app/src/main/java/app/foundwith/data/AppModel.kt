@@ -389,7 +389,7 @@ class AppModel(private val graph: AppGraph) {
                 first = first || old == null, members = members, known = known, linkJoined = circle?.invite?.joinedRefs?.toSet(),
                 // Saved contacts only (30 Nov 2026): call-log numbers drop in and out of the list as calls
                 // age, and their coming back looked like "0 -> 2" for many at once (Y's Updates, 7:06 am).
-                tracked = contactRefs)
+                tracked = contactRefs, memberSince = circle?.memberSince.orEmpty())
             store.saveChangeLog(updated)
             // Someone joined with your link: told on its own (it names the link), so not again as "joined WhoHas".
             val newLinks = updated.linked.keys - old?.linked?.keys.orEmpty()
