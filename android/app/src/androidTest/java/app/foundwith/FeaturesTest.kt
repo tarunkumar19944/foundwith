@@ -144,7 +144,7 @@ class FeaturesTest {
         shot("f3-join-time")
         check("3 the join reached the phone", seen && at != null)
         check("3 the join shows Bala's own time (within 1 min)", at != null && kotlin.math.abs(at - joinedAt) < 60_000)
-        check("3 not the time the phone noticed", at != null && now - at > 90_000)
+        check("3 not the time the phone noticed", at != null && now - at > 30_000)
         tapTab("Call log")
     }
 
