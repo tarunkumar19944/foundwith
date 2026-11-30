@@ -24,8 +24,9 @@ data class ChangeLog(
     /** People who joined with the viewer's link: ref -> when it was noticed. Kept a week. */
     val linked: Map<String, Long> = emptyMap(),
     /**
-     * Refs of all the viewer's numbers as last seen, with or without a card (30 Nov 2026): a number
+     * Refs of the viewer's saved contacts as last seen, with or without a card (30 Nov 2026): a contact
      * nobody had has no card, so when its first holder comes, 0 -> 1 is a change, not a new card.
+     * Call-log numbers aren't tracked: they come and go from the list as calls age.
      */
     val tracked: Set<String>? = null,
 )

@@ -249,6 +249,11 @@ class LocalStore(context: Context) {
             .putLong("banner_${key}_closed_at", now).apply()
     }
 
+    /** The wrong "0 -> 2" changes for call-log numbers (1.0.83-1.0.86) were cleared once. */
+    var zeroChangesCleared: Boolean
+        get() = prefs.getBoolean("zero_changes_cleared", false)
+        set(value) { prefs.edit().putBoolean("zero_changes_cleared", value).apply() }
+
     /** Caller ID: the card while the phone rings (29 Nov 2026). On unless switched off in Settings. */
     var ringCard: Boolean
         get() = prefs.getBoolean("ring_card", true)

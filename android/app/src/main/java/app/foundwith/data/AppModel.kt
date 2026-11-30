@@ -362,11 +362,19 @@ class AppModel(private val graph: AppGraph) {
             val known = (unique.filter { !it.inContacts } + listOfNotNull(mine))
                 .associate { card -> card.ref to card.known.map { it.id }.toSet() }
             val members = circle?.memberRefs?.toSet()
-            val old = store.changeLog()
             val index = store.index()
+            val contactRefs = _state.value.contacts.mapNotNullTo(HashSet()) { c -> c.e164?.let { index.refByE164[it] } }
+            var old = store.changeLog()
+            // Once (30 Nov 2026): drop the wrong "0 -> 2" changes for call-log numbers made by 1.0.83-1.0.86.
+            if (old != null && !store.zeroChangesCleared) {
+                old = old.copy(changes = old.changes.filter { (ref, c) -> c.before > 0 || ref in contactRefs })
+                store.zeroChangesCleared = true
+            }
             val updated = Changes.update(old ?: ChangeLog(), totals, System.currentTimeMillis(),
                 first = first || old == null, members = members, known = known, linkJoined = circle?.invite?.joinedRefs?.toSet(),
-                tracked = index.byRef.keys)
+                // Saved contacts only (30 Nov 2026): call-log numbers drop in and out of the list as calls
+                // age, and their coming back looked like "0 -> 2" for many at once (Y's Updates, 7:06 am).
+                tracked = contactRefs)
             store.saveChangeLog(updated)
             // Someone joined with your link: told on its own (it names the link), so not again as "joined WhoHas".
             val newLinks = updated.linked.keys - old?.linked?.keys.orEmpty()
