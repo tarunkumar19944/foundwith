@@ -210,7 +210,7 @@ class FeaturesTest {
     @Test
     fun f7b_returningNoRedTotal() {
         assertTrue("Home didn't open", onHome(60_000))
-        refreshUntil(60_000) { graph.model.state.value.cards != null && graph.store.signedInSeenAt > 0 }
+        refreshUntil(60_000) { graph.model.state.value.cards != null && graph.store.accountKind != null }
         runBlocking { graph.model.refresh() }
         settle()
         shot("f7-returning-home")

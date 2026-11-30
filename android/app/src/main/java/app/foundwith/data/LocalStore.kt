@@ -156,10 +156,13 @@ class LocalStore(context: Context) {
         get() = prefs.getLong("contacts_tab_seen", 0L)
         set(value) { prefs.edit().putLong("contacts_tab_seen", value).apply() }
 
-    /** When this phone first heard from the server after signing in (30 Nov 2026): tells a new account from a returning one. */
-    var signedInSeenAt: Long
-        get() = prefs.getLong("signed_in_seen", 0L)
-        set(value) { prefs.edit().putLong("signed_in_seen", value).apply() }
+    /**
+     * "new" or "returning", decided the first time the account is seen after signing in (30 Nov 2026):
+     * new if it had never shared contacts. Only a new account gets the red total on Updates.
+     */
+    var accountKind: String?
+        get() = prefs.getString("account_kind", null)
+        set(value) { prefs.edit().putString("account_kind", value).apply() }
 
     /** Updates was opened at least once since signing in (30 Nov 2026): before that, its red count is the total. */
     val updatesEverOpened: Boolean get() = prefs.getLong("updates_seen", 0L) > 0L

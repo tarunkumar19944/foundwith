@@ -99,8 +99,8 @@ class AppModel(private val graph: AppGraph) {
     private val api get() = graph.api
 
     fun reset() {
-        // Signed out: the next person starts fresh, with the red total on Updates (30 Nov 2026).
-        _state.value = AppState(loaded = true, updatesFirstTime = true)
+        // Signed out: whether the next account gets the red total is decided when it's first seen.
+        _state.value = AppState(loaded = true)
     }
 
     /** Fast: the last saved answers plus the phone's own contacts and calls. No network. */
@@ -122,7 +122,7 @@ class AppModel(private val graph: AppGraph) {
                 lateCalls = lateAt.count { t -> t >= weekAgo },
                 dotsSince = store.updatesSeenAt,
                 updatesSeenAt = store.updatesSeenAt,
-                updatesFirstTime = !store.updatesEverOpened,
+                updatesFirstTime = store.accountKind == "new" && !store.updatesEverOpened,
                 callsTabSeenAt = store.callsTabSeenAt,
                 contactsTabSeenAt = store.contactsTabSeenAt,
                 seenNumbers = store.seenNumbers(),
@@ -144,7 +144,6 @@ class AppModel(private val graph: AppGraph) {
         _state.update { it.copy(refreshing = true) }
         try {
             val profile = ensureProfile()
-            returningAccount(profile)
             var cards = fetchCards()
             // The number rules changed (Indian numbers only; extensions, labels and two numbers in a
             // field): send the whole book again once, so the server drops foreign numbers and picks
@@ -300,7 +299,7 @@ class AppModel(private val graph: AppGraph) {
     }
 
     fun openedUpdates(now: Long = System.currentTimeMillis()) {
-        val first = !store.updatesEverOpened
+        val first = !store.updatesEverOpened && store.accountKind == "new"
         // The first time, every row is New (marked since the start), and Call log and Contacts start
         // counting from now, so they don't light up with the same rows (Y, 30 Nov 2026).
         val before = if (first) UpdatesOrder.FIRST_OPEN else store.updatesSeenAt
@@ -345,20 +344,23 @@ class AppModel(private val graph: AppGraph) {
             api.createProfile()
         }
         saveProfile(profile)
+        decideAccountKind(profile)
         if (profile.suspended) throw ApiException(403, "account_suspended", "This account is suspended.")
         return profile
     }
 
     /**
-     * Signed in again to an account that already had its first sync (Y, 30 Nov 2026): the red total on
-     * Updates is only for a new account. Everything up to now counts as seen; only what changes later is New.
+     * The first time the account is seen after signing in (30 Nov 2026), before Allow can send anything:
+     * an account that already shared contacts is returning. Its red total on Updates doesn't show;
+     * everything up to now counts as seen, and only what changes later is New. No clocks compared.
      */
-    private fun returningAccount(profile: Profile) {
-        val now = System.currentTimeMillis()
-        if (store.signedInSeenAt == 0L) store.signedInSeenAt = now
+    private fun decideAccountKind(profile: Profile) {
+        if (store.accountKind != null) return
+        val returning = profile.sync.firstSyncAt != null
+        store.accountKind = if (returning) "returning" else "new"
+        if (!returning) { _state.update { it.copy(updatesFirstTime = !store.updatesEverOpened) }; return }
         if (store.updatesEverOpened) return
-        val firstSync = profile.sync.firstSyncAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: return
-        if (firstSync >= store.signedInSeenAt - 60_000L) return          // a new account: its first sync came after signing in
+        val now = System.currentTimeMillis()
         store.updatesSeenAt = now
         store.callsTabSeenAt = now
         store.contactsTabSeenAt = now
