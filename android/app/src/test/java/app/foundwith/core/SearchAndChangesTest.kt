@@ -133,4 +133,15 @@ class SearchAndChangesTest {
         assertEquals(listOf(quiet), news)
         assertEquals(emptyList<UpdateItem>(), UpdatesOrder.newSince(listOf(quiet), 100L))
     }
+
+    /** Someone who joined days ago and only now became your contact isn't "joined" news (Y, 1 Dec 2026). */
+    @Test fun oldJoinNoticedLateIsNotNews() {
+        val day = 24 * 60 * 60 * 1000L
+        var log = Changes.update(ChangeLog(), emptyMap(), now = 10 * day, first = true, members = emptySet())
+        log = Changes.update(log, emptyMap(), now = 13 * day, members = setOf("old", "fresh"),
+            memberSince = mapOf("old" to 11 * day, "fresh" to 13 * day - 60_000L))
+        assertEquals(null, log.joined["old"])
+        assertEquals(13 * day - 60_000L, log.joined["fresh"])
+        assertEquals(13 * day, log.checkedAt)
+    }
 }

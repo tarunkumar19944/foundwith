@@ -704,34 +704,28 @@ private fun LazyListScope.updatesTab(
     val strangers = state.linkJoins().filter { it.e164 == null && (it.at ?: 0L) > state.dotsSince }
     if (strangers.isNotEmpty()) item(key = "link-joins") { LinkJoinNote(strangers, mine?.total ?: 0, onShareGroup) }
     val linkRefs = state.cards?.circle?.invite?.joinedRefs.orEmpty().toSet()
+    // One list, newest first (Y, 1 Dec 2026): new rows are tinted with a dot where they fall, not
+    // moved above older ones; the heading only says how many are new.
     val news = UpdatesOrder.newSince(all, state.dotsSince, state.seenNumbers)
     val newNumbers = news.mapTo(HashSet()) { it.e164 }
-    val earlier = all.filter { it.e164 !in newNumbers }
-    if (news.isNotEmpty()) {
-        item(key = "h:new") { NewHeading(news.size) }
-        itemsIndexed(news, key = { _, it -> "u:" + it.e164 }) { i, it ->
-            InGroup(first = i == 0, last = i == news.lastIndex, tint = true) {
-                // Someone who joined with your link: how far the next level is, and Share in group right under them.
-                if (it.change?.what == UpdateWhat.JOINED && (state.cardFor(it.e164)?.ref ?: state.refFor(it.e164)) in linkRefs) {
-                    Column {
-                        UpdateRow(state, it, isNew = true, onNumber)
-                        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LinkJoins.levelLine(mine?.total ?: 0)?.let { line ->
-                                Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            PrimaryButton("Share in group", onShareGroup, icon = Icons.Filled.Share)
-                        }
-                    }
-                } else {
+    if (news.isNotEmpty()) item(key = "h:new") { NewHeading(news.size) }
+    itemsIndexed(all, key = { _, it -> "u:" + it.e164 }) { i, it ->
+        val isNew = it.e164 in newNumbers
+        InGroup(first = i == 0, last = i == all.lastIndex, tint = isNew) {
+            // Someone who joined with your link: how far the next level is, and Share in group right under them.
+            if (isNew && it.change?.what == UpdateWhat.JOINED && (state.cardFor(it.e164)?.ref ?: state.refFor(it.e164)) in linkRefs) {
+                Column {
                     UpdateRow(state, it, isNew = true, onNumber)
+                    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LinkJoins.levelLine(mine?.total ?: 0)?.let { line ->
+                            Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        PrimaryButton("Share in group", onShareGroup, icon = Icons.Filled.Share)
+                    }
                 }
+            } else {
+                UpdateRow(state, it, isNew = isNew, onNumber)
             }
-        }
-    }
-    if (earlier.isNotEmpty()) {
-        if (news.isNotEmpty()) item(key = "h:earlier") { SectionLabel("Earlier") }
-        itemsIndexed(earlier, key = { _, it -> "u:" + it.e164 }) { i, it ->
-            InGroup(first = i == 0, last = i == earlier.lastIndex, tint = false) { UpdateRow(state, it, isNew = false, onNumber) }
         }
     }
     if (all.isEmpty()) item { NothingFoundCard(state) }

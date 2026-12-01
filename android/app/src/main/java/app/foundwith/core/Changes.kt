@@ -29,6 +29,8 @@ data class ChangeLog(
      * Call-log numbers aren't tracked: they come and go from the list as calls age.
      */
     val tracked: Set<String>? = null,
+    /** When this log was last brought up to date (1 Dec 2026): a join from before then isn't news. */
+    val checkedAt: Long = 0L,
 )
 
 /**
@@ -54,7 +56,7 @@ object Changes {
         tracked: Set<String>? = null,
         memberSince: Map<String, Long> = emptyMap(),
     ): ChangeLog {
-        if (first) return ChangeLog(totals, emptyMap(), members, emptyMap(), known, emptyMap(), linkJoined, emptyMap(), tracked)
+        if (first) return ChangeLog(totals, emptyMap(), members, emptyMap(), known, emptyMap(), linkJoined, emptyMap(), tracked, now)
         val changes = log.changes.filterValues { now - it.at <= KEEP_MS }.toMutableMap()
         for ((ref, total) in totals) {
             // A new card isn't "more people", unless the number was already the viewer's with nobody
@@ -76,6 +78,9 @@ object Changes {
         if (members != null && log.members != null) for (ref in members - log.members) {
             // When they really joined, if the server says (30 Nov 2026): the phone may notice hours later.
             val at = memberSince[ref]?.takeIf { it in 1..now } ?: now
+            // Joined before the phone last checked: they were already on WhoHas and only now became your
+            // contact or caller. That isn't "just joined" news days later (Y, 1 Dec 2026).
+            if (log.checkedAt > 0L && at < log.checkedAt - 2 * 60_000L) continue
             if (now - at <= KEEP_MS) joined[ref] = at
         }
         if (members != null) joined.keys.retainAll(members)
@@ -94,7 +99,7 @@ object Changes {
         val linked = log.linked.filterValues { now - it <= KEEP_MS }.toMutableMap()
         if (linkJoined != null && log.linkRefs != null) for (ref in linkJoined - log.linkRefs) linked[ref] = now
         return ChangeLog(totals, changes, members ?: log.members, joined, known ?: log.known, gains, linkJoined ?: log.linkRefs, linked,
-            tracked ?: log.tracked)
+            tracked ?: log.tracked, now)
     }
 
     /** Whether a change happened on the same day as [now] (for the green "Today" line). */
