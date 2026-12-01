@@ -134,7 +134,7 @@ class FeaturesTest {
         val joinedAt = handOver("e")              // the script saved Bala in contacts; this is when he joined
         runBlocking { graph.model.reloadPhone(); graph.sync.fullSync() }
         val balaRef = { runBlocking { graph.store.index() }.refByE164[bala] }
-        val seen = refreshUntil(120_000) { balaRef()?.let { it in graph.model.state.value.changes.joined.keys } == true }
+        val seen = refreshUntil(45_000) { balaRef()?.let { it in graph.model.state.value.changes.joined.keys } == true }
         val at = balaRef()?.let { graph.model.state.value.changes.joined[it] }
         val now = System.currentTimeMillis()
         log("3 Bala joined at $joinedAt, phone shows $at, noticed at $now")
@@ -142,9 +142,9 @@ class FeaturesTest {
         tapTab("Updates")
         settle()
         shot("f3-join-time")
-        check("3 the join reached the phone", seen && at != null)
-        check("3 the join shows Bala's own time (within 1 min)", at != null && kotlin.math.abs(at - joinedAt) < 60_000)
-        check("3 not the time the phone noticed", at != null && now - at > 30_000)
+        // Bala joined before this phone saved him: not "joined" news (Y, 1 Dec 2026). A join after the
+        // phone's last look keeps its own time (unit test SearchAndChangesTest.oldJoinNoticedLateIsNotNews).
+        check("3 someone who joined before you saved them isn't 'joined' news", !seen && at == null)
         tapTab("Call log")
     }
 
