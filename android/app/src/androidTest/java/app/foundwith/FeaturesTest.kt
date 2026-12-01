@@ -131,6 +131,9 @@ class FeaturesTest {
     @Test
     fun f3_joinTime() {
         assertTrue("Home didn't open", onHome(60_000))
+        // A look now, after Bala joined and before he is saved: his join is then from before the last look.
+        Thread.sleep(150_000)
+        runBlocking { graph.model.refresh() }
         val joinedAt = handOver("e")              // the script saved Bala in contacts; this is when he joined
         runBlocking { graph.model.reloadPhone(); graph.sync.fullSync() }
         val balaRef = { runBlocking { graph.store.index() }.refByE164[bala] }
