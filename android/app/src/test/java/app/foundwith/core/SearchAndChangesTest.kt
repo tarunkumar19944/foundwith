@@ -139,7 +139,7 @@ class SearchAndChangesTest {
         val day = 24 * 60 * 60 * 1000L
         var log = Changes.update(ChangeLog(), emptyMap(), now = 10 * day, first = true, members = emptySet())
         log = Changes.update(log, emptyMap(), now = 13 * day, members = setOf("old", "fresh"),
-            memberSince = mapOf("old" to 11 * day, "fresh" to 13 * day - 60_000L))
+            memberSince = mapOf("old" to 9 * day, "fresh" to 13 * day - 60_000L))   // old joined before the last check
         assertEquals(null, log.joined["old"])
         assertEquals(13 * day - 60_000L, log.joined["fresh"])
         assertEquals(13 * day, log.checkedAt)
