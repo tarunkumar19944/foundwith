@@ -117,7 +117,7 @@ class FeaturesTest {
         val state = graph.model.state.value
         val ref66 = state.index.refByE164[callLog66]
         val ref67 = state.index.refByE164[contact67]
-        log("2 refs: 66=$ref66 67=$ref67 changes=${state.changes.changes.keys}")
+        log("2 refs: 66=$ref66 67=$ref67 changes=${state.changes.changes.values.map { "${state.index.byRef[it.ref]?.e164}:${it.before}->${it.now}" }}")
         check("2 the call-log number got its holder", (state.cardFor(callLog66)?.total ?: 0) >= 1)
         check("2 no '0 -> 1' change for the call-log-only number", ref66 == null || ref66 !in state.changes.changes.keys)
         check("2 the saved contact's first holder IS a change", ref67 != null && ref67 in state.changes.changes.keys)
@@ -162,7 +162,7 @@ class FeaturesTest {
             tap("Sign in again")
             // The sign-in screen; Android's own phone number picker may open over it.
             val login = try {
-                compose.waitUntil(30_000) { exists("Get started") || exists("Your mobile number") || exists("Unknown number calling?") }; true
+                compose.waitUntil(30_000) { !graph.auth.isSignedIn || exists("Unknown number calling?") }; true
             } catch (e: ComposeTimeoutException) { false }
             shot("f5-after-sign-in-again")
             check("5 'Sign in again' leads to signing in", login)
