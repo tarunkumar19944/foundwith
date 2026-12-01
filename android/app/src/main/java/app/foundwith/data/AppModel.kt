@@ -422,9 +422,9 @@ class AppModel(private val graph: AppGraph) {
                 old = old.copy(changes = old.changes.filter { (ref, c) -> c.before > 0 || ref in contactRefs })
                 store.zeroChangesCleared = true
             }
-            // The last look came before this phone's latest full upload finished (1 Dec 2026, emulator test):
+            // The last look came before this sign-in's first upload finished (1 Dec 2026, emulator test):
             // cards that appear now come from the upload itself, so no "0 -> N" news this round.
-            if (old != null && old.checkedAt < store.lastFullSyncAt) old = old.copy(tracked = emptySet())
+            if (old != null && (store.firstUploadAt == 0L || old.checkedAt < store.firstUploadAt)) old = old.copy(tracked = emptySet())
             val updated = Changes.update(old ?: ChangeLog(), totals, System.currentTimeMillis(),
                 first = first || old == null, members = members, known = known, linkJoined = circle?.invite?.joinedRefs?.toSet(),
                 // Saved contacts only (30 Nov 2026): call-log numbers drop in and out of the list as calls

@@ -135,6 +135,11 @@ class LocalStore(context: Context) {
         get() = install.getString("pending_invite", null)
         set(value) { install.edit().putString("pending_invite", value).apply() }
 
+    /** When the first upload after signing in finished (1 Dec 2026): looks before it can't tell real "0 -> N" news. */
+    var firstUploadAt: Long
+        get() = prefs.getLong("first_upload", 0L)
+        set(value) { prefs.edit().putLong("first_upload", value).apply() }
+
     var lastFullSyncAt: Long
         get() = prefs.getLong("last_full_sync", 0L)
         set(value) { prefs.edit().putLong("last_full_sync", value).apply() }

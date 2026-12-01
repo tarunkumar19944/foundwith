@@ -201,7 +201,8 @@ class FeaturesTest {
         // The dialog's own Sign out button: the last one on screen.
         val buttons = compose.onAllNodes(hasText("Sign out") and hasClickAction()).fetchSemanticsNodes()
         compose.onAllNodes(hasText("Sign out") and hasClickAction())[buttons.size - 1].performSemanticsAction(SemanticsActions.OnClick)
-        val out = try { compose.waitUntil(30_000) { exists("Get started") || exists("Your mobile number") || exists("Unknown number calling?") }; true } catch (e: ComposeTimeoutException) { false }
+        // Android's number picker can cover the sign-in screen, so ask the app itself (1 Dec 2026).
+        val out = try { compose.waitUntil(30_000) { !graph.auth.isSignedIn || exists("Unknown number calling?") }; true } catch (e: ComposeTimeoutException) { false }
         shot("f7-signed-out")
         check("7 signed out from Settings", out)
     }

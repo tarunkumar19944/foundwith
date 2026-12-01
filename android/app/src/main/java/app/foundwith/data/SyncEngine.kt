@@ -61,6 +61,7 @@ class SyncEngine(
         mergeIndex(result.refs, phone.names, replace = true)
         store.saveSnapshot(SnapshotDiff.afterFullSync(phone.snapshot, result.refs.keys, ownE164(), normalise))
         store.lastFullSyncAt = System.currentTimeMillis()
+        if (store.firstUploadAt == 0L) store.firstUploadAt = store.lastFullSyncAt
         return SyncOutcome(SyncOutcome.Kind.FULL, result.stats)
     }
 
