@@ -43,6 +43,7 @@ private data class ChangeFile(
     @SerialName("link_refs") val linkRefs: List<String>? = null,
     val linked: Map<String, Long> = emptyMap(),
     val tracked: List<String>? = null,
+    @SerialName("checked_at") val checkedAt: Long = 0L,
 )
 
 @Serializable
@@ -381,6 +382,7 @@ class LocalStore(context: Context) {
             file.linkRefs?.toSet(),
             file.linked,
             file.tracked?.toSet(),
+            file.checkedAt,
         )
     }
 
@@ -395,6 +397,7 @@ class LocalStore(context: Context) {
             value.linkRefs?.toList(),
             value.linked,
             value.tracked?.toList(),
+            value.checkedAt,
         ))
 
     // ---------------------------------------------------------------- after calls
