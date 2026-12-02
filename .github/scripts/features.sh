@@ -42,7 +42,7 @@ journey() {
 }
 feat() {
   echo "== $1"
-  adb shell am instrument -w -e class "app.foundwith.FeaturesTest#$1" "$RUN" >> "$OUT/features.log" 2>&1
+  adb shell am instrument -w -e class "app.foundwith.FeaturesTest#$1" -e fwFeatures 1 "$RUN" >> "$OUT/features.log" 2>&1
 }
 has() { adb shell run-as $PKG ls "files/$1" >/dev/null 2>&1; }
 serve() {   # step, then the commands to run; writes the last line of their output as the answer

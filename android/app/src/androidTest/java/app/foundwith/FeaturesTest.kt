@@ -21,6 +21,8 @@ import androidx.test.uiautomator.UiDevice
 import kotlinx.coroutines.runBlocking
 import app.foundwith.ui.cardFor
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +48,13 @@ class FeaturesTest {
     private val graph get() = context.applicationContext.graph
     private val device: UiDevice get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private val contact67 = "+919000000067"
+
+    /** Only with its driver script: on Test Lab's own runs every step would wait for it and fail (2 Dec 2026). */
+    @Before
+    fun onlyWithTheDriver() {
+        assumeTrue("run by .github/scripts/features.sh",
+            InstrumentationRegistry.getArguments().getString("fwFeatures") == "1")
+    }
     private val callLog66 = "+919000000066"
     private val bala = "+919000000003"
 
