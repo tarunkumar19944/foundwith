@@ -36,7 +36,7 @@ import java.io.File
  * `feat-<step>.done` (with a number, ms since 1970, where one is needed) from the script.
  *
  * Numbers: +91 90000 00067 is a saved contact nobody has at first; +91 90000 00066 is only in the
- * call log; +91 90000 00077 is saved and Bala has it. Each check is logged as "check <name>: ok|FAIL".
+ * call log; +91 90000 00075 is saved and Bala has it (only this test uses it). Each check is logged as "check <name>: ok|FAIL".
  */
 @RunWith(AndroidJUnit4::class)
 class FeaturesTest {

@@ -25,11 +25,11 @@ contact() {   # name, number
     --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:"$2"
 }
 
-# Bala joins first (he must have joined minutes before the join-time check), with 77 saved.
+# Bala joins first (he must have joined minutes before the join-time check), with 75 saved.
 BALA_AT=$($PY prep | tail -1); echo "Bala joined at $BALA_AT"
 # A brand-new account for this phone.
 echo "delete 09: $($PY delete09)"
-contact FWTest77 +919000000077
+contact FWTest75 +919000000075
 contact FWBadge67 +919000000067
 adb shell content insert --uri content://call_log/calls --bind number:s:+919000000066 --bind type:i:1 \
   --bind date:l:$(( $(date +%s) * 1000 - 600000 )) --bind duration:i:30 --bind new:i:0

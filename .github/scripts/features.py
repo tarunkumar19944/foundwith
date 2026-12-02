@@ -14,7 +14,9 @@ import e2e  # noqa: E402
 
 BALA = "+919000000003"
 PHONE = "+919000000009"
-C77 = {"number": "+919000000077", "name": "Test 77"}
+# 75, not 77: Test Lab's phones use 77 as their caller, and a run of theirs at the same time
+# made a real change here that the returning-account check then counted (2 Dec 2026).
+C77 = {"number": "+919000000075", "name": "Test 75"}
 C67 = {"number": "+919000000067", "name": "Badge 67"}
 C66 = {"number": "+919000000066", "name": "Calls 66"}
 
