@@ -25,6 +25,13 @@ def numbers(u: "e2e.User", contacts: list) -> None:
         raise SystemExit(f"sync failed: {status} {body}")
 
 
+def change(u: "e2e.User", body: dict) -> None:
+    """A small edit, sent the way phones send one (2 Dec 2026)."""
+    status, out = u.call("POST", "/v1/me/numbers/changes", body)
+    if status != 200:
+        raise SystemExit(f"change failed: {status} {out}")
+
+
 def main() -> None:
     config = json.load(open(sys.argv[1]))
     what = sys.argv[2]
@@ -34,10 +41,10 @@ def main() -> None:
         return
     if what == "join":          # Bala joins, with the shop saved: a join and a new holder at once
         u.join([{"number": SHOP, "name": "Timing Shop"}])
-    elif what == "remove":
-        numbers(u, [])
-    elif what == "save":        # straight after the removal: the 30-second gap between pushes
-        numbers(u, [{"number": SHOP, "name": "Timing Shop"}])
+    elif what == "remove":      # seconds after the join: inside the 5-second gap between pushes
+        change(u, {"contacts_removed": [SHOP]})
+    elif what == "save":        # straight after the removal
+        change(u, {"contacts_added": [{"number": SHOP, "name": "Timing Shop"}]})
     elif what == "clean":
         u.clean_up()
         return

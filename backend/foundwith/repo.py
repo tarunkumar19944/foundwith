@@ -1012,6 +1012,21 @@ async def queue_card_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes],
         actor_id, list(numbers), float(gap_s), limit))
 
 
+async def held_push_due_in(conn: Conn, actor_id: int, numbers: Sequence[bytes], gap_s: int) -> float | None:
+    """Seconds until the soonest push held back by the gap for people who have one of these
+    numbers (2 Dec 2026), or None when none is waiting."""
+    if not numbers:
+        return None
+    value = await conn.fetchval(
+        """SELECT EXTRACT(EPOCH FROM (min(q.due_at) - now()))::float8
+           FROM push_queue q
+           WHERE q.due_at > now() AND q.due_at <= now() + make_interval(secs => $3)
+             AND q.user_id IN (SELECT un.user_id FROM user_numbers un
+                               WHERE un.number_hmac = ANY($2::bytea[]) AND un.user_id <> $1)""",
+        actor_id, list(numbers), float(gap_s))
+    return None if value is None else float(value)
+
+
 async def queue_joined_pushes(conn: Conn, new_user_id: int, new_phone_hmac: bytes, excluded: Sequence[int],
                               limit: int = 2000) -> int:
     """Someone started taking part: everyone who has their number saved gets a push now."""

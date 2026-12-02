@@ -587,10 +587,11 @@ class Service:
             }
 
         result = await self._in_transaction(work)
-        await self._queue_after_sync(user, news.get("affected", []), False)
+        await self._queue_after_sync(user, news.get("affected", []), False, wait_for_gap=True)
         return result
 
-    async def _queue_after_sync(self, user: Row, affected: Sequence[bytes], joined: bool) -> None:
+    async def _queue_after_sync(self, user: Row, affected: Sequence[bytes], joined: bool,
+                                wait_for_gap: bool = False) -> None:
         """After a sync: the people whose cards it changed get a live update, and when someone
         takes part for the first time, everyone who has their number hears it now. Best effort:
         a failure here never fails the sync."""
@@ -608,8 +609,20 @@ class Service:
             log.warning("could not queue live updates", exc_info=True, extra={"event": "push_queue_failed"})
             return
         # Sent now, not at the next minute's run (30 Nov 2026, the timing test: a removal took 105 s).
-        # Someone pushed in the last cards_push_gap_s still waits for the gap, then the next run.
         await self._push_now()
+        # Someone pushed in the last cards_push_gap_s waits for the gap. For a phone's small edits
+        # (wait_for_gap), this request waits it out, at most the gap, and sends then: the server
+        # stops working once it has answered, and the next minute's run would be up to a minute
+        # late (2 Dec 2026). Whole-book uploads, like the first one after Allow, never wait.
+        if wait_for_gap and affected and s.cards_push_gap_s > 0 and self.push_now is not None:
+            try:
+                async with self.db.acquire() as conn:
+                    due_in = await repo.held_push_due_in(conn, user["id"], sorted(affected)[:MAX_PUSH_NUMBERS], s.cards_push_gap_s)
+            except Exception:  # noqa: BLE001
+                return
+            if due_in is not None:
+                await anyio.sleep(min(due_in, float(s.cards_push_gap_s)) + 0.2)
+                await self._push_now()
 
     async def _push_now(self) -> None:
         """Best effort, at most a few seconds: what isn't sent now goes at the next minute's dispatch."""
