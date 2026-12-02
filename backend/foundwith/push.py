@@ -2,8 +2,8 @@
 
   * Silent refreshes ("cards", "joined", "invite"): the app fetches its cards again. Queued in
     push_queue, one row per person; Cloud Scheduler calls /internal/push every minute. Card
-    changes wait at least cards_push_gap_s (a minute) after the person's last push; joins and
-    invites are also sent at once, from the request that caused them.
+    changes, joins and invites are sent at once, from the request that caused them; a card change
+    within cards_push_gap_s (5 s) of the person's last push waits for the gap and the next run.
   * Wake-ups ("wake"), a few times a day: the app checks the call log for calls it didn't get to
     check (some phones stop apps in the background). /internal/push/wake.
   There is no daily summary (removed 22 Nov 2026): the app tells about changes itself, when it refreshes.

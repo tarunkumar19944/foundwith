@@ -14,6 +14,7 @@ import app.foundwith.call.Notifier
 import app.foundwith.ui.AppRoot
 import app.foundwith.ui.FoundWithTheme
 import app.foundwith.ui.UPDATES
+import app.foundwith.work.QuickSync
 import app.foundwith.work.Scheduling
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -76,6 +77,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             graph.model.reloadPhone()
             graph.model.refresh()
+            // Then send any contact saved or call made while WhoHas was closed (2 Dec 2026), and show
+            // what that brought.
+            if (QuickSync.sendChanges(this@MainActivity)) graph.model.refresh()
         }
     }
 

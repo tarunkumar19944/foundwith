@@ -7,7 +7,11 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import android.os.SystemClock
 import app.foundwith.call.AfterCall
+import app.foundwith.work.QuickSync
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import app.foundwith.graph
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -27,10 +31,28 @@ class MessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         if (!graph.auth.isSignedIn) return
+        val started = SystemClock.elapsedRealtime()
         when (message.data["why"]) {
             "wake" -> AfterCall.runNow(this)
-            else -> RefreshWorker.enqueue(this)
+            else -> {
+                // Fetch here and now, while the push keeps the phone awake (2 Dec 2026). A background
+                // job could be held for minutes, or for hours when Android thinks the app is rarely
+                // used. The job is only the fallback, for when this doesn't finish in time.
+                val fresh = runBlocking {
+                    withTimeoutOrNull(REFRESH_MS) { runCatching { graph.model.refresh() }.isSuccess }
+                } == true
+                if (!fresh) RefreshWorker.enqueue(this)
+            }
         }
+        // With the rest of the awake time, send this phone's own new contacts and calls too.
+        val left = AWAKE_MS - (SystemClock.elapsedRealtime() - started)
+        if (left > 1_500L) runBlocking { withTimeoutOrNull(left) { QuickSync.sendChanges(this@MessagingService) } }
+    }
+
+    private companion object {
+        /** Android gives a push about 10 s; most of it for fetching the cards. */
+        const val REFRESH_MS = 7_000L
+        const val AWAKE_MS = 9_500L
     }
 }
 

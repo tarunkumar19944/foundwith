@@ -103,7 +103,10 @@ object Scheduling {
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     fun scheduleAll(context: Context) {
-        val daily = PeriodicWorkRequestBuilder<SyncWorker>(Duration.ofHours(24))
+        // Every 15 minutes (Android's shortest) since 2 Dec 2026, not once a day: if a push or a
+        // change was missed (some phones stop apps), the next run sends and fetches what's new.
+        // The whole address book still goes only when due (SyncPolicy.fullDue).
+        val daily = PeriodicWorkRequestBuilder<SyncWorker>(Duration.ofMinutes(15))
             .setConstraints(online)
             .setInputData(workDataOf(SyncWorker.KEY_MODE to SyncWorker.MODE_DAILY))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, Duration.ofMinutes(5))
@@ -111,6 +114,7 @@ object Scheduling {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.UPDATE, daily)
         watchPhone(context, rearm = false)
         AfterCall.watch(context)
+        PhoneWatcher.start(context)
     }
 
     /**
@@ -123,9 +127,9 @@ object Scheduling {
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .addContentUriTrigger(ContactsContract.AUTHORITY_URI, true)
             .apply { if (BuildConfig.CALL_LOG) addContentUriTrigger(CallLog.Calls.CONTENT_URI, true) }
-            // Wait for edits to settle, but never longer than a minute.
-            .setTriggerContentUpdateDelay(Duration.ofSeconds(10))
-            .setTriggerContentMaxDelay(Duration.ofMinutes(1))
+            // Wait 2 s for edits to settle, but never longer than 10 s (2 Dec 2026; was 10 s and a minute).
+            .setTriggerContentUpdateDelay(Duration.ofSeconds(2))
+            .setTriggerContentMaxDelay(Duration.ofSeconds(10))
             .build()
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(constraints)
@@ -152,6 +156,7 @@ object Scheduling {
 
     fun cancelAll(context: Context) {
         AfterCall.cancelAll(context)
+        PhoneWatcher.stop(context)
         val wm = WorkManager.getInstance(context)
         wm.cancelUniqueWork(DAILY)
         wm.cancelUniqueWork(WATCH)

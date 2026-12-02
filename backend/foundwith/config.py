@@ -117,7 +117,7 @@ class Settings:
     fcm_project_id: str = ""           # defaults to firebase_project_id
     push_caller: str = ""              # the service account Cloud Scheduler signs in as
     push_audience: str = ""            # the audience Cloud Scheduler puts in its token
-    cards_push_gap_s: int = 30         # at most one card push every 30 s per person (30 Nov 2026)
+    cards_push_gap_s: int = 5          # at most one card push every 5 s per person (2 Dec 2026; was 30 s)
 
     # Phones running an older app than this (versionCode, sent as X-App-Version) are asked to update.
     min_app_version: int = 0
