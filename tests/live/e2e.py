@@ -251,7 +251,9 @@ def run(config: dict) -> Report:
         report.check("Asha's Home has a card for the plumber", len(plumber_card) == 1, cards)
         seen = a.lookup(c.phone, "call")
         report.check("call-log numbers count: Chitra's number is in Bala's calls only, and Asha sees him",
-                     seen["context"] == "call" and seen["total"] == 1 and known_names(seen) == ["Bala Test"], seen)
+                     # People testing by hand may have these test numbers too (2 Dec 2026: account 01 had
+                     # called 04), so others beyond Bala are allowed; Bala must be the one Asha knows.
+                     seen["context"] == "call" and seen["total"] >= 1 and known_names(seen) == ["Bala Test"], seen)
         seen = b.lookup(a.phone)
         report.check("people in your call log are people you know: Bala sees Chitra has Asha",
                      known_names(seen) == ["Chitra Test"], seen)
