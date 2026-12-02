@@ -97,5 +97,8 @@ python3 .github/scripts/timing.py "$LIVE_JSON" clean >/dev/null
 cat "$OUT/timing.log" | grep -E "OK|FAIL|Assertion" | head
 echo "---- timings"
 adb shell run-as $PKG cat files/timing.txt | tee "$OUT/timing.txt"
+# Each push: how long Google took to deliver it, and how long the phone took to fetch (2 Dec 2026).
+adb logcat -d -v time -s FoundWithPush FoundWithQuickSync > "$OUT/push-log.txt"
+echo "---- pushes"; cat "$OUT/push-log.txt" | tail -20
 [ "$CALLER_OK" = 1 ] || { echo "::error::caller ID test failed"; exit 1; }
 grep -q "^OK (3 tests)" "$OUT/timing.log" || { echo "::error::timing test failed"; exit 1; }

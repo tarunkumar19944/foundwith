@@ -42,9 +42,16 @@ def main() -> None:
     if what == "join":          # Bala joins, with the shop saved: a join and a new holder at once
         u.join([{"number": SHOP, "name": "Timing Shop"}])
     elif what == "remove":      # seconds after the join: inside the 5-second gap between pushes
+        # The clock starts as the edit is sent, so time the server waits counts (2 Dec 2026).
+        at = int(time.time() * 1000)
         change(u, {"contacts_removed": [SHOP]})
+        print(at)
+        return
     elif what == "save":        # straight after the removal
+        at = int(time.time() * 1000)
         change(u, {"contacts_added": [{"number": SHOP, "name": "Timing Shop"}]})
+        print(at)
+        return
     elif what == "clean":
         u.clean_up()
         return

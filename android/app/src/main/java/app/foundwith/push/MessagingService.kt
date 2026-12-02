@@ -8,6 +8,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import android.os.SystemClock
+import android.util.Log
 import app.foundwith.call.AfterCall
 import app.foundwith.work.QuickSync
 import kotlinx.coroutines.runBlocking
@@ -32,7 +33,11 @@ class MessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         if (!graph.auth.isSignedIn) return
         val started = SystemClock.elapsedRealtime()
-        when (message.data["why"]) {
+        val why = message.data["why"]
+        // How long Google's push service took to deliver it, for checking speed (2 Dec 2026).
+        val delivery = if (message.sentTime > 0L) System.currentTimeMillis() - message.sentTime else -1L
+        Log.i(TAG, "push $why: delivered after $delivery ms, priority ${message.priority}/${message.originalPriority}")
+        when (why) {
             "wake" -> AfterCall.runNow(this)
             else -> {
                 // Fetch here and now, while the push keeps the phone awake (2 Dec 2026). A background
@@ -42,6 +47,7 @@ class MessagingService : FirebaseMessagingService() {
                     withTimeoutOrNull(REFRESH_MS) { runCatching { graph.model.refresh() }.isSuccess }
                 } == true
                 if (!fresh) RefreshWorker.enqueue(this)
+                Log.i(TAG, "push $why: refreshed in ${SystemClock.elapsedRealtime() - started} ms${if (fresh) "" else " (left to a job)"}")
             }
         }
         // With the rest of the awake time, send this phone's own new contacts and calls too.
@@ -53,6 +59,7 @@ class MessagingService : FirebaseMessagingService() {
         /** Android gives a push about 10 s; most of it for fetching the cards. */
         const val REFRESH_MS = 7_000L
         const val AWAKE_MS = 9_500L
+        const val TAG = "FoundWithPush"
     }
 }
 
