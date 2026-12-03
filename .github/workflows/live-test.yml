@@ -59,4 +59,7 @@ jobs:
           check /privacy "Privacy policy"
           check /delete "Delete your WhoHas account"
           check /i/ABCDEFGH "invited"
+          check /terms "Terms of use"
+          check /terms "rievance"
+          check /out "Remove your number"
           if curl -fsS --max-time 30 "$base/" | grep -qi "found-with"; then echo "::error::home page still says found-with"; exit 1; fi
