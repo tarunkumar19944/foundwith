@@ -115,10 +115,17 @@ jobs:
           # The feature test deletes and re-creates the Test Caller (+91 90000 00009) on purpose; while
           # it runs, a missed call from 77 is rightly "No one on WhoHas has this number" here and the
           # notification check fails (Android 8, 3 Dec 2026). Wait for it to finish, up to 45 minutes.
+          # A feature run still at its own "Wait for phone-test runs" step isn't using the caller yet and
+          # waits for this run: don't wait for it, or each waits for the other (3 Dec 2026).
           for i in $(seq 1 90); do
-            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/features.yml/runs?status=in_progress" \
-              -q ".workflow_runs | length" 2>/dev/null || echo 0)
-            [ "${busy:-0}" = "0" ] && break
+            busy=0
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/features.yml/runs?status=in_progress" \
+                -q ".workflow_runs[].id" 2>/dev/null); do
+              waiting=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+                -q '[.jobs[].steps[] | select(.name == "Wait for phone-test runs" and .status == "in_progress")] | length' 2>/dev/null || echo 0)
+              [ "${waiting:-0}" = "0" ] && busy=$((busy + 1))
+            done
+            [ "$busy" = "0" ] && break
             echo "Waiting for the feature test to finish ($i)"; sleep 30
           done
           # Runs go side by side: the phones' shared account starts afresh only when no other
