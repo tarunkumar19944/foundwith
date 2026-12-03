@@ -70,6 +70,40 @@ serve() {   # step, then the commands to run; writes the last line of their outp
   echo "   served $step: ${answer:-1}"
 }
 
+now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
+note() { echo "$1" >> "$OUT/script-checks.txt"; echo "   $1"; }
+verdict() { if [ "$1" -ge 0 ] && [ "$1" -le "$2" ]; then echo ok; else echo FAIL; fi; }
+# h2 and h3 (3 Dec 2026): a contact saved with WhoHas open, then closed, reaches the server. For h3,
+# what Android's job list says before and after, and the log, go to closed-diag.txt.
+jobs_now() {
+  { echo "== $1 ($(date -u +%T))"
+    adb shell dumpsys jobscheduler $PKG | tr -d '\r' | grep -iE "JOB #|constraints|trigger|changed|ready|pending|active|earliest|backoff|last run|executing|enqueue|uid" | head -60
+  } >> "$OUT/closed-diag.txt" 2>&1
+}
+closed_steps() {
+  adb shell am start -n $PKG/app.foundwith.MainActivity >/dev/null 2>&1; sleep 8
+  t0=$(now_ms); contact FWQuick83 +919000000083 >/dev/null
+  ms=$($PY holders +919000000083 "$t0" 40 | tail -1)
+  note "check h2 a contact saved with WhoHas open reaches others within 10 s (${ms} ms): $(verdict "$ms" 10000)"
+  # Closed as Android closes an app in the background (not Force stop, which holds all its jobs).
+  adb shell input keyevent 3; sleep 2
+  jobs_now "h3 before closing"
+  adb shell am kill $PKG; sleep 2
+  running=$(adb shell pidof $PKG | tr -d '\r')
+  adb logcat -c
+  jobs_now "h3 closed (process: ${running:-none})"
+  t0=$(now_ms); contact FWClosed84 +919000000084 >/dev/null
+  sleep 4; jobs_now "h3 4 s after saving"
+  ms=$($PY holders +919000000084 "$t0" 60 | tail -1)
+  jobs_now "h3 after waiting (${ms} ms)"
+  { echo "== h3 log"
+    adb logcat -d -v time -s JobScheduler JobScheduler.Content ActivityManager:I WM-SystemJobService WM-WorkerWrapper \
+      WM-Processor WM-SystemJobScheduler WM-ForceStopRunnable WM-Schedulers FoundWith FoundWithSync FoundWithQuickSync \
+      FoundWithPush AndroidRuntime | tr -d '\r' | grep -E "whohas|WM-|FoundWith|AndroidRuntime" | head -200
+  } >> "$OUT/closed-diag.txt"
+  note "check h3 a contact saved with WhoHas closed reaches others within 20 s (${ms} ms; app process: ${running:-none}): $(verdict "$ms" 20000)"
+}
+
 if [ -n "${ONLY:-}" ]; then
   # Quick mode (3 Dec 2026): sign in, then only the steps named, e.g. ONLY="g4_settingsPages g7_notificationOpensCard".
   journey step01_signsInWithTheTestNumber
@@ -77,6 +111,7 @@ if [ -n "${ONLY:-}" ]; then
   for t in $ONLY; do
     case "$t" in
       r2_*) real "$t" & P=$!; serve n $PY add63; wait $P ;;
+      closed) closed_steps ;;
       r*) real "$t" ;;
       *) feat "$t" ;;
     esac
@@ -126,9 +161,6 @@ serve q1 $PY add +919000000081 Order81
 serve q2 $PY add +919000000082 Order82
 wait $P
 
-now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
-note() { echo "$1" >> "$OUT/script-checks.txt"; echo "   $1"; }
-verdict() { if [ "$1" -ge 0 ] && [ "$1" -le "$2" ]; then echo ok; else echo FAIL; fi; }
 wake() { adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; adb shell input keyevent 82; sleep 1; }
 # How long until the phone fetched after a push (its FoundWithPush log line), ms after $1; -1 if not in $2 s.
 pushed() {
@@ -141,18 +173,7 @@ pushed() {
 }
 notified() { adb shell dumpsys notification --noredact | tr -d '\r' | grep -c "$1"; }
 
-# h2: a contact saved while WhoHas is open reaches the others (the app's own watcher).
-adb shell am start -n $PKG/app.foundwith.MainActivity >/dev/null 2>&1; sleep 8
-t0=$(now_ms); contact FWQuick83 +919000000083 >/dev/null
-ms=$($PY holders +919000000083 "$t0" 40 | tail -1)
-note "check h2 a contact saved with WhoHas open reaches others within 10 s (${ms} ms): $(verdict "$ms" 10000)"
-
-# h3: the same with WhoHas closed (Android runs the app's job for the change).
-adb shell input keyevent 3; sleep 2; adb shell am kill $PKG; sleep 2
-running=$(adb shell pidof $PKG | tr -d '\r')
-t0=$(now_ms); contact FWClosed84 +919000000084 >/dev/null
-ms=$($PY holders +919000000084 "$t0" 60 | tail -1)
-note "check h3 a contact saved with WhoHas closed reaches others within 20 s (${ms} ms; app process: ${running:-none}): $(verdict "$ms" 20000)"
+closed_steps
 
 # h3b, measured only: closed, and Android treating WhoHas as rarely used (its jobs can wait hours).
 adb shell am set-standby-bucket $PKG rare; adb shell am kill $PKG; sleep 2
