@@ -36,6 +36,12 @@ adb shell content insert --uri content://call_log/calls --bind number:s:+9190000
 # For the everything-else steps (3 Dec 2026): a contact nobody has yet (Bala saves it later, for a
 # notification), and three missed calls in a row from one number (one row in Call log).
 contact FWNote63 +919000000063
+# For the speed and sleep steps (3 Dec 2026): two contacts Bala saves one after the other (Updates
+# order), and two he saves while the phone sleeps or WhoHas is held back by Android.
+contact FWOrder81 +919000000081
+contact FWOrder82 +919000000082
+contact FWSleep85 +919000000085
+contact FWLimit86 +919000000086
 for ago in 1800 1740 1680; do
   adb shell content insert --uri content://call_log/calls --bind number:s:+919000000064 --bind type:i:3 \
     --bind date:l:$(( $(date +%s) * 1000 - ago * 1000 )) --bind duration:i:0 --bind new:i:0
@@ -113,6 +119,82 @@ feat g4_settingsPages
 real r1_nameSaveThenBackArrow
 feat g5_yourData
 feat g6_search
+
+# ---- Updates order, and speed when it matters (3 Dec 2026, Y: "check everything from start to end").
+feat h1_updatesNewestFirst & P=$!
+serve q1 $PY add +919000000081 Order81
+serve q2 $PY add +919000000082 Order82
+wait $P
+
+now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
+note() { echo "$1" >> "$OUT/script-checks.txt"; echo "   $1"; }
+verdict() { if [ "$1" -ge 0 ] && [ "$1" -le "$2" ]; then echo ok; else echo FAIL; fi; }
+wake() { adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; adb shell input keyevent 82; sleep 1; }
+# How long until the phone fetched after a push (its FoundWithPush log line), ms after $1; -1 if not in $2 s.
+pushed() {
+  for _ in $(seq 1 $(( $2 * 2 ))); do
+    line=$(adb logcat -d -v epoch -s FoundWithPush:I | tr -d '\r' | grep "refreshed in" | head -1)
+    if [ -n "$line" ]; then python3 -c "print(int(float('$(echo "$line" | awk '{print $1}')') * 1000) - $1)"; return; fi
+    sleep 0.5
+  done
+  echo -1
+}
+notified() { adb shell dumpsys notification --noredact | tr -d '\r' | grep -c "$1"; }
+
+# h2: a contact saved while WhoHas is open reaches the others (the app's own watcher).
+adb shell am start -n $PKG/app.foundwith.MainActivity >/dev/null 2>&1; sleep 8
+t0=$(now_ms); contact FWQuick83 +919000000083 >/dev/null
+ms=$($PY holders +919000000083 "$t0" 40 | tail -1)
+note "check h2 a contact saved with WhoHas open reaches others within 10 s (${ms} ms): $(verdict "$ms" 10000)"
+
+# h3: the same with WhoHas closed (Android runs the app's job for the change).
+adb shell input keyevent 3; sleep 2; adb shell am kill $PKG; sleep 2
+running=$(adb shell pidof $PKG | tr -d '\r')
+t0=$(now_ms); contact FWClosed84 +919000000084 >/dev/null
+ms=$($PY holders +919000000084 "$t0" 60 | tail -1)
+note "check h3 a contact saved with WhoHas closed reaches others within 20 s (${ms} ms; app process: ${running:-none}): $(verdict "$ms" 20000)"
+
+# h3b, measured only: closed, and Android treating WhoHas as rarely used (its jobs can wait hours).
+adb shell am set-standby-bucket $PKG rare; adb shell am kill $PKG; sleep 2
+t0=$(now_ms); contact FWRare87 +919000000087 >/dev/null
+ms=$($PY holders +919000000087 "$t0" 90 | tail -1)
+note "measure h3b saved with WhoHas closed and rarely used: on the server after ${ms} ms (-1: not in 90 s)"
+adb shell am set-standby-bucket $PKG active
+
+# h4: the phone asleep (deep Doze, screen off, unplugged), WhoHas closed and rarely used: Bala saves
+# one of its contacts; the push still wakes WhoHas, which fetches and shows a notification.
+adb shell dumpsys deviceidle enable >/dev/null 2>&1
+adb shell dumpsys battery unplug
+adb shell am set-standby-bucket $PKG rare
+adb shell input keyevent 3; adb shell am kill $PKG
+adb shell input keyevent 223; sleep 2
+adb shell dumpsys deviceidle force-idle >/dev/null
+deep=$(adb shell dumpsys deviceidle get deep | tr -d '\r')
+adb logcat -c
+t0=$($PY add +919000000085 Sleep85 | tail -1)
+ms=$(pushed "$t0" 60)
+sleep 2
+shown=$(notified FWSleep85)
+note "check h4 asleep (Doze: ${deep}), closed, rarely used: the change reaches the phone within 15 s (${ms} ms): $(verdict "$ms" 15000)"
+note "check h4 and its notification shows (${shown}): $([ "${shown:-0}" -ge 1 ] && echo ok || echo FAIL)"
+adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset; wake
+
+# h5: WhoHas in Android's "restricted" group (the strictest battery saving): a push still gets through.
+adb shell am set-standby-bucket $PKG restricted
+adb shell input keyevent 3; adb shell am kill $PKG; sleep 2
+adb logcat -c
+t0=$($PY add +919000000086 Limit86 | tail -1)
+ms=$(pushed "$t0" 60)
+sleep 2
+shown=$(notified FWLimit86)
+note "check h5 restricted by Android's battery saving: the change reaches the phone within 15 s (${ms} ms): $(verdict "$ms" 15000)"
+note "check h5 and its notification shows (${shown}): $([ "${shown:-0}" -ge 1 ] && echo ok || echo FAIL)"
+adb shell am set-standby-bucket $PKG active
+
+# h6: the 15-minute catch-up is set with Android.
+periodic=$(adb shell dumpsys jobscheduler | tr -d '\r' | grep -A40 "$PKG/androidx.work.impl.background.systemjob.SystemJobService" | grep -oE "PERIODIC: interval=\+[0-9hms]+" | sort -u | tr '\n' ' ')
+note "check h6 the 15-minute catch-up is set (${periodic:-none}): $(echo "$periodic" | grep -q "interval=+15m" && echo ok || echo FAIL)"
+wake
 real r2_notificationOpensCard & P=$!
 serve n $PY add63
 wait $P
@@ -127,6 +209,7 @@ fi
 
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" >/dev/null 2>&1
 adb pull /sdcard/Android/data/$PKG/files/features.txt "$OUT/features.txt" >/dev/null 2>&1
+[ -f "$OUT/script-checks.txt" ] && cat "$OUT/script-checks.txt" >> "$OUT/features.txt"
 adb logcat -d -s FoundWithFeatures FoundWith FoundWithOpen FoundWithNav FoundWithPush AndroidRuntime > "$OUT/logcat.txt"
 $PY clean >/dev/null 2>&1
 echo "---- results"; cat "$OUT/features.txt"

@@ -2,11 +2,15 @@
 +91 90000 00003), and deleting the emulator's own account (+91 90000 00009).
 
     python3 features.py live.json prep|change|add63|delete09|clean
+    python3 features.py live.json add NUMBER NAME           (prints when the request started, ms)
+    python3 features.py live.json holders NUMBER START_MS SECONDS
 
-prep prints when Bala joined (ms since 1970).
+prep prints when Bala joined (ms since 1970). holders prints how long after START_MS someone else
+(the phone) had NUMBER, or -1.
 """
 import json
 import sys
+import time
 from datetime import datetime
 
 sys.path.insert(0, "tests/live")
@@ -52,6 +56,22 @@ def main() -> None:
         if status != 200:
             raise SystemExit(f"add63 failed: {status} {body}")
         print(1)
+    elif what == "add":         # Bala saves one number, the way phones send a small edit (3 Dec 2026)
+        number, name = sys.argv[3], sys.argv[4]
+        at = int(time.time() * 1000)
+        status, body = u.call("POST", "/v1/me/numbers/changes", {"contacts_added": [{"number": number, "name": name}]})
+        if status != 200:
+            raise SystemExit(f"add failed: {status} {body}")
+        print(at)
+    elif what == "holders":     # until the phone's upload shows: a search for the number from Bala
+        number, start, limit = sys.argv[3], int(sys.argv[4]), float(sys.argv[5])
+        end = time.time() + limit
+        while time.time() < end:
+            if u.lookup(number, "search").get("total", 0) >= 1:
+                print(int(time.time() * 1000) - start)
+                return
+            time.sleep(0.5)
+        print(-1)
     elif what == "clean":
         u.clean_up()
 

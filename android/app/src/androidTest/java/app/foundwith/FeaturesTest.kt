@@ -487,6 +487,38 @@ class FeaturesTest {
         device.pressBack(); compose.waitForIdle()
     }
 
+    /**
+     * Updates, newest first (Y, 1 Dec 2026): Bala saves FWOrder81, and once the phone has that,
+     * FWOrder82. In Updates, 82's row is the top one and above 81's (3 Dec 2026).
+     */
+    @Test
+    fun h1_updatesNewestFirst() {
+        assertTrue("Home didn't open", onHome(60_000))
+        handOver("q1")                               // Bala saved 81
+        val got81 = refreshUntil(60_000) { (graph.model.state.value.cardFor("+919000000081")?.total ?: 0) >= 1 }
+        handOver("q2")                               // then 82
+        val got82 = refreshUntil(60_000) { (graph.model.state.value.cardFor("+919000000082")?.total ?: 0) >= 1 }
+        check("h1 both changes reached the phone", got81 && got82)
+        tapTab("Updates")
+        settle()
+        shot("h1-updates-newest-first")
+        val tops = compose.onAllNodes(hasText("FWOrder8", substring = true), useUnmergedTree = true)
+            .fetchSemanticsNodes().associate { node ->
+                (node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") ?: "") to node.boundsInRoot.top
+            }
+        val top81 = tops.entries.firstOrNull { it.key.contains("81") }?.value
+        val top82 = tops.entries.firstOrNull { it.key.contains("82") }?.value
+        log("h1 rows: 82 at $top82, 81 at $top81")
+        check("h1 the newer change is above the older one", top81 != null && top82 != null && top82 < top81)
+        // The list Updates draws: rows with a time run newest first, and 82 leads.
+        val items = app.foundwith.ui.updateItems(graph.model.state.value)
+        val times = items.mapNotNull { it.latest?.at }
+        log("h1 first rows: ${items.take(4).map { it.e164.takeLast(2) + "@" + it.latest?.at }}")
+        check("h1 the whole list runs newest first", times == times.sortedDescending())
+        check("h1 the newest change is the first row", items.firstOrNull()?.e164 == "+919000000082")
+        tapTab("Call log")
+    }
+
     /** With WhoHas closed, a contact's count goes up: a notification, and tapping it opens the card. */
     // A notification tapped from the shade: RealTapsTest.r2 (3 Dec 2026). Under this class's Compose
     // test rule the app only draws when the test syncs, so the card never showed.
