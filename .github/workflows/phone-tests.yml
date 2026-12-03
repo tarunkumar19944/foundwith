@@ -112,6 +112,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The feature test deletes and re-creates the Test Caller (+91 90000 00009) on purpose; while
+          # it runs, a missed call from 77 is rightly "No one on WhoHas has this number" here and the
+          # notification check fails (Android 8, 3 Dec 2026). Wait for it to finish, up to 45 minutes.
+          for i in $(seq 1 90); do
+            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/features.yml/runs?status=in_progress" \
+              -q ".workflow_runs | length" 2>/dev/null || echo 0)
+            [ "${busy:-0}" = "0" ] && break
+            echo "Waiting for the feature test to finish ($i)"; sleep 30
+          done
           # Runs go side by side: the phones' shared account starts afresh only when no other
           # phone-test run is using it, or that run's phones would fail (23 Nov 2026).
           others=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/phone-tests.yml/runs?status=in_progress" \
