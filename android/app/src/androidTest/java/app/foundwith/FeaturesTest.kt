@@ -514,6 +514,32 @@ class FeaturesTest {
         check("g8 back online, Home is live again", live && !exists("No internet ·"))
     }
 
+    /**
+     * The two screens the server can put in front of the app (3 Dec 2026): "Update WhoHas" for an
+     * app too old for the server, and a suspended account. Each goes away by itself once the server
+     * answers normally (the next refresh), so nobody is stuck on them.
+     */
+    @Test
+    fun g10_updateAndSuspendedScreens() {
+        assertTrue("Home didn't open", onHome(60_000))
+        graph.store.gate = "update"
+        runBlocking { graph.model.load() }
+        val update = try { compose.waitUntil(10_000) { exists("Update WhoHas") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g10-update")
+        check("g10 an app too old for the server says Update WhoHas, with Update",
+            update && exists("Update from the Play Store") && has(hasText("Update") and hasClickAction()))
+        runBlocking { graph.model.refresh() }
+        check("g10 once the server answers normally, Home is back", onHome(30_000) && !exists("Update WhoHas"))
+
+        graph.store.gate = "suspended"
+        runBlocking { graph.model.load() }
+        val suspended = try { compose.waitUntil(10_000) { exists("Your account is suspended") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g10-suspended")
+        check("g10 a suspended account says so, with Sign out", suspended && exists("Sign out"))
+        runBlocking { graph.model.refresh() }
+        check("g10 and it goes away when the server answers normally", onHome(30_000) && !exists("Your account is suspended"))
+    }
+
     /** Delete my account in the app: asks first, then "Your account is deleted". Last step. */
     @Test
     fun g9_deleteAccount() {

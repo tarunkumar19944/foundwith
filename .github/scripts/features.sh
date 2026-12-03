@@ -121,6 +121,7 @@ serve o offline
 serve p online
 wait $P
 online >/dev/null
+feat g10_updateAndSuspendedScreens
 feat g9_deleteAccount
 fi
 
