@@ -562,9 +562,10 @@ class FeaturesTest {
         } finally {
             automation.dropShellPermissionIdentity()
         }
+        // WhoHas reads the latest 500 calls (DeviceBook.calls), so 500 is the most it ever shows.
         val book = kotlinx.coroutines.runBlocking { graph.book.contacts().size to graph.book.calls().size }
         log("h7 phone now has ${book.first} contacts, ${book.second} calls")
-        check("h7 the big address book is in place (${book.first} contacts, ${book.second} calls)", book.first >= 2_000 && book.second >= 1_000)
+        check("h7 the big address book is in place (${book.first} contacts, ${book.second} calls)", book.first >= 2_000 && book.second >= 500)
     }
 
     /** WhoHas opened afresh on the big address book: never an empty page, and Home soon (3 Dec 2026). */

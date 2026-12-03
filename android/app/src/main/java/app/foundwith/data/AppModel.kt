@@ -102,6 +102,7 @@ class AppModel(private val graph: AppGraph) {
     fun reset() {
         // Signed out: whether the next account gets the red total is decided when it's first seen.
         _state.value = AppState(loaded = true)
+        phoneReadAt = 0L                                      // the next account's opening reads the phone
     }
 
     /** Fast: the last saved answers plus the phone's own contacts and calls. No network. */
@@ -117,8 +118,12 @@ class AppModel(private val graph: AppGraph) {
     private fun freshlyRead(): Boolean = SystemClock.elapsedRealtime() - phoneReadAt < 3_000L
 
     suspend fun load(force: Boolean = false): Unit = phoneLock.withLock {
-        if (!force && _state.value.loaded && freshlyRead()) return@withLock
         val started = SystemClock.elapsedRealtime()
+        // Saved answers are quick, so they're always read again: something saved a moment ago is never
+        // missed. Only the phone's contacts and calls (the slow part) are skipped when just read.
+        val readPhone = force || !freshlyRead()
+        val contacts = if (readPhone) graph.book.contacts() else _state.value.contacts
+        val calls = if (readPhone) graph.book.calls() else _state.value.calls
         val profile = store.profileJson?.let { runCatching { api.json.decodeFromString<Profile>(it) }.getOrNull() }
         val cards = store.cachedCards()
         val (_, lateAt, _) = store.callState()
@@ -128,8 +133,8 @@ class AppModel(private val graph: AppGraph) {
                 profile = profile,
                 cards = cards,
                 index = store.index(),
-                contacts = graph.book.contacts(),
-                calls = graph.book.calls(),
+                contacts = contacts,
+                calls = calls,
                 changes = store.changeLog() ?: ChangeLog(),
                 setup = setupFrom(profile, cards),
                 gate = gateFrom(store.gate),
@@ -143,9 +148,13 @@ class AppModel(private val graph: AppGraph) {
                 loaded = true,
             )
         }
-        phoneReadAt = SystemClock.elapsedRealtime()
-        Log.i(TAG, "opened saved data and phone in ${phoneReadAt - started} ms: " +
-            "${_state.value.contacts.size} contacts, ${_state.value.calls.size} calls")
+        if (readPhone) {
+            phoneReadAt = SystemClock.elapsedRealtime()
+            Log.i(TAG, "opened saved data and phone in ${phoneReadAt - started} ms: " +
+                "${contacts.size} contacts, ${calls.size} calls")
+        } else {
+            Log.i(TAG, "opened saved data in ${SystemClock.elapsedRealtime() - started} ms (phone read just now)")
+        }
         Unit
     }
 
