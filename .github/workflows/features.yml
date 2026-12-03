@@ -4,6 +4,10 @@ name: Features
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these steps, after signing in (e.g. g4_settingsPages g7_notificationOpensCard); empty for all"
+        default: ""
 
 permissions:
   contents: read
@@ -89,7 +93,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/features.sh
+          script: ONLY="${{ inputs.only }}" LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/features.sh
 
       - name: Pictures to the Test Lab bucket
         if: always()

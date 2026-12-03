@@ -384,6 +384,10 @@ class FeaturesTest {
         check("g4 your name saves", named)
         check("g4 the keyboard closes after saving", !keyboardShown())
         goBack()
+        val left = try { compose.waitUntil(5_000) { !exists("Your name on WhoHas") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g4-after-back-arrow")
+        check("g4 the Back arrow leaves the name page", left)
+        if (!left) { device.pressBack(); compose.waitForIdle() }
 
         tap("Notifications")
         settle()
@@ -508,6 +512,9 @@ class FeaturesTest {
         check("g7 the change comes as a notification while WhoHas is closed", note)
         if (note) {
             device.findObject(androidx.test.uiautomator.By.textContains("FWNote63"))?.click()
+            Thread.sleep(2_000)
+            shot("g7-after-tap-2s")
+            log("g7 after 2 s: card=${device.hasObject(androidx.test.uiautomator.By.text("FWNote63"))} home=${device.hasObject(androidx.test.uiautomator.By.text("Call log"))}")
             // On the card only: its name at the top and "What does this mean?" (Home shows neither).
             val opened = device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.text("What does this mean?")), 20_000) == true &&
                 device.hasObject(androidx.test.uiautomator.By.text("FWNote63"))

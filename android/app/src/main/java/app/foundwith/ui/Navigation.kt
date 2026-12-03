@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -56,6 +57,14 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
     val nav = rememberNavController()
     val state by graph.model.state.collectAsStateWithLifecycle()
     val start = remember { if (graph.auth.isSignedIn) Routes.HOME else Routes.LOGIN }
+    // Test builds only: every screen change, for the device tests (3 Dec 2026).
+    if (app.foundwith.BuildConfig.DEBUG) DisposableEffect(nav) {
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+            android.util.Log.i("FoundWithNav", "at ${destination.route}")
+        }
+        nav.addOnDestinationChangedListener(listener)
+        onDispose { nav.removeOnDestinationChangedListener(listener) }
+    }
 
     LaunchedEffect(Unit) {
         openNumber.collect { e164 ->

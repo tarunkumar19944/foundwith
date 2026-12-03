@@ -60,6 +60,17 @@ serve() {   # step, then the commands to run; writes the last line of their outp
   echo "   served $step: ${answer:-1}"
 }
 
+if [ -n "${ONLY:-}" ]; then
+  # Quick mode (3 Dec 2026): sign in, then only the steps named, e.g. ONLY="g4_settingsPages g7_notificationOpensCard".
+  journey step01_signsInWithTheTestNumber
+  journey step02_allowsContactsAndCalls
+  for t in $ONLY; do
+    case "$t" in
+      g7_*) feat "$t" & P=$!; serve n $PY add63; wait $P ;;
+      *) feat "$t" ;;
+    esac
+  done
+else
 journey step01_signsInWithTheTestNumber
 feat f4a_beforeAllow
 journey step02_allowsContactsAndCalls
@@ -105,10 +116,11 @@ serve p online
 wait $P
 online >/dev/null
 feat g9_deleteAccount
+fi
 
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" >/dev/null 2>&1
 adb pull /sdcard/Android/data/$PKG/files/features.txt "$OUT/features.txt" >/dev/null 2>&1
-adb logcat -d -s FoundWithFeatures FoundWith FoundWithOpen FoundWithPush AndroidRuntime > "$OUT/logcat.txt"
+adb logcat -d -s FoundWithFeatures FoundWith FoundWithOpen FoundWithNav FoundWithPush AndroidRuntime > "$OUT/logcat.txt"
 $PY clean >/dev/null 2>&1
 echo "---- results"; cat "$OUT/features.txt"
 grep -E "Tests run|OK \(|FAILURES|AssertionError" "$OUT/features.log" | head -20
