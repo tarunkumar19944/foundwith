@@ -19,8 +19,10 @@ permissions:
   contents: read
   id-token: write
 
+# Shares test accounts with the emulator runs (Bala, +91 90000 00003, in the feature and speed tests),
+# so it waits for them instead of running at the same time (3 Dec 2026).
 concurrency:
-  group: live-test
+  group: caller-id
   cancel-in-progress: false
 
 jobs:
