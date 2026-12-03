@@ -79,7 +79,8 @@ object MainThreadWatch {
     fun stopFrames(activity: Activity, watch: Any?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || watch == null) return
         @Suppress("UNCHECKED_CAST")
-        val (listener, handlerThread) = watch as Pair<Window.OnFrameMetricsAvailableListener, HandlerThread>
+        val pair = watch as Pair<Window.OnFrameMetricsAvailableListener, HandlerThread>
+        val (listener, handlerThread) = pair
         activity.runOnUiThread {
             runCatching { activity.window.removeOnFrameMetricsAvailableListener(listener) }
             handlerThread.quitSafely()
