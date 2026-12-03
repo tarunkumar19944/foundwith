@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.os.SystemClock
+import android.util.Log
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
@@ -49,6 +50,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent?) {
+        if (intent?.action == Notifier.ACTION_OPEN_NUMBER || intent?.action == Notifier.ACTION_OPEN_UPDATES) {
+            // For checking a notification's tap (3 Dec 2026); the key itself is never logged.
+            Log.i("FoundWithOpen", "open ${intent.action?.substringAfterLast('.')}: key ${
+                if (intent.getStringExtra(Notifier.EXTRA_KEY) == graph.store.openKey) "ok" else "wrong"}")
+        }
         when (intent?.action) {
             // Only WhoHas's own notifications carry the key (this activity is exported as the launcher).
             Notifier.ACTION_OPEN_NUMBER -> if (intent.getStringExtra(Notifier.EXTRA_KEY) == graph.store.openKey) {

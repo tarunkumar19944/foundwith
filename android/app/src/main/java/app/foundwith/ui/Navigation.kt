@@ -64,7 +64,10 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
                 graph.openUpdates.value = true
                 nav.startOver(Routes.HOME)
             }
-            else if (graph.auth.isSignedIn) nav.navigate(Routes.number(e164)) { launchSingleTop = true }
+            else if (graph.auth.isSignedIn) {
+                android.util.Log.i("FoundWithOpen", "opening a number's card")
+                nav.navigate(Routes.number(e164)) { launchSingleTop = true }
+            }
         }
     }
 

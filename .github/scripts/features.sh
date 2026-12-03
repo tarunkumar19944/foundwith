@@ -108,7 +108,7 @@ feat g9_deleteAccount
 
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" >/dev/null 2>&1
 adb pull /sdcard/Android/data/$PKG/files/features.txt "$OUT/features.txt" >/dev/null 2>&1
-adb logcat -d -s FoundWithFeatures FoundWith AndroidRuntime > "$OUT/logcat.txt"
+adb logcat -d -s FoundWithFeatures FoundWith FoundWithOpen FoundWithPush AndroidRuntime > "$OUT/logcat.txt"
 $PY clean >/dev/null 2>&1
 echo "---- results"; cat "$OUT/features.txt"
 grep -E "Tests run|OK \(|FAILURES|AssertionError" "$OUT/features.log" | head -20

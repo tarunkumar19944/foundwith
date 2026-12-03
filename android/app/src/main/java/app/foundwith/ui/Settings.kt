@@ -261,6 +261,7 @@ fun NameScreen(graph: AppGraph, onBack: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(state.profile?.name.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     Page(onBack, "Your name on WhoHas") {
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("People who don't have you in their contacts see this name.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -272,6 +273,8 @@ fun NameScreen(graph: AppGraph, onBack: () -> Unit) {
                 scope.launch {
                     error = graph.model.setName(name)
                     saved = error == null
+                    // Saved: the keyboard closes, so Back leaves the page (3 Dec 2026 device test).
+                    if (saved) focus.clearFocus()
                 }
             }, enabled = name.isNotBlank() && name.trim() != state.profile?.name)
         }
@@ -314,7 +317,7 @@ fun DataScreen(graph: AppGraph, onBack: () -> Unit, onBlocked: () -> Unit, onSig
                 try {
                     val text = graph.api.export()
                     val file = withContext(Dispatchers.IO) {
-                        File(context.cacheDir, "exports").apply { mkdirs() }.resolve("found-with-data.json").apply { writeText(text) }
+                        File(context.cacheDir, "exports").apply { mkdirs() }.resolve("whohas-data.json").apply { writeText(text) }
                     }
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
                     val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri)

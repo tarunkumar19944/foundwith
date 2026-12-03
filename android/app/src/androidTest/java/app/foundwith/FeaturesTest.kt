@@ -264,11 +264,12 @@ class FeaturesTest {
         tap("FWBadge67")
         waitFor("person has this number", 20_000)
         shot("g1-contact-card")
-        check("g1 card says 1 person has this number", exists("1 person has this number"))
+        // The count is big on its own line: "1", then "person has this number".
+        check("g1 card says 1 person has this number", existsExact("1") && exists("person has this number"))
         check("g1 card names BalaTest, whom you know", exists("BalaTest"))
         check("g1 card shows Your calls section or level", exists("Not popular") || exists("Your calls"))
         tap("What does this mean?")
-        val sheet = try { compose.waitUntil(10_000) { exists("You only see how many") || exists("have this number.") }; true } catch (e: ComposeTimeoutException) { false }
+        val sheet = try { compose.waitUntil(10_000) { exists("1 person has this number.") && exists("You know 1 of them.") }; true } catch (e: ComposeTimeoutException) { false }
         shot("g1-what-does-this-mean")
         check("g1 What does this mean? opens its sheet", sheet)
         if (exists("OK")) tap("OK")
@@ -307,13 +308,18 @@ class FeaturesTest {
         check("g2 Open card shows the caller's card with your calls", card)
         check("g2 the caller's card names BalaTest", exists("BalaTest"))
         check("g2 the caller's card has Ask beside the person you know", exists("Ask"))
-        check("g2 the caller's card has Call back", exists("Call back"))
+        check("g2 the caller's card has Call", existsExact("Call"))
         device.pressBack()
         compose.waitForIdle()
         // The repeat caller's card lists all three calls.
         compose.onAllNodes(hasText("+91 90000 00064")).onFirst().performClick()
         compose.waitForIdle()
         val calls = try { compose.waitUntil(20_000) { exists("Your calls with this number") }; true } catch (e: ComposeTimeoutException) { false }
+        val opened = System.currentTimeMillis()
+        val answered = try { compose.waitUntil(15_000) { !exists("Checking…") }; true } catch (e: ComposeTimeoutException) { false }
+        log("g2 the card's lookup took ${System.currentTimeMillis() - opened} ms")
+        check("g2 a card for a number with no card yet finishes Checking… within 15 s", answered)
+        check("g2 a number nobody has says so", exists("No one on WhoHas has this number"))
         settle()
         shot("g2-repeat-caller-card")
         val missed = runCatching { compose.onAllNodes(hasText("Missed call", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size }.getOrDefault(0)
@@ -344,6 +350,7 @@ class FeaturesTest {
         compose.waitForIdle()
         refreshUntil(30_000) { graph.model.state.value.cardFor(contact67)?.known?.isEmpty() != false }
         tap("FWBadge67")
+        runCatching { compose.waitUntil(15_000) { !exists("Checking…") } }
         settle()
         shot("g3-other-card-while-blocked")
         check("g3 a blocked person isn't named on other cards", !exists("BalaTest") || !exists("You know"))
@@ -375,7 +382,8 @@ class FeaturesTest {
         val named = try { compose.waitUntil(20_000) { exists("Name updated") }; true } catch (e: ComposeTimeoutException) { false }
         shot("g4-name")
         check("g4 your name saves", named)
-        device.pressBack(); compose.waitForIdle()
+        check("g4 the keyboard closes after saving", !keyboardShown())
+        goBack()
 
         tap("Notifications")
         settle()
@@ -397,9 +405,9 @@ class FeaturesTest {
             val fix = try { compose.waitUntil(10_000) { exists("Let WhoHas check your calls") }; true } catch (e: ComposeTimeoutException) { false }
             shot("g4-phone-fix")
             check("g4 the phone settings fix page opens", fix)
-            device.pressBack(); compose.waitForIdle()
+            goBack()
         }
-        device.pressBack(); compose.waitForIdle()
+        goBack()
 
         tap("Help")
         settle()
@@ -410,8 +418,8 @@ class FeaturesTest {
         val how = try { compose.waitUntil(10_000) { exists("never message or call") || exists("You allow contacts") }; true } catch (e: ComposeTimeoutException) { false }
         shot("g4-how-it-works")
         check("g4 How WhoHas works opens", how)
-        device.pressBack(); compose.waitForIdle()
-        device.pressBack(); compose.waitForIdle()
+        goBack()
+        goBack()
 
         tap("Invite friends")
         settle()
@@ -435,8 +443,10 @@ class FeaturesTest {
         assertTrue("Home didn't open", onHome(60_000))
         openSettings()
         tap("Your data")
+        val counted = try { compose.waitUntil(15_000) { !existsExact("…") }; true } catch (e: ComposeTimeoutException) { false }
         settle()
         shot("g5-your-data")
+        check("g5 Your data shows the contact and call log counts", counted)
         check("g5 Your data lists number, contacts, call log numbers, blocked, download, sign out, delete",
             listOf("Your number", "Contacts", "Call log numbers", "Blocked people", "Download my data", "Sign out", "Delete my account").all { exists(it) })
         tap("Blocked people")
@@ -466,7 +476,8 @@ class FeaturesTest {
         check("g6 a name finds your contact", exists("Your contacts") && exists("FWBadge67"))
         box.performTextReplacement("98451")
         settle()
-        check("g6 part of a number asks for the rest", exists("Type the number"))
+        // Five digits can be a short code (like 56161): it waits for the Search button.
+        check("g6 part of a number never searches by itself", exists("Type the number") || existsExact("Search"))
         box.performTextReplacement("121")
         settle()
         shot("g6-search-short")
@@ -475,7 +486,8 @@ class FeaturesTest {
         settle()
         check("g6 another country's number waits for the Search button", exists("Search"))
         box.performTextReplacement("9000000067")
-        val found = try { compose.waitUntil(20_000) { exists("person has this number") || exists("people have this number") }; true } catch (e: ComposeTimeoutException) { false }
+        // A saved contact's number shows the contact, with who has it.
+        val found = try { compose.waitUntil(20_000) { exists("1 person has it") || exists("person has this number") }; true } catch (e: ComposeTimeoutException) { false }
         shot("g6-search-number")
         check("g6 a full number shows who has it", found)
         box.performTextReplacement("")
@@ -496,7 +508,9 @@ class FeaturesTest {
         check("g7 the change comes as a notification while WhoHas is closed", note)
         if (note) {
             device.findObject(androidx.test.uiautomator.By.textContains("FWNote63"))?.click()
-            val opened = device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.textContains("has this number")), 20_000) == true
+            // On the card only: its name at the top and "What does this mean?" (Home shows neither).
+            val opened = device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.text("What does this mean?")), 20_000) == true &&
+                device.hasObject(androidx.test.uiautomator.By.text("FWNote63"))
             Thread.sleep(1_000)
             shot("g7-opened-card")
             check("g7 tapping it opens that number's card", opened)
@@ -550,6 +564,20 @@ class FeaturesTest {
         shot("g9-after-done")
         check("g9 and the phone is signed out", out)
     }
+
+    private fun existsExact(text: String): Boolean = runCatching {
+        compose.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }.getOrDefault(false)
+
+    /** The page's own Back arrow; Android's Back would first close the keyboard. */
+    private fun goBack() {
+        val arrow = compose.onAllNodes(hasContentDescription("Back"))
+        if (arrow.fetchSemanticsNodes().isNotEmpty()) arrow.onFirst().performClick() else device.pressBack()
+        compose.waitForIdle()
+    }
+
+    private fun keyboardShown(): Boolean =
+        runCatching { device.executeShellCommand("dumpsys input_method").contains("mInputShown=true") }.getOrDefault(false)
 
     private fun openSettings() {
         compose.onAllNodes(hasContentDescription("Settings")).onFirst().performClick()
