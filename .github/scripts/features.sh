@@ -51,6 +51,10 @@ feat() {
   echo "== $1"
   adb shell am instrument -w -e class "app.foundwith.FeaturesTest#$1" -e fwFeatures 1 "$RUN" >> "$OUT/features.log" 2>&1
 }
+real() {   # RealTapsTest: real taps only, no Compose test rule (3 Dec 2026)
+  echo "== $1"
+  adb shell am instrument -w -e class "app.foundwith.RealTapsTest#$1" -e fwFeatures 1 "$RUN" >> "$OUT/features.log" 2>&1
+}
 has() { adb shell run-as $PKG ls "files/$1" >/dev/null 2>&1; }
 serve() {   # step, then the commands to run; writes the last line of their output as the answer
   local step=$1; shift
@@ -66,7 +70,8 @@ if [ -n "${ONLY:-}" ]; then
   journey step02_allowsContactsAndCalls
   for t in $ONLY; do
     case "$t" in
-      g7_*) feat "$t" & P=$!; serve n $PY add63; wait $P ;;
+      r2_*) real "$t" & P=$!; serve n $PY add63; wait $P ;;
+      r*) real "$t" ;;
       *) feat "$t" ;;
     esac
   done
@@ -105,9 +110,10 @@ feat g1_contactCard
 feat g2_callLogAndPressAndHold
 feat g3_blockAndUnblock
 feat g4_settingsPages
+real r1_nameSaveThenBackArrow
 feat g5_yourData
 feat g6_search
-feat g7_notificationOpensCard & P=$!
+real r2_notificationOpensCard & P=$!
 serve n $PY add63
 wait $P
 feat g8_offline & P=$!

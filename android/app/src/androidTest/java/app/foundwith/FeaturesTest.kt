@@ -375,19 +375,7 @@ class FeaturesTest {
         check("g4 Settings lists Contacts, Call log, Notifications, Your name, Invite friends, Your data, Help",
             listOf("Contacts", "Call log", "Notifications", "Your name", "Invite friends", "Your data", "Help").all { exists(it) })
 
-        tap("Your name")
-        val field = compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction())
-        if (field.fetchSemanticsNodes().isNotEmpty()) field.onFirst().performTextReplacement("Test Caller")
-        tap("Save")
-        val named = try { compose.waitUntil(20_000) { exists("Name updated") }; true } catch (e: ComposeTimeoutException) { false }
-        shot("g4-name")
-        check("g4 your name saves", named)
-        check("g4 the keyboard closes after saving", !keyboardShown())
-        goBack()
-        val left = try { compose.waitUntil(5_000) { !exists("Your name on WhoHas") }; true } catch (e: ComposeTimeoutException) { false }
-        shot("g4-after-back-arrow")
-        check("g4 the Back arrow leaves the name page", left)
-        if (!left) { device.pressBack(); compose.waitForIdle() }
+        // Your name is checked with real taps in RealTapsTest.r1 (3 Dec 2026).
 
         tap("Notifications")
         settle()
@@ -499,32 +487,8 @@ class FeaturesTest {
     }
 
     /** With WhoHas closed, a contact's count goes up: a notification, and tapping it opens the card. */
-    @Test
-    fun g7_notificationOpensCard() {
-        assertTrue("Home didn't open", onHome(60_000))
-        device.pressHome()
-        Thread.sleep(2_000)
-        handOver("n")                            // Bala saved FWNote63, which nobody had
-        device.openNotification()
-        val note = device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.textContains("FWNote63")), 90_000) == true
-        Thread.sleep(1_000)
-        shot("g7-notification")
-        check("g7 the change comes as a notification while WhoHas is closed", note)
-        if (note) {
-            device.findObject(androidx.test.uiautomator.By.textContains("FWNote63"))?.click()
-            Thread.sleep(2_000)
-            shot("g7-after-tap-2s")
-            log("g7 after 2 s: card=${device.hasObject(androidx.test.uiautomator.By.text("FWNote63"))} home=${device.hasObject(androidx.test.uiautomator.By.text("Call log"))}")
-            // On the card only: its name at the top and "What does this mean?" (Home shows neither).
-            val opened = device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.text("What does this mean?")), 20_000) == true &&
-                device.hasObject(androidx.test.uiautomator.By.text("FWNote63"))
-            Thread.sleep(1_000)
-            shot("g7-opened-card")
-            check("g7 tapping it opens that number's card", opened)
-        } else {
-            device.pressBack()
-        }
-    }
+    // A notification tapped from the shade: RealTapsTest.r2 (3 Dec 2026). Under this class's Compose
+    // test rule the app only draws when the test syncs, so the card never showed.
 
     /** No internet: Home says it shows what it had; search says it needs the internet. */
     @Test
