@@ -63,6 +63,7 @@ class FeaturesTest {
         fun onlyWithTheDriver() {
             assumeTrue("run by .github/scripts/features.sh",
                 InstrumentationRegistry.getArguments().getString("fwFeatures") == "1")
+            MainThreadWatch.install()                     // FoundWithSlow: what keeps the screen from updating
         }
     }
     private val callLog66 = "+919000000066"
@@ -572,6 +573,7 @@ class FeaturesTest {
     @Test
     fun h7b_bigBookOpensWithoutEmptyPage() {
         val opened = android.os.SystemClock.elapsedRealtime()
+        val frames = MainThreadWatch.watchFrames(compose.activity)
         // The opening screen stays at most 3 s; just after that the page must show something.
         Thread.sleep(3_500)
         val opening = exists("Opening WhoHas")
@@ -586,6 +588,7 @@ class FeaturesTest {
         assertTrue("Home didn't open", onHome(30_000))
         settle()
         shot("h7-home-big-book")
+        MainThreadWatch.stopFrames(compose.activity, frames)
     }
 
     /**

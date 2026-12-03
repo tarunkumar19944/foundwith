@@ -205,6 +205,23 @@ times = [float(l.split()[0]) for l in sys.stdin if l.strip()]
 print(len([t for t in times if times and t - times[0] <= 5]))")
 opened=$(adb logcat -d -s FoundWith:I | tr -d '\r' | grep "opened saved data and phone" | head -1 | sed 's/.*phone in //')
 note "check h7 opening reads the phone once (${reads} reads; ${opened:-no log}): $([ "${reads:-0}" -eq 1 ] && echo ok || echo FAIL)"
+# h7c: WhoHas opened from its icon with no test running inside it, twice, as a person opens it.
+# "Fully drawn" is Android's own time from the tap to Home with its data on screen.
+for n in 1 2; do
+  adb shell am force-stop $PKG; sleep 2; adb logcat -c
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $PKG/app.foundwith.MainActivity >/dev/null 2>&1
+  sleep 10
+  atm=$(adb logcat -d -s ActivityTaskManager:I ActivityManager:I | tr -d '\r')
+  shown=$(echo "$atm" | grep -m1 "Displayed $PKG" | sed 's/.*: +//; s/ .*//')
+  full=$(echo "$atm" | grep -m1 "Fully drawn $PKG" | sed 's/.*: +//; s/ .*//')
+  fullms=$(echo "$full" | python3 -c "
+import re, sys
+t = sys.stdin.read().strip()
+m = re.fullmatch(r'(?:(\d+)s)?(?:(\d+)ms)?', t)
+print(int(m.group(1) or 0) * 1000 + int(m.group(2) or 0) if t and m else -1)")
+  adb logcat -d -s FoundWith:I FoundWithQuickSync:I | tr -d '\r' | sed "s/^/h7c-$n /" >> "$OUT/features.log"
+  note "check h7c open $n from the icon: first screen +${shown:-?}, Home with its data +${full:-never} (within 6 s): $([ "$fullms" -ge 0 ] && [ "$fullms" -le 6000 ] && echo ok || echo FAIL)"
+done
 real r2_notificationOpensCard & P=$!
 serve n $PY add63
 wait $P
@@ -220,7 +237,7 @@ fi
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" >/dev/null 2>&1
 adb pull /sdcard/Android/data/$PKG/files/features.txt "$OUT/features.txt" >/dev/null 2>&1
 [ -f "$OUT/script-checks.txt" ] && cat "$OUT/script-checks.txt" >> "$OUT/features.txt"
-adb logcat -d -s FoundWithFeatures FoundWith FoundWithOpen FoundWithNav FoundWithPush AndroidRuntime > "$OUT/logcat.txt"
+adb logcat -d -s FoundWithFeatures FoundWith FoundWithOpen FoundWithNav FoundWithPush FoundWithSlow FoundWithQuickSync ActivityTaskManager:I AndroidRuntime > "$OUT/logcat.txt"
 $PY clean >/dev/null 2>&1
 echo "---- results"; cat "$OUT/features.txt"
 grep -E "Tests run|OK \(|FAILURES|AssertionError" "$OUT/features.log" | head -20

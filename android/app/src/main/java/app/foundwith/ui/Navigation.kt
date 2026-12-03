@@ -1,5 +1,6 @@
 package app.foundwith.ui
 
+import androidx.activity.compose.ReportDrawn
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -122,6 +123,9 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
                 // Until the saved data is read: never a first-time Home that then changes, and never an
                 // empty page (3 Dec 2026) — "Opening WhoHas…", with Try again if it takes long.
                 if (!state.loaded) { Opening(graph); return@composable }
+                // Tells Android that Home is on screen with its data: logged as "Fully drawn", and the
+                // opening time Play Console shows.
+                ReportDrawn()
                 HomeScreen(
                     graph,
                     onNumber = { nav.navigate(Routes.number(it)) { launchSingleTop = true } },
