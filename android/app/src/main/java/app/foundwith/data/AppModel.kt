@@ -552,7 +552,10 @@ class AppModel(private val graph: AppGraph) {
             "account_suspended" -> setGate("suspended")
             // The account was deleted (here, on another phone, or by a test) or the sign-in no longer
             // works: say so and ask to sign in again, instead of showing old data as Live (Y, 30 Nov 2026).
-            "reauth_required", "invalid_identity", "unauthenticated" -> setGate("signed_out")
+            // Only while still signed in here: a refresh already on its way when you sign out yourself
+            // gets "unauthenticated" too, and that isn't "your sign-in stopped working" (3 Dec 2026,
+            // Test Lab Android 9: Sign out showed "You're signed out" instead of the sign-in screen).
+            "reauth_required", "invalid_identity", "unauthenticated" -> if (graph.auth.isSignedIn) setGate("signed_out")
             else -> Log.w(TAG, "refresh failed: ${e.status} ${e.code}")
         }
     }
