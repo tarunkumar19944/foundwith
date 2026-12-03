@@ -1,7 +1,7 @@
 """Server-side changes for FeaturesTest (30 Nov 2026), made by another test account (Bala,
 +91 90000 00003), and deleting the emulator's own account (+91 90000 00009).
 
-    python3 features.py live.json prep|change|delete09|clean
+    python3 features.py live.json prep|change|add63|delete09|clean
 
 prep prints when Bala joined (ms since 1970).
 """
@@ -19,6 +19,7 @@ PHONE = "+919000000009"
 C77 = {"number": "+919000000075", "name": "Test 75"}
 C67 = {"number": "+919000000067", "name": "Badge 67"}
 C66 = {"number": "+919000000066", "name": "Calls 66"}
+C63 = {"number": "+919000000063", "name": "Note 63"}
 
 
 def bala(config: dict) -> "e2e.User":
@@ -45,6 +46,11 @@ def main() -> None:
         status, body = u.call("PUT", "/v1/me/numbers", {"contacts": [C77, C67, C66], "call_log": []})
         if status != 200:
             raise SystemExit(f"change failed: {status} {body}")
+        print(1)
+    elif what == "add63":       # a contact of the phone that nobody had: a notification there
+        status, body = u.call("PUT", "/v1/me/numbers", {"contacts": [C77, C67, C66, C63], "call_log": []})
+        if status != 200:
+            raise SystemExit(f"add63 failed: {status} {body}")
         print(1)
     elif what == "clean":
         u.clean_up()

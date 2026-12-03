@@ -33,6 +33,13 @@ contact FWTest75 +919000000075
 contact FWBadge67 +919000000067
 adb shell content insert --uri content://call_log/calls --bind number:s:+919000000066 --bind type:i:1 \
   --bind date:l:$(( $(date +%s) * 1000 - 600000 )) --bind duration:i:30 --bind new:i:0
+# For the everything-else steps (3 Dec 2026): a contact nobody has yet (Bala saves it later, for a
+# notification), and three missed calls in a row from one number (one row in Call log).
+contact FWNote63 +919000000063
+for ago in 1800 1740 1680; do
+  adb shell content insert --uri content://call_log/calls --bind number:s:+919000000064 --bind type:i:3 \
+    --bind date:l:$(( $(date +%s) * 1000 - ago * 1000 )) --bind duration:i:0 --bind new:i:0
+done
 
 journey() {
   adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
@@ -79,6 +86,25 @@ sleep 70
 journey step01_signsInWithTheTestNumber
 journey step02_allowsContactsAndCalls
 feat f7b_returningNoRedTotal
+
+# Everything else, on the same signed-in phone (3 Dec 2026).
+offline() { adb shell svc wifi disable; adb shell svc data disable; sleep 3; echo 1; }
+online() { adb shell svc wifi enable; adb shell svc data enable; sleep 8; echo 1; }
+feat g1_contactCard
+feat g2_callLogAndPressAndHold
+feat g3_blockAndUnblock
+feat g4_settingsPages
+feat g5_yourData
+feat g6_search
+feat g7_notificationOpensCard & P=$!
+serve n $PY add63
+wait $P
+feat g8_offline & P=$!
+serve o offline
+serve p online
+wait $P
+online >/dev/null
+feat g9_deleteAccount
 
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" >/dev/null 2>&1
 adb pull /sdcard/Android/data/$PKG/files/features.txt "$OUT/features.txt" >/dev/null 2>&1

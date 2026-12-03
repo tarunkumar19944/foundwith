@@ -13,7 +13,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -244,6 +247,313 @@ class FeaturesTest {
         shot("f7-returning-updates")
         check("7 nothing under New for a returning account", !exists("New"))
         tapTab("Call log")
+    }
+
+    // ------------------------------------------------------------------ everything else (3 Dec 2026)
+    // Y: "Are you sure all our features are working? Check everything from start to end." These
+    // cover what had no test on a device: a number's card, press and hold, block, name, invite and
+    // share, notification settings, Help, Your data, a notification opening its card, offline,
+    // searches, repeat calls, and deleting the account in the app.
+
+    /** A contact's card: the count, who you know, What does this mean?, copying the number. */
+    @Test
+    fun g1_contactCard() {
+        assertTrue("Home didn't open", onHome(60_000))
+        refreshUntil(60_000) { (graph.model.state.value.cardFor(contact67)?.total ?: 0) >= 1 }
+        tapTab("Contacts")
+        tap("FWBadge67")
+        waitFor("person has this number", 20_000)
+        shot("g1-contact-card")
+        check("g1 card says 1 person has this number", exists("1 person has this number"))
+        check("g1 card names BalaTest, whom you know", exists("BalaTest"))
+        check("g1 card shows Your calls section or level", exists("Not popular") || exists("Your calls"))
+        tap("What does this mean?")
+        val sheet = try { compose.waitUntil(10_000) { exists("You only see how many") || exists("have this number.") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g1-what-does-this-mean")
+        check("g1 What does this mean? opens its sheet", sheet)
+        if (exists("OK")) tap("OK")
+        compose.onAllNodes(hasContentDescription("Copy number")).onFirst().performClick()
+        compose.waitForIdle()
+        var copied: String? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+            copied = cm?.primaryClip?.getItemAt(0)?.text?.toString()
+        }
+        log("g1 copied: $copied")
+        check("g1 copy puts the plain 10 digits on the clipboard", copied == "9000000067")
+        device.pressBack()
+        compose.waitForIdle()
+    }
+
+    /** Call log: repeat calls are one row; press and hold; a caller's card with your calls and Ask. */
+    @Test
+    fun g2_callLogAndPressAndHold() {
+        assertTrue("Home didn't open", onHome(60_000))
+        tapTab("Call log")
+        settle()
+        shot("g2-call-log")
+        val rows64 = runCatching { compose.onAllNodes(hasText("+91 90000 00064"), useUnmergedTree = true).fetchSemanticsNodes().size }.getOrDefault(-1)
+        log("g2 rows for the repeat caller: $rows64")
+        check("g2 three missed calls in a row from one number are one row", rows64 == 1)
+        compose.onAllNodes(hasText("+91 90000 00066")).onFirst().performTouchInput { longClick() }
+        compose.waitForIdle()
+        val menu = try { compose.waitUntil(10_000) { exists("Open card") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g2-press-and-hold")
+        check("g2 press and hold shows Copy number, Truecaller, Call back, Open card",
+            menu && exists("Copy number") && exists("Search in Truecaller") && exists("Call back"))
+        if (menu) tap("Open card")
+        val card = try { compose.waitUntil(20_000) { exists("Your calls with this number") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g2-caller-card")
+        check("g2 Open card shows the caller's card with your calls", card)
+        check("g2 the caller's card names BalaTest", exists("BalaTest"))
+        check("g2 the caller's card has Ask beside the person you know", exists("Ask"))
+        check("g2 the caller's card has Call back", exists("Call back"))
+        device.pressBack()
+        compose.waitForIdle()
+        // The repeat caller's card lists all three calls.
+        compose.onAllNodes(hasText("+91 90000 00064")).onFirst().performClick()
+        compose.waitForIdle()
+        val calls = try { compose.waitUntil(20_000) { exists("Your calls with this number") }; true } catch (e: ComposeTimeoutException) { false }
+        settle()
+        shot("g2-repeat-caller-card")
+        val missed = runCatching { compose.onAllNodes(hasText("Missed call", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size }.getOrDefault(0)
+        log("g2 missed-call lines on the repeat caller's card: $missed")
+        check("g2 the repeat caller's card lists all three calls", calls && (missed >= 3 || exists("See all 3")))
+        device.pressBack()
+        compose.waitForIdle()
+    }
+
+    /** Block a contact on WhoHas from their card; they leave other cards; unblock. */
+    @Test
+    fun g3_blockAndUnblock() {
+        assertTrue("Home didn't open", onHome(60_000))
+        tapTab("Contacts")
+        tap("BalaTest")
+        compose.waitForIdle()
+        compose.onAllNodes(hasContentDescription("More")).onFirst().performClick()
+        compose.waitForIdle()
+        tap("Block BalaTest")
+        val dialog = try { compose.waitUntil(10_000) { exists("Block BalaTest?") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g3-block-dialog")
+        check("g3 Block asks first", dialog)
+        compose.onAllNodes(hasText("Block") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        val blocked = try { compose.waitUntil(20_000) { exists("Unblock") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g3-blocked")
+        check("g3 the card says Blocked, with Unblock", blocked && exists("Blocked"))
+        device.pressBack()
+        compose.waitForIdle()
+        refreshUntil(30_000) { graph.model.state.value.cardFor(contact67)?.known?.isEmpty() != false }
+        tap("FWBadge67")
+        settle()
+        shot("g3-other-card-while-blocked")
+        check("g3 a blocked person isn't named on other cards", !exists("BalaTest") || !exists("You know"))
+        device.pressBack()
+        compose.waitForIdle()
+        tap("BalaTest")
+        compose.waitForIdle()
+        if (exists("Unblock")) tap("Unblock")
+        val back = try { compose.waitUntil(20_000) { !exists("Unblock") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g3-unblocked")
+        check("g3 Unblock brings them back", back)
+        device.pressBack()
+        compose.waitForIdle()
+    }
+
+    /** Settings: your name, Invite friends and Share in group, notifications, the phone fix page, Help. */
+    @Test
+    fun g4_settingsPages() {
+        assertTrue("Home didn't open", onHome(60_000))
+        openSettings()
+        shot("g4-settings")
+        check("g4 Settings lists Contacts, Call log, Notifications, Your name, Invite friends, Your data, Help",
+            listOf("Contacts", "Call log", "Notifications", "Your name", "Invite friends", "Your data", "Help").all { exists(it) })
+
+        tap("Your name")
+        val field = compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction())
+        if (field.fetchSemanticsNodes().isNotEmpty()) field.onFirst().performTextReplacement("Test Caller")
+        tap("Save")
+        val named = try { compose.waitUntil(20_000) { exists("Name updated") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g4-name")
+        check("g4 your name saves", named)
+        device.pressBack(); compose.waitForIdle()
+
+        tap("Notifications")
+        settle()
+        shot("g4-notifications")
+        check("g4 the notification switches are there",
+            listOf("Changes to your numbers", "Friends who join", "Your level").all { exists(it) })
+        val before = graph.store.notifyLevel
+        // Only the switch takes the tap; "Your level" is the last one on the page.
+        val switches = compose.onAllNodes(androidx.compose.ui.test.isToggleable())
+        val last = switches.fetchSemanticsNodes().size - 1
+        if (last >= 0) switches[last].performClick()
+        compose.waitForIdle()
+        val flipped = graph.store.notifyLevel != before
+        if (last >= 0) switches[last].performClick()
+        compose.waitForIdle()
+        check("g4 a notification switch turns off and on", flipped && graph.store.notifyLevel == before)
+        if (exists("Not getting notifications after calls?")) {
+            tap("Not getting notifications after calls?")
+            val fix = try { compose.waitUntil(10_000) { exists("Let WhoHas check your calls") }; true } catch (e: ComposeTimeoutException) { false }
+            shot("g4-phone-fix")
+            check("g4 the phone settings fix page opens", fix)
+            device.pressBack(); compose.waitForIdle()
+        }
+        device.pressBack(); compose.waitForIdle()
+
+        tap("Help")
+        settle()
+        shot("g4-help")
+        check("g4 Help has How WhoHas works, Privacy policy, Terms of use",
+            listOf("How WhoHas works", "Privacy policy", "Terms of use").all { exists(it) })
+        tap("How WhoHas works")
+        val how = try { compose.waitUntil(10_000) { exists("never message or call") || exists("You allow contacts") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g4-how-it-works")
+        check("g4 How WhoHas works opens", how)
+        device.pressBack(); compose.waitForIdle()
+        device.pressBack(); compose.waitForIdle()
+
+        tap("Invite friends")
+        settle()
+        shot("g4-invite")
+        check("g4 Invite friends opens with Share in group", exists("Share in group"))
+        val app = device.currentPackageName
+        compose.onAllNodes(hasText("Share in group") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        Thread.sleep(3_000)
+        val sheet = device.currentPackageName
+        shot("g4-share-sheet")
+        log("g4 share opened: $app -> $sheet")
+        check("g4 Share in group opens Android's share sheet", sheet != null && sheet != app)
+        device.pressBack(); Thread.sleep(1_000)
+        device.pressBack(); compose.waitForIdle()
+        device.pressBack(); compose.waitForIdle()
+    }
+
+    /** Your data: what's stored, Download my data, Blocked people. */
+    @Test
+    fun g5_yourData() {
+        assertTrue("Home didn't open", onHome(60_000))
+        openSettings()
+        tap("Your data")
+        settle()
+        shot("g5-your-data")
+        check("g5 Your data lists number, contacts, call log numbers, blocked, download, sign out, delete",
+            listOf("Your number", "Contacts", "Call log numbers", "Blocked people", "Download my data", "Sign out", "Delete my account").all { exists(it) })
+        tap("Blocked people")
+        settle()
+        check("g5 Blocked people opens (nobody blocked now)", exists("You haven't blocked anyone."))
+        device.pressBack(); compose.waitForIdle()
+        val app = device.currentPackageName
+        tap("Download my data")
+        val end = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < end && device.currentPackageName == app) Thread.sleep(500)
+        shot("g5-download")
+        check("g5 Download my data hands a file to Android's share sheet", device.currentPackageName != app)
+        device.pressBack(); Thread.sleep(1_000)
+        device.pressBack(); compose.waitForIdle()
+        device.pressBack(); compose.waitForIdle()
+    }
+
+    /** Searching: a name, part of a number, a short code, another country's number, a full number. */
+    @Test
+    fun g6_search() {
+        assertTrue("Home didn't open", onHome(60_000))
+        val box = compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst()
+        box.performClick()
+        box.performTextReplacement("FWBadge")
+        settle()
+        shot("g6-search-name")
+        check("g6 a name finds your contact", exists("Your contacts") && exists("FWBadge67"))
+        box.performTextReplacement("98451")
+        settle()
+        check("g6 part of a number asks for the rest", exists("Type the number"))
+        box.performTextReplacement("121")
+        settle()
+        shot("g6-search-short")
+        check("g6 a short code waits for the Search button", exists("Search"))
+        box.performTextReplacement("+971501234567")
+        settle()
+        check("g6 another country's number waits for the Search button", exists("Search"))
+        box.performTextReplacement("9000000067")
+        val found = try { compose.waitUntil(20_000) { exists("person has this number") || exists("people have this number") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g6-search-number")
+        check("g6 a full number shows who has it", found)
+        box.performTextReplacement("")
+        device.pressBack(); compose.waitForIdle()
+    }
+
+    /** With WhoHas closed, a contact's count goes up: a notification, and tapping it opens the card. */
+    @Test
+    fun g7_notificationOpensCard() {
+        assertTrue("Home didn't open", onHome(60_000))
+        device.pressHome()
+        Thread.sleep(2_000)
+        handOver("n")                            // Bala saved FWNote63, which nobody had
+        device.openNotification()
+        val note = device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.textContains("FWNote63")), 90_000) == true
+        Thread.sleep(1_000)
+        shot("g7-notification")
+        check("g7 the change comes as a notification while WhoHas is closed", note)
+        if (note) {
+            device.findObject(androidx.test.uiautomator.By.textContains("FWNote63"))?.click()
+            val opened = device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.textContains("has this number")), 20_000) == true
+            Thread.sleep(1_000)
+            shot("g7-opened-card")
+            check("g7 tapping it opens that number's card", opened)
+        } else {
+            device.pressBack()
+        }
+    }
+
+    /** No internet: Home says it shows what it had; search says it needs the internet. */
+    @Test
+    fun g8_offline() {
+        assertTrue("Home didn't open", onHome(60_000))
+        handOver("o")                            // the script turned Wi-Fi and data off
+        runCatching { runBlocking { graph.model.refresh() } }
+        val banner = try { compose.waitUntil(60_000) { exists("No internet") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g8-offline-home")
+        check("g8 offline, Home says No internet and shows what it had", banner)
+        val box = compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst()
+        box.performClick()
+        box.performTextReplacement("9000000062")
+        val search = try { compose.waitUntil(30_000) { exists("Search needs the internet") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g8-offline-search")
+        check("g8 offline, search says it needs the internet", search)
+        box.performTextReplacement("")
+        device.pressBack(); compose.waitForIdle()
+        handOver("p")                            // back online
+        val live = refreshUntil(60_000) { !graph.model.state.value.offline }
+        settle()
+        check("g8 back online, Home is live again", live && !exists("No internet ·"))
+    }
+
+    /** Delete my account in the app: asks first, then "Your account is deleted". Last step. */
+    @Test
+    fun g9_deleteAccount() {
+        assertTrue("Home didn't open", onHome(60_000))
+        openSettings()
+        tap("Your data")
+        compose.waitForIdle()
+        runCatching { compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(hasText("Delete my account")) }
+        tap("Delete my account")
+        val asked = try { compose.waitUntil(10_000) { exists("Keep my account") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g9-delete-dialog")
+        check("g9 Delete asks first, with Keep my account", asked)
+        val buttons = compose.onAllNodes(hasText("Delete my account") and hasClickAction()).fetchSemanticsNodes()
+        compose.onAllNodes(hasText("Delete my account") and hasClickAction())[buttons.size - 1].performSemanticsAction(SemanticsActions.OnClick)
+        val gone = try { compose.waitUntil(30_000) { exists("Your account is deleted") }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g9-deleted")
+        check("g9 then says Your account is deleted", gone)
+        if (gone) tap("Done")
+        val out = try { compose.waitUntil(20_000) { !graph.auth.isSignedIn }; true } catch (e: ComposeTimeoutException) { false }
+        shot("g9-after-done")
+        check("g9 and the phone is signed out", out)
+    }
+
+    private fun openSettings() {
+        compose.onAllNodes(hasContentDescription("Settings")).onFirst().performClick()
+        compose.waitForIdle()
     }
 
     // ------------------------------------------------------------------ helpers
