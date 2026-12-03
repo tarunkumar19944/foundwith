@@ -561,6 +561,21 @@ async def test_switching_sync_off_and_on_does_not_reset_the_allowance(db, identi
     assert fresh["stats"] == {"numbers": 0, "added": 0, "removed": 0, "skipped": 0, "deferred": 10}
 
 
+async def test_test_numbers_are_not_held_back_by_the_allowance(db, identity):
+    """Test numbers (QUOTA_EXEMPT_NUMBERS) are deleted and made again many times a day, and the
+    allowance carries over a deletion: they're never held back (3 Dec 2026)."""
+    service = service_with(db, identity, new_numbers_burst=10, new_numbers_per_day=24,
+                           quota_exempt_numbers=(ARJUN,))
+    people = People(service)
+    arjun, _, first = await people.add(ARJUN, "Arjun Rao", contacts=[f"9{n:09d}" for n in range(1, 31)])
+    assert first["stats"]["added"] == 30 and first["stats"]["deferred"] == 0
+    db.conn.run("UPDATE users SET admit_tokens = 0, admit_tokens_at = now()")
+    more = await service.sync_numbers(arjun, [f"9{n:09d}" for n in range(1, 61)], [])
+    assert more["stats"]["added"] == 30 and more["stats"]["deferred"] == 0
+    ravi, _, other = await people.add(RAVI, "Ravi Kumar", contacts=[f"8{n:09d}" for n in range(1, 31)])
+    assert other["stats"]["added"] == 10 and other["stats"]["deferred"] == 20     # everyone else is
+
+
 # ---------------------------------------------------------------- quotas
 
 async def test_search_takes_any_number_and_has_a_daily_quota(people, service, db):

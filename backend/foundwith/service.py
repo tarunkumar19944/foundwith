@@ -435,6 +435,11 @@ class Service:
 
         available = min(float(s.new_numbers_burst),
                         float(locked["admit_tokens"]) + s.new_numbers_per_day * float(locked["admit_age_s"]) / DAY_S)
+        # Test numbers (Play review, device tests) are never held back: their accounts are deleted and
+        # made again many times a day, and the allowance carries over a deletion (3 Dec 2026: a device
+        # test with 1,000 numbers left the test caller's later runs with contacts that never went in).
+        if bytes(locked["phone_hmac"]) in self.quota_exempt:
+            available = float(s.new_numbers_burst) + len(new)
         room = max(0, s.max_numbers_per_user - (stored_total_before - dropped_stored))
         n_admit = max(0, min(len(new), room, int(available)))
         admitted = new[:n_admit]
