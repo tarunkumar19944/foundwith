@@ -1,8 +1,6 @@
 package app.foundwith.work
 
 import android.content.Context
-import android.provider.CallLog
-import android.provider.ContactsContract
 import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -15,7 +13,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import app.foundwith.BuildConfig
 import app.foundwith.call.AfterCall
 import app.foundwith.core.SyncPolicy
 import app.foundwith.data.ApiException
@@ -36,20 +33,34 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
     override suspend fun doWork(): Result {
         val mode = inputData.getString(KEY_MODE) ?: MODE_FULL
-        if (mode != MODE_CHANGES) return if (sync(mode)) Result.success() else Result.retry()
-        // A change run always succeeds and re-arms the watcher, so the chain never breaks.
-        // If it couldn't send the changes, a full sync is queued for when the network is back.
-        if (!sync(mode)) Scheduling.syncNow(applicationContext, delaySeconds = retryAfterSeconds ?: 0L)
-        Scheduling.watchPhone(applicationContext, rearm = true)
+        val run = PhoneSync(applicationContext)
+        val ok = run.sync(mode)
+        // The phone watcher isn't kept over a restart of the phone: set it up if it's missing.
+        Scheduling.watchPhone(applicationContext, rearm = false)
+        if (mode != MODE_CHANGES) return if (ok) Result.success() else Result.retry()
+        // A change run (an older version's watcher) always succeeds; if it couldn't send the changes,
+        // a full sync is queued for when the network is back.
+        if (!ok) Scheduling.syncNow(applicationContext, delaySeconds = run.retryAfterSeconds ?: 0L)
         return Result.success()
     }
 
+    companion object {
+        const val KEY_MODE = "mode"
+        const val MODE_FULL = "full"
+        const val MODE_DAILY = "daily"
+        const val MODE_CHANGES = "changes"
+    }
+}
+
+/** One sync of the phone with the server, for [SyncWorker] and [PhoneChangeJob]. */
+internal class PhoneSync(private val context: Context) {
     /** Set when the server asked us to wait (429 or 503 with Retry-After). */
-    private var retryAfterSeconds: Long? = null
+    var retryAfterSeconds: Long? = null
+        private set
 
     /** Returns false when the run should be tried again later. */
-    private suspend fun sync(mode: String): Boolean {
-        val graph = applicationContext.graph
+    suspend fun sync(mode: String): Boolean {
+        val graph = context.graph
         return try {
             val phoneAllowed = graph.book.hasContactsPermission() || graph.book.hasCallLogPermission()
             if (!graph.auth.isSignedIn || !graph.store.syncEnabledHint) return true
@@ -86,12 +97,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         }
     }
 
-    companion object {
-        const val KEY_MODE = "mode"
-        const val MODE_FULL = "full"
-        const val MODE_DAILY = "daily"
-        const val MODE_CHANGES = "changes"
-        private const val TAG = "FoundWithSync"
+    private companion object {
+        const val TAG = "FoundWithSync"
+        const val MODE_FULL = SyncWorker.MODE_FULL
+        const val MODE_DAILY = SyncWorker.MODE_DAILY
     }
 }
 
@@ -113,32 +122,19 @@ object Scheduling {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, Duration.ofMinutes(5))
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.UPDATE, daily)
+        WorkManager.getInstance(context).cancelUniqueWork(WATCH)   // the watcher before PhoneChangeJob
         watchPhone(context, rearm = false)
         AfterCall.watch(context)
         PhoneWatcher.start(context)
     }
 
     /**
-     * Runs a "changes" sync after the contacts or call log change. Android only reports one change
-     * per scheduled run, so each run arms the next one. [rearm] appends to the running chain;
-     * otherwise an existing watcher is kept as it is.
+     * Sends a "changes" sync about 2 s after the contacts or call log change, also with WhoHas
+     * closed: [PhoneChangeJob] (3 Dec 2026; was a WorkManager job, which missed changes made while
+     * it ran). [rearm] sets it up again even when one is waiting.
      */
     fun watchPhone(context: Context, rearm: Boolean) {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .addContentUriTrigger(ContactsContract.AUTHORITY_URI, true)
-            .apply { if (BuildConfig.CALL_LOG) addContentUriTrigger(CallLog.Calls.CONTENT_URI, true) }
-            // Wait 2 s for edits to settle, but never longer than 10 s (2 Dec 2026; was 10 s and a minute).
-            .setTriggerContentUpdateDelay(Duration.ofSeconds(2))
-            .setTriggerContentMaxDelay(Duration.ofSeconds(10))
-            .build()
-        val request = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setConstraints(constraints)
-            .setInputData(workDataOf(SyncWorker.KEY_MODE to SyncWorker.MODE_CHANGES))
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, Duration.ofSeconds(30))
-            .build()
-        val policy = if (rearm) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP
-        WorkManager.getInstance(context).enqueueUniqueWork(WATCH, policy, request)
+        PhoneChangeJob.schedule(context, replace = rearm)
     }
 
     /**
@@ -158,6 +154,7 @@ object Scheduling {
     fun cancelAll(context: Context) {
         AfterCall.cancelAll(context)
         PhoneWatcher.stop(context)
+        PhoneChangeJob.cancel(context)
         val wm = WorkManager.getInstance(context)
         wm.cancelUniqueWork(DAILY)
         wm.cancelUniqueWork(WATCH)

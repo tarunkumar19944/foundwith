@@ -77,8 +77,15 @@ verdict() { if [ "$1" -ge 0 ] && [ "$1" -le "$2" ]; then echo ok; else echo FAIL
 # what Android's job list says before and after, and the log, go to closed-diag.txt.
 jobs_now() {
   { echo "== $1 ($(date -u +%T))"
-    adb shell dumpsys jobscheduler $PKG | tr -d '\r' | grep -iE "JOB #|constraints|trigger|changed|ready|pending|active|earliest|backoff|last run|executing|enqueue|uid" | head -60
+    adb shell dumpsys jobscheduler $PKG | tr -d '\r' | grep -iE "JOB #|service|constraints|trigger|changed|ready|pending|active|earliest|backoff|last run|executing|enqueue|uid" | head -80
   } >> "$OUT/closed-diag.txt" 2>&1
+}
+# WhoHas's process ended as Android ends a background app it needs the memory from: "am kill" leaves
+# a recently used app running, which hid the closed case (3 Dec 2026), so end it outright if needed.
+gone() {
+  adb shell am kill $PKG; sleep 2
+  local pid; pid=$(adb shell pidof $PKG | tr -d '\r')
+  [ -n "$pid" ] && adb shell run-as $PKG kill -9 $pid; sleep 1
 }
 closed_steps() {
   adb shell am start -n $PKG/app.foundwith.MainActivity >/dev/null 2>&1; sleep 8
@@ -88,7 +95,7 @@ closed_steps() {
   # Closed as Android closes an app in the background (not Force stop, which holds all its jobs).
   adb shell input keyevent 3; sleep 2
   jobs_now "h3 before closing"
-  adb shell am kill $PKG; sleep 2
+  gone
   running=$(adb shell pidof $PKG | tr -d '\r')
   adb logcat -c
   jobs_now "h3 closed (process: ${running:-none})"
@@ -176,7 +183,7 @@ notified() { adb shell dumpsys notification --noredact | tr -d '\r' | grep -c "$
 closed_steps
 
 # h3b, measured only: closed, and Android treating WhoHas as rarely used (its jobs can wait hours).
-adb shell am set-standby-bucket $PKG rare; adb shell am kill $PKG; sleep 2
+adb shell am set-standby-bucket $PKG rare; gone
 t0=$(now_ms); contact FWRare87 +919000000087 >/dev/null
 ms=$($PY holders +919000000087 "$t0" 90 | tail -1)
 note "measure h3b saved with WhoHas closed and rarely used: on the server after ${ms} ms (-1: not in 90 s)"
@@ -214,6 +221,8 @@ adb shell am set-standby-bucket $PKG active
 
 wake
 feat h6_catchUpSet
+watching=$(adb shell dumpsys jobscheduler $PKG | tr -d '\r' | grep -c "work.PhoneChangeJob")
+note "check h6b the job that sends a saved contact with WhoHas closed is set (${watching}): $([ "${watching:-0}" -ge 1 ] && echo ok || echo FAIL)"
 
 # h7: a big address book opens without an empty page (Y, 3 Dec 2026: "clicked the icon, empty page").
 feat h7_bigAddressBook
