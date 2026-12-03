@@ -10,6 +10,7 @@ class FoundWithApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        FirebaseCrashGuard.install()
         graph = AppGraph(this)
         graph.notifier.createChannels()
         // First start after install: was the app installed from a friend's invite link?

@@ -66,7 +66,10 @@ class AuthManager(private val context: Context, private val store: LocalStore) {
 
     suspend fun signIn(credential: PhoneAuthCredential) {
         val auth = firebase ?: error("SMS sign-in isn't set up in this build")
-        auth.signInWithCredential(credential).await()
+        // Firebase can fail on its own thread and never answer (see FirebaseCrashGuard): don't wait
+        // for ever, so the code screen says "Try again" instead of spinning (3 Dec 2026).
+        kotlinx.coroutines.withTimeoutOrNull(SIGN_IN_WAIT_MS) { auth.signInWithCredential(credential).await() }
+            ?: throw IllegalStateException("Sign-in didn't finish. Try again.")
     }
 
     suspend fun signInWithCode(verificationId: String, code: String) {
@@ -86,5 +89,10 @@ class AuthManager(private val context: Context, private val store: LocalStore) {
     private companion object {
         /** +91 90000 0000x: the fictional numbers set up for testing. */
         const val TEST_NUMBER_PREFIX = "+9190000000"
+    }
+
+    companion object {
+        /** Signing in with the code normally takes 1-3 s. */
+        const val SIGN_IN_WAIT_MS = 30_000L
     }
 }
