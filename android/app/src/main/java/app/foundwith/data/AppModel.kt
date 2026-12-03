@@ -141,6 +141,10 @@ class AppModel(private val graph: AppGraph) {
     /** Everything from the server: profile, cards and blocks. Safe to call often. */
     suspend fun refresh() = refreshLock.withLock {
         if (!graph.auth.isSignedIn) return@withLock
+        // Started by a push or a job with WhoHas closed: load the saved answers and the phone's
+        // contacts first. Without them a contact looked like a stranger's number, so its first
+        // holder (0 -> 1) was lost, with no notification (3 Dec 2026, device test h4).
+        if (!_state.value.loaded) load()
         _state.update { it.copy(refreshing = true) }
         try {
             val profile = ensureProfile()

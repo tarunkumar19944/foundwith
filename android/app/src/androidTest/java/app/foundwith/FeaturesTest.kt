@@ -519,6 +519,20 @@ class FeaturesTest {
         tapTab("Call log")
     }
 
+    /**
+     * The 15-minute catch-up is set (3 Dec 2026). WorkManager repeats work itself, so it isn't a
+     * repeating job in Android's own list: ask WorkManager.
+     */
+    @Test
+    fun h6_catchUpSet() {
+        val infos = androidx.work.WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWork(app.foundwith.work.Scheduling.DAILY).get()
+        val live = infos.firstOrNull { !it.state.isFinished }
+        val every = live?.periodicityInfo?.repeatIntervalMillis
+        log("h6 catch-up: ${infos.map { "${it.state} every ${it.periodicityInfo?.repeatIntervalMillis}" }}")
+        check("h6 the 15-minute catch-up is set (every ${every?.div(60_000)} min)", every == 15 * 60_000L)
+    }
+
     /** With WhoHas closed, a contact's count goes up: a notification, and tapping it opens the card. */
     // A notification tapped from the shade: RealTapsTest.r2 (3 Dec 2026). Under this class's Compose
     // test rule the app only draws when the test syncs, so the card never showed.

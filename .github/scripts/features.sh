@@ -191,10 +191,8 @@ note "check h5 restricted by Android's battery saving: the change reaches the ph
 note "check h5 and its notification shows (${shown}): $([ "${shown:-0}" -ge 1 ] && echo ok || echo FAIL)"
 adb shell am set-standby-bucket $PKG active
 
-# h6: the 15-minute catch-up is set with Android.
-periodic=$(adb shell dumpsys jobscheduler | tr -d '\r' | grep -A40 "$PKG/androidx.work.impl.background.systemjob.SystemJobService" | grep -oE "PERIODIC: interval=\+[0-9hms]+" | sort -u | tr '\n' ' ')
-note "check h6 the 15-minute catch-up is set (${periodic:-none}): $(echo "$periodic" | grep -q "interval=+15m" && echo ok || echo FAIL)"
 wake
+feat h6_catchUpSet
 real r2_notificationOpensCard & P=$!
 serve n $PY add63
 wait $P

@@ -96,7 +96,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 }
 
 object Scheduling {
-    private const val DAILY = "found-with-daily-full-sync"
+    @androidx.annotation.VisibleForTesting
+    internal const val DAILY = "found-with-daily-full-sync"
     private const val WATCH = "found-with-watch-phone"
     private const val NOW = "found-with-sync-now"
 
