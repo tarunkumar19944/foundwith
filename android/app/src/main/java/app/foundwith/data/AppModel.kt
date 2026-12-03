@@ -156,6 +156,7 @@ class AppModel(private val graph: AppGraph) {
         val calls = graph.book.calls()
         _state.update { it.copy(contacts = contacts, calls = calls) }
         phoneReadAt = SystemClock.elapsedRealtime()
+        Log.i(TAG, "read the phone again: ${contacts.size} contacts, ${calls.size} calls")
     }
 
     /** Everything from the server: profile, cards and blocks. Safe to call often. */

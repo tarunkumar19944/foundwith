@@ -520,6 +520,74 @@ class FeaturesTest {
     }
 
     /**
+     * A big address book (Y, 3 Dec 2026: "clicked the icon, it's giving empty page"): 2,000 contacts
+     * and 1,500 calls, with UK numbers kept for TV and films (+44 7700 900000-999), written with the
+     * phone's own shell permissions. h7b then opens WhoHas afresh.
+     */
+    @Test
+    fun h7_bigAddressBook() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.adoptShellPermissionIdentity()
+        try {
+            val resolver = context.contentResolver
+            val ops = ArrayList<android.content.ContentProviderOperation>()
+            for (i in 0 until 2_000) {
+                val number = "+4477009%05d".format(i % 1_000)
+                val back = ops.size
+                ops += android.content.ContentProviderOperation.newInsert(android.provider.ContactsContract.RawContacts.CONTENT_URI)
+                    .withValue(android.provider.ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                    .withValue(android.provider.ContactsContract.RawContacts.ACCOUNT_NAME, null).build()
+                ops += android.content.ContentProviderOperation.newInsert(android.provider.ContactsContract.Data.CONTENT_URI)
+                    .withValueBackReference(android.provider.ContactsContract.Data.RAW_CONTACT_ID, back)
+                    .withValue(android.provider.ContactsContract.Data.MIMETYPE, android.provider.ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                    .withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, "Big Book %04d".format(i)).build()
+                ops += android.content.ContentProviderOperation.newInsert(android.provider.ContactsContract.Data.CONTENT_URI)
+                    .withValueBackReference(android.provider.ContactsContract.Data.RAW_CONTACT_ID, back)
+                    .withValue(android.provider.ContactsContract.Data.MIMETYPE, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                    .withValue(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER, number).build()
+                if (ops.size >= 450) { resolver.applyBatch(android.provider.ContactsContract.AUTHORITY, ops); ops.clear() }
+            }
+            if (ops.isNotEmpty()) resolver.applyBatch(android.provider.ContactsContract.AUTHORITY, ops)
+            val now = System.currentTimeMillis()
+            val calls = (0 until 1_500).map { i ->
+                android.content.ContentValues().apply {
+                    put(android.provider.CallLog.Calls.NUMBER, "+4477009%05d".format((i * 7) % 1_000))
+                    put(android.provider.CallLog.Calls.TYPE, if (i % 3 == 0) android.provider.CallLog.Calls.MISSED_TYPE else android.provider.CallLog.Calls.INCOMING_TYPE)
+                    put(android.provider.CallLog.Calls.DATE, now - 2 * 60 * 60 * 1000L - i * 45 * 60 * 1000L)
+                    put(android.provider.CallLog.Calls.DURATION, if (i % 3 == 0) 0 else 60)
+                    put(android.provider.CallLog.Calls.NEW, 0)
+                }
+            }.toTypedArray()
+            resolver.bulkInsert(android.provider.CallLog.Calls.CONTENT_URI, calls)
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+        val book = kotlinx.coroutines.runBlocking { graph.book.contacts().size to graph.book.calls().size }
+        log("h7 phone now has ${book.first} contacts, ${book.second} calls")
+        check("h7 the big address book is in place (${book.first} contacts, ${book.second} calls)", book.first >= 2_000 && book.second >= 1_000)
+    }
+
+    /** WhoHas opened afresh on the big address book: never an empty page, and Home soon (3 Dec 2026). */
+    @Test
+    fun h7b_bigBookOpensWithoutEmptyPage() {
+        val opened = android.os.SystemClock.elapsedRealtime()
+        // The opening screen stays at most 3 s; just after that the page must show something.
+        Thread.sleep(3_500)
+        val opening = exists("Opening WhoHas")
+        val home = has(hasContentDescription("Settings"))
+        shot("h7-opening-3-5s")
+        log("h7 at 3.5 s: opening=$opening home=$home loaded=${graph.model.state.value.loaded}")
+        check("h7 at 3.5 s the page shows Home or 'Opening WhoHas…', never empty", opening || home)
+        val loaded = try { compose.waitUntil(20_000) { graph.model.state.value.loaded }; true } catch (e: ComposeTimeoutException) { false }
+        val took = android.os.SystemClock.elapsedRealtime() - opened
+        log("h7 loaded after $took ms")
+        check("h7 Home opens within 10 s on 2,000 contacts and 1,500 calls (${took} ms)", loaded && took <= 10_000)
+        assertTrue("Home didn't open", onHome(30_000))
+        settle()
+        shot("h7-home-big-book")
+    }
+
+    /**
      * The 15-minute catch-up is set (3 Dec 2026). WorkManager repeats work itself, so it isn't a
      * repeating job in Android's own list: ask WorkManager.
      */

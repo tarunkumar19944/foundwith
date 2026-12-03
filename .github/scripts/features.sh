@@ -193,6 +193,18 @@ adb shell am set-standby-bucket $PKG active
 
 wake
 feat h6_catchUpSet
+
+# h7: a big address book opens without an empty page (Y, 3 Dec 2026: "clicked the icon, empty page").
+feat h7_bigAddressBook
+adb shell am force-stop $PKG; sleep 2; adb logcat -c
+feat h7b_bigBookOpensWithoutEmptyPage
+# Reads of the whole phone in the 5 s after opening (a contact change later may rightly read it again).
+reads=$(adb logcat -d -v epoch -s FoundWith:I | tr -d '\r' | grep -E "opened saved data and phone|read the phone again" | python3 -c "
+import sys
+times = [float(l.split()[0]) for l in sys.stdin if l.strip()]
+print(len([t for t in times if times and t - times[0] <= 5]))")
+opened=$(adb logcat -d -s FoundWith:I | tr -d '\r' | grep "opened saved data and phone" | head -1 | sed 's/.*phone in //')
+note "check h7 opening reads the phone once (${reads} reads; ${opened:-no log}): $([ "${reads:-0}" -eq 1 ] && echo ok || echo FAIL)"
 real r2_notificationOpensCard & P=$!
 serve n $PY add63
 wait $P
