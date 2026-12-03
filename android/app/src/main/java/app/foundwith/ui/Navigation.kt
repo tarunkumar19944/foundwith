@@ -1,6 +1,17 @@
 package app.foundwith.ui
 
 import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import app.foundwith.ui.Wordmark
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -108,9 +119,9 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
                 LoginScreen(graph, onDone = { nav.startOver(Routes.HOME) })
             }
             composable(Routes.HOME) {
-                // Until the saved data is read, the plain page colour (the opening screen covers it), never a
-                // first-time Home that then changes.
-                if (!state.loaded) { Box(Modifier.fillMaxSize()); return@composable }
+                // Until the saved data is read: never a first-time Home that then changes, and never an
+                // empty page (3 Dec 2026) — "Opening WhoHas…", with Try again if it takes long.
+                if (!state.loaded) { Opening(graph); return@composable }
                 HomeScreen(
                     graph,
                     onNumber = { nav.navigate(Routes.number(it)) { launchSingleTop = true } },
@@ -156,5 +167,21 @@ private fun NavHostController.startOver(route: String) {
     navigate(route) {
         popUpTo(graph.id) { inclusive = true }
         launchSingleTop = true
+    }
+}
+
+/** While the saved data and the phone's contacts are read, after the opening screen (3 Dec 2026). */
+@Composable
+private fun Opening(graph: AppGraph) {
+    var slow by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { delay(10_000); slow = true }
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Wordmark(30.sp)
+            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+            Text("Opening WhoHas…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (slow) TextButton(onClick = { scope.launch { graph.model.load(force = true) } }) { Text("Try again") }
+        }
     }
 }

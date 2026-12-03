@@ -1,5 +1,6 @@
 package app.foundwith.data
 
+import android.os.SystemClock
 import android.util.Log
 import app.foundwith.AppGraph
 import app.foundwith.BuildConfig
@@ -104,7 +105,20 @@ class AppModel(private val graph: AppGraph) {
     }
 
     /** Fast: the last saved answers plus the phone's own contacts and calls. No network. */
-    suspend fun load() {
+    /**
+     * One read of the phone at a time (3 Dec 2026, Y: "clicked the icon, empty page"). Opening WhoHas
+     * started up to three at once (here, onResume's reloadPhone, and refresh's load), each reading
+     * every contact and call; on a big address book that ran past the opening screen. A caller that
+     * finds one just done waits for it and uses its result.
+     */
+    private val phoneLock = Mutex()
+    @Volatile private var phoneReadAt = 0L
+
+    private fun freshlyRead(): Boolean = SystemClock.elapsedRealtime() - phoneReadAt < 3_000L
+
+    suspend fun load(force: Boolean = false): Unit = phoneLock.withLock {
+        if (!force && _state.value.loaded && freshlyRead()) return@withLock
+        val started = SystemClock.elapsedRealtime()
         val profile = store.profileJson?.let { runCatching { api.json.decodeFromString<Profile>(it) }.getOrNull() }
         val cards = store.cachedCards()
         val (_, lateAt, _) = store.callState()
@@ -129,13 +143,19 @@ class AppModel(private val graph: AppGraph) {
                 loaded = true,
             )
         }
+        phoneReadAt = SystemClock.elapsedRealtime()
+        Log.i(TAG, "opened saved data and phone in ${phoneReadAt - started} ms: " +
+            "${_state.value.contacts.size} contacts, ${_state.value.calls.size} calls")
+        Unit
     }
 
     /** Re-reads contacts and the call log, for when they changed while the app is open. */
-    suspend fun reloadPhone() {
+    suspend fun reloadPhone(): Unit = phoneLock.withLock {
+        if (freshlyRead()) return@withLock                    // just read by load(): don't read it again
         val contacts = graph.book.contacts()
         val calls = graph.book.calls()
         _state.update { it.copy(contacts = contacts, calls = calls) }
+        phoneReadAt = SystemClock.elapsedRealtime()
     }
 
     /** Everything from the server: profile, cards and blocks. Safe to call often. */
