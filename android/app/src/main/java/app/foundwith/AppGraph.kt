@@ -44,6 +44,7 @@ class AppGraph(val context: Context) {
         Scheduling.cancelAll(context)
         runCatching { store.pushTokenSent?.let { api.forgetDevice(it) } }
         auth.signOut()
+        model.settle()                                        // a refresh on its way saves before the clear
         store.clear()
         lookups.clear()
         notifier.cancelAll()

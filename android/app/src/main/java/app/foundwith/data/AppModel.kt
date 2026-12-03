@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
@@ -166,6 +167,15 @@ class AppModel(private val graph: AppGraph) {
         _state.update { it.copy(contacts = contacts, calls = calls) }
         phoneReadAt = SystemClock.elapsedRealtime()
         Log.i(TAG, "read the phone again: ${contacts.size} contacts, ${calls.size} calls")
+    }
+
+    /**
+     * Signing out waits (at most [maxMs]) for a refresh already on its way. Its next server calls fail
+     * at once, signed out; without the wait, an answer that was already coming could be saved after
+     * everything was cleared and show up in the next account signed in on this phone (3 Dec 2026).
+     */
+    suspend fun settle(maxMs: Long = 5_000L) {
+        withTimeoutOrNull(maxMs) { refreshLock.withLock { } }
     }
 
     /** Everything from the server: profile, cards and blocks. Safe to call often. */
