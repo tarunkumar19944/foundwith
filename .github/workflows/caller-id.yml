@@ -72,7 +72,7 @@ jobs:
         working-directory: android
         run: >-
           ./gradlew --no-daemon assembleFullDebug assembleFullDebugAndroidTest
-          -Pfoundwith.apiUrl=$API_URL -Pfoundwith.debugKeystore=$RUNNER_TEMP/debug.keystore
+          -Pfoundwith.apiUrl=$API_URL -Pfoundwith.debugKeystore=$RUNNER_TEMP/debug.keystore -Pfoundwith.publicUrl=https://whohas-app.web.app
           -Pfoundwith.versionCode=${{ github.run_number }}
 
       - name: Let the emulator use KVM
@@ -142,7 +142,7 @@ jobs:
         working-directory: android
         run: >-
           ./gradlew --no-daemon assembleFullDebug assembleFullDebugAndroidTest
-          -Pfoundwith.apiUrl=$API_URL -Pfoundwith.debugKeystore=$RUNNER_TEMP/debug.keystore
+          -Pfoundwith.apiUrl=$API_URL -Pfoundwith.debugKeystore=$RUNNER_TEMP/debug.keystore -Pfoundwith.publicUrl=https://whohas-app.web.app
           -Pfoundwith.versionCode=${{ github.run_number }}
 
       - name: Let the emulator use KVM

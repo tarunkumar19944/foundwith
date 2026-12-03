@@ -404,8 +404,9 @@ class FeaturesTest {
         tap("Help")
         settle()
         shot("g4-help")
-        check("g4 Help has How WhoHas works, Privacy policy, Terms of use",
-            listOf("How WhoHas works", "Privacy policy", "Terms of use").all { exists(it) })
+        // The test build has the release's website address (3 Dec 2026), so these rows show as they do for people.
+        check("g4 Help has How WhoHas works, Delete without the app, Privacy policy, Terms of use, Grievance officer",
+            listOf("How WhoHas works", "Delete my account without the app", "Privacy policy", "Terms of use", "Grievance officer").all { exists(it) })
         tap("How WhoHas works")
         val how = try { compose.waitUntil(10_000) { exists("never message or call") || exists("You allow contacts") }; true } catch (e: ComposeTimeoutException) { false }
         shot("g4-how-it-works")
