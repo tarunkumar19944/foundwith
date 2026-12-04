@@ -49,17 +49,17 @@ class NotificationsTest {
 
     @Test
     fun sixChannelsAndNoDailySummary() {
-        assertEquals(setOf("callers", "calls_other", "number_changes", "friends_joined", "after_call", "level"), manager.notificationChannels.map { it.id }.toSet())
-        assertEquals(NotificationManager.IMPORTANCE_HIGH, manager.getNotificationChannel("callers").importance)
+        assertEquals(setOf("unknown_callers", "other_calls", "number_changes", "friends_joined", "call_notes", "level"), manager.notificationChannels.map { it.id }.toSet())
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, manager.getNotificationChannel("unknown_callers").importance)
         // Other calls, changes and joins pop up on the screen at once too, but make no sound (23 Nov 2026).
-        for (id in listOf("calls_other", "number_changes", "friends_joined")) {
+        for (id in listOf("other_calls", "number_changes", "friends_joined")) {
             val channel = manager.getNotificationChannel(id)
             assertEquals(id, NotificationManager.IMPORTANCE_HIGH, channel.importance)
             assertNull(id, channel.sound)
             assertFalse(id, channel.shouldVibrate())
         }
         // After every call: the icon at the top, but no pop-up, sound or vibration (24 Nov 2026).
-        manager.getNotificationChannel("after_call").let {
+        manager.getNotificationChannel("call_notes").let {
             assertEquals(NotificationManager.IMPORTANCE_DEFAULT, it.importance); assertNull(it.sound); assertFalse(it.shouldVibrate())
         }
         for (quiet in listOf("level")) {
@@ -75,9 +75,9 @@ class NotificationsTest {
         notifier.postCall(AfterCallNote(Alert.QUIET, "Call from +91 98765 43210", "No one on WhoHas has this number yet", "+919876543210", nobody = true))
         val all = posted()
         assertEquals(2, all.size)                                       // the second quiet note replaced the first
-        val news = all.single { it.channelId == "calls_other" }
+        val news = all.single { it.channelId == "other_calls" }
         assertEquals("New", news.extras.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT))
-        val quiet = all.single { it.channelId == "after_call" }
+        val quiet = all.single { it.channelId == "call_notes" }
         assertEquals("Call from +91 98765 43210", quiet.extras.getString("android.title"))
         assertEquals(listOf("Share in group", "Truecaller"), quiet.actions.map { it.title.toString() })
     }
@@ -87,7 +87,7 @@ class NotificationsTest {
         // Caller ID without "Display over other apps" (29 Nov 2026): a silent pop-up while it rings.
         notifier.postRinging("+917760934418", "Known to Priya and Meena", "3 people on WhoHas · Not popular")
         val ringing = posted().single()
-        assertEquals("calls_other", ringing.channelId)
+        assertEquals("other_calls", ringing.channelId)
         assertEquals("Known to Priya and Meena", ringing.extras.getString("android.title"))
         notifier.cancelRinging()
         assertEquals(0, posted().size)
@@ -97,7 +97,7 @@ class NotificationsTest {
     fun aMissedCallHasCopyAndTruecallerButtons() {
         notifier.postCall(AfterCallNote(Alert.SOUND, "Missed call: +91 77609 34418", "Known to Priya and Meena", "+917760934418"))
         val n = posted().single()
-        assertEquals("callers", n.channelId)
+        assertEquals("unknown_callers", n.channelId)
         assertEquals(listOf("Copy number", "Truecaller"), n.actions.map { it.title.toString() })
         assertEquals("Missed call: +91 77609 34418", n.extras.getString("android.title"))
     }
@@ -107,7 +107,7 @@ class NotificationsTest {
         notifier.postCall(AfterCallNote(Alert.SILENT, "You called +91 97311 20456", "Known to Priya", "+919731120456"))
         notifier.postCall(AfterCallNote(Alert.SILENT, "Call from +91 97311 20456", "Known to Priya and Meena", "+919731120456"))
         val n = posted().single()
-        assertEquals("calls_other", n.channelId)
+        assertEquals("other_calls", n.channelId)
         assertEquals("Call from +91 97311 20456", n.extras.getString("android.title"))
     }
 

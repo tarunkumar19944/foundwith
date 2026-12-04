@@ -93,7 +93,7 @@ class CallerIdTest {
             }
             val n = ringing()!!.notification
             Log.i(TAG, "d: '${n.extras.getString("android.title")}' in ${System.currentTimeMillis() - start} ms")
-            assertTrue("the ringing note must be silent", n.channelId == "calls_other")
+            assertTrue("the ringing note must be silent", n.channelId == app.foundwith.call.Notifier.CALLS_QUIET)
             shot("d-notification")
             seen("d")
             assertTrue("the note stayed after the call", waitUntil(30_000) { ringing() == null })

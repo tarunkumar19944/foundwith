@@ -592,6 +592,78 @@ class FeaturesTest {
     }
 
     /**
+     * The dot on the app icon (Y, 4 Dec 2026) says there's something new in Updates. Android shows it
+     * while a notification from a channel with the dot on is in the panel (on Samsung and Xiaomi, the
+     * number of them). Only updates make it; a swiped one takes its share away; opening Updates takes
+     * them all away, and so does coming back to WhoHas with Updates showing. Call notes never make it.
+     */
+    @Test
+    fun i1_iconDotFollowsUpdates() {
+        assertTrue("Home didn't open", onHome(60_000))
+        tapTab("Contacts")
+        settle()
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        fun dots() = manager.activeNotifications.count { manager.getNotificationChannel(it.notification.channelId)?.canShowBadge() == true }
+        fun shown(title: String) = manager.activeNotifications.any {
+            it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() == title
+        }
+        for (id in listOf(app.foundwith.call.Notifier.CHANGES, app.foundwith.call.Notifier.JOINED, app.foundwith.call.Notifier.LEVEL))
+            check("1 '$id' makes the dot", manager.getNotificationChannel(id)?.canShowBadge() == true)
+        for (id in listOf(app.foundwith.call.Notifier.CALLS_SOUND, app.foundwith.call.Notifier.CALLS_QUIET, app.foundwith.call.Notifier.LAST_CALL))
+            check("1 '$id' (calls) makes no dot", manager.getNotificationChannel(id)?.canShowBadge() == false)
+        check("1 the old call channels are gone", listOf("callers", "calls_other", "after_call").all { manager.getNotificationChannel(it) == null })
+
+        // 2: two updates and a call note, as if they came while WhoHas was closed (three at most, so
+        // Android doesn't bundle them yet and each can be swiped on its own).
+        val notifier = graph.notifier
+        manager.cancelAll()
+        notifier.postChange("+919000000071", "FWDot Raju", "1 more person has this number · now 2")
+        notifier.postChange("+919000000072", "FWDot Meena", "Now known to Bala")
+        notifier.postCall(app.foundwith.core.AfterCallNote(app.foundwith.core.Alert.QUIET, "FWDot call note", "Known to Bala", "+919000000074"))
+        Thread.sleep(1_500)
+        log("2 in the panel: ${manager.activeNotifications.map { "${it.tag}/${it.notification.channelId}" }}")
+        check("2 two updates make the dot (Samsung and Xiaomi show 2)", dots() == 2)
+        check("2 the call note is in the panel, without a dot", shown("FWDot call note"))
+
+        // 3: swiped away in the panel: its share of the dot goes, the other stays.
+        device.openNotification()
+        val row = device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.text("FWDot Meena")), 10_000)
+        if (row != null) {
+            val y = row.visibleCenter.y
+            device.swipe(device.displayWidth / 8, y, device.displayWidth - 10, y, 25)
+        }
+        Thread.sleep(2_000)
+        shot("i1-panel-after-swipe")
+        device.pressBack()
+        Thread.sleep(1_000)
+        check("3 the swiped update is gone, one left for the dot", row != null && !shown("FWDot Meena") && dots() == 1)
+
+        // 4: one more update, then Updates is opened: no dot; the call note stays.
+        notifier.postJoined("+919000000073", "FWDot Priya joined WhoHas", "Has your number")
+        Thread.sleep(1_000)
+        check("4 a join makes the dot too", dots() == 2)
+        tapTab("Updates")
+        settle()
+        check("4 Updates opened: no dot", dots() == 0)
+        check("4 the call note stays", shown("FWDot call note"))
+
+        // 5: an update while away; back to WhoHas from its icon with Updates still showing: no dot.
+        device.pressHome()
+        Thread.sleep(2_000)
+        notifier.postChange("+919000000071", "FWDot Raju", "1 more person has this number · now 3")
+        Thread.sleep(1_000)
+        check("5 an update while away makes the dot", dots() == 1)
+        context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        Thread.sleep(3_000)
+        settle()
+        shot("i1-back-on-updates")
+        check("5 back with Updates showing: no dot", dots() == 0)
+        manager.cancelAll()
+        tapTab("Call log")
+    }
+
+    /**
      * The 15-minute catch-up is set (3 Dec 2026). WorkManager repeats work itself, so it isn't a
      * repeating job in Android's own list: ask WorkManager.
      */

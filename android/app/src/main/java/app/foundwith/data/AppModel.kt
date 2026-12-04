@@ -343,6 +343,7 @@ class AppModel(private val graph: AppGraph) {
     }
 
     fun openedUpdates(now: Long = System.currentTimeMillis()) {
+        graph.notifier.cancelUpdates()                                  // seen: the dot on the app icon goes too
         val first = !store.updatesEverOpened && store.accountKind == "new"
         // The first time, every row is New (marked since the start), and Call log and Contacts start
         // counting from now, so they don't light up with the same rows (Y, 30 Nov 2026).
@@ -360,6 +361,9 @@ class AppModel(private val graph: AppGraph) {
      * Left Updates (another tab, or the app went away): what came in while it was open was seen too,
      * and the marks in Call log and Contacts go (23 Nov 2026).
      */
+    /** Back to WhoHas with Updates on the screen: what came meanwhile is in view, so its notifications go. */
+    fun updatesInView() = graph.notifier.cancelUpdates()
+
     fun leftUpdates(now: Long = System.currentTimeMillis()) {
         store.updatesSeenAt = now
         _state.update { it.copy(updatesSeenAt = now, dotsSince = now) }

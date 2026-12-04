@@ -80,6 +80,49 @@ jobs_now() {
     adb shell dumpsys jobscheduler $PKG | tr -d '\r' | grep -iE "JOB #|service|constraints|trigger|changed|ready|pending|active|earliest|backoff|last run|executing|enqueue|uid" | head -80
   } >> "$OUT/closed-diag.txt" 2>&1
 }
+wake() { adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; adb shell input keyevent 82; sleep 1; }
+# How long until the phone fetched after a push (its FoundWithPush log line), ms after $1; -1 if not in $2 s.
+pushed() {
+  for _ in $(seq 1 $(( $2 * 2 ))); do
+    line=$(adb logcat -d -v epoch -s FoundWithPush:I | tr -d '\r' | grep "refreshed in" | head -1)
+    if [ -n "$line" ]; then python3 -c "print(int(float('$(echo "$line" | awk '{print $1}')') * 1000) - $1)"; return; fi
+    sleep 0.5
+  done
+  echo -1
+}
+# The dot on the app icon (Y, 4 Dec 2026): WhoHas notifications in the panel from channels that make
+# it (updates; calls don't), and the launcher's all-apps page as a picture.
+dots() {
+  adb shell dumpsys notification --noredact | tr -d '\r' | grep "NotificationRecord" | grep "pkg=$PKG " \
+    | grep -cE "channel=(number_changes|friends_joined|level) "
+}
+drawer() {
+  adb shell input keyevent 3; sleep 2
+  adb shell input swipe 540 2150 540 600 300; sleep 3
+  adb exec-out screencap -p > "$OUT/launcher-$1.png"
+  adb shell input keyevent 3; sleep 1
+}
+dot_steps() {
+  wake
+  local home; home=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME \
+    | tr -d '\r' | tail -1 | cut -d/ -f1)
+  adb shell cmd notification allow_listener "$home/com.android.launcher3.notification.NotificationListener" >/dev/null 2>&1
+  if [ "$(dots)" -eq 0 ]; then
+    # Nothing in the panel yet (quick mode): one real update with WhoHas closed.
+    contact FWDot88 +919000000088 >/dev/null; sleep 15
+    adb shell input keyevent 3; gone
+    adb logcat -c; t0=$($PY add +919000000088 Dot88 | tail -1); pushed "$t0" 60 >/dev/null; sleep 3
+  fi
+  local before after
+  before=$(dots)
+  drawer dot-1-updates-waiting
+  adb shell am start -a app.foundwith.OPEN_UPDATES -n $PKG/app.foundwith.MainActivity >/dev/null 2>&1; sleep 6
+  after=$(dots)
+  drawer dot-2-after-opening-updates
+  note "check h8 updates that came while WhoHas was closed make the dot on its icon (launcher: ${home}; ${before} in the panel): $([ "${before:-0}" -ge 1 ] && echo ok || echo FAIL)"
+  note "check h8 opening Updates takes them and the dot away (${after} left): $([ "${after:-1}" -eq 0 ] && echo ok || echo FAIL)"
+}
+
 # WhoHas's process ended as Android ends a background app it needs the memory from: "am kill" leaves
 # a recently used app running, which hid the closed case (3 Dec 2026), so end it outright if needed.
 gone() {
@@ -119,6 +162,7 @@ if [ -n "${ONLY:-}" ]; then
     case "$t" in
       r2_*) real "$t" & P=$!; serve n $PY add63; wait $P ;;
       closed) closed_steps ;;
+      dot) dot_steps ;;
       r*) real "$t" ;;
       *) feat "$t" ;;
     esac
@@ -168,16 +212,6 @@ serve q1 $PY add +919000000081 Order81
 serve q2 $PY add +919000000082 Order82
 wait $P
 
-wake() { adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; adb shell input keyevent 82; sleep 1; }
-# How long until the phone fetched after a push (its FoundWithPush log line), ms after $1; -1 if not in $2 s.
-pushed() {
-  for _ in $(seq 1 $(( $2 * 2 ))); do
-    line=$(adb logcat -d -v epoch -s FoundWithPush:I | tr -d '\r' | grep "refreshed in" | head -1)
-    if [ -n "$line" ]; then python3 -c "print(int(float('$(echo "$line" | awk '{print $1}')') * 1000) - $1)"; return; fi
-    sleep 0.5
-  done
-  echo -1
-}
 notified() { adb shell dumpsys notification --noredact | tr -d '\r' | grep -c "$1"; }
 
 closed_steps
@@ -219,10 +253,11 @@ note "check h5 restricted by Android's battery saving: the change reaches the ph
 note "check h5 and its notification shows (${shown}): $([ "${shown:-0}" -ge 1 ] && echo ok || echo FAIL)"
 adb shell am set-standby-bucket $PKG active
 
-wake
+dot_steps
 feat h6_catchUpSet
 watching=$(adb shell dumpsys jobscheduler $PKG | tr -d '\r' | grep -c "work.PhoneChangeJob")
 note "check h6b the job that sends a saved contact with WhoHas closed is set (${watching}): $([ "${watching:-0}" -ge 1 ] && echo ok || echo FAIL)"
+feat i1_iconDotFollowsUpdates
 
 # h7: a big address book opens without an empty page (Y, 3 Dec 2026: "clicked the icon, empty page").
 feat h7_bigAddressBook

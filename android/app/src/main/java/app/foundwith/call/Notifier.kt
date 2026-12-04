@@ -28,6 +28,11 @@ import app.foundwith.core.PhoneNumbers
  *  - "Friends who join": someone in your contacts joined WhoHas. Pops up, no sound.
  *  - "Your level": you reached Popular or Highly popular, or you are close. At most one nudge a week.
  * One notification per number: a second call from the same number updates it. There is no daily summary.
+ *
+ * The dot (or number) on the app icon means "something new in Updates" (Y, 4 Dec 2026): Android shows
+ * it while a notification is in the panel, so only changes, joins and the level make it. The three
+ * call channels have it off. Opening Updates takes the update notifications away, dot included; a
+ * swiped notification takes its share of the dot with it.
  */
 /** Facebook-style blue for the small icon and app name in notifications (same as the app). */
 private const val ACCENT = 0xFF0862F5.toInt()
@@ -37,15 +42,19 @@ class Notifier(private val context: Context) {
     fun createChannels() {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannels(listOf(
-            NotificationChannel(CALLS_SOUND, "Calls from unknown numbers", NotificationManager.IMPORTANCE_HIGH).apply {
+            // Calls make no dot on the app icon (Y, 4 Dec 2026). A channel's dot can't be changed once
+            // it's made, so the call channels have new ids; what the person chose for the old ones carries over.
+            keepChoices(manager, "callers", NotificationChannel(CALLS_SOUND, "Calls from unknown numbers", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "After a missed call from a number not in your contacts: who you know has it."
-            },
+                setShowBadge(false)
+            }),
             // High importance pops the notification up on the screen; no sound and no vibration.
-            NotificationChannel(CALLS_QUIET, "Other calls (no sound)", NotificationManager.IMPORTANCE_HIGH).apply {
+            keepChoices(manager, "calls_other", NotificationChannel(CALLS_QUIET, "Other calls (no sound)", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "After other calls: shows on the screen, without sound."
                 setSound(null, null)
                 enableVibration(false)
-            },
+                setShowBadge(false)
+            }),
             NotificationChannel(CHANGES, "Changes to your numbers", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Each time someone new has your number or a number you have. Shows on the screen, no sound."
                 setSound(null, null)
@@ -58,16 +67,18 @@ class Notifier(private val context: Context) {
             },
             // Default importance: the WhoHas icon shows in the status bar (Y, 24 Nov 2026: "without
             // that the user doesn't know there is a notification"), but no pop-up, sound or vibration.
-            NotificationChannel(LAST_CALL, "After every call (quiet)", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            keepChoices(manager, "after_call", NotificationChannel(LAST_CALL, "After every call (quiet)", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Calls with nothing new: the WhoHas icon at the top and a note in the panel. No pop-up, no sound."
                 setSound(null, null)
                 enableVibration(false)
-            },
+                setShowBadge(false)
+            }),
             NotificationChannel(LEVEL, "Your level", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "When you reach a new level, or are close. No sound."
             },
         ))
         // Channels from earlier versions.
+        for (old in listOf("callers", "calls_other", "after_call")) runCatching { manager.deleteNotificationChannel(old) }   // had the dot
         runCatching { manager.deleteNotificationChannel("last_call") }      // was silent: no status-bar icon
         runCatching { manager.deleteNotificationChannel("incoming_calls") }
         runCatching { manager.deleteNotificationChannel("evening") }
@@ -76,6 +87,33 @@ class Notifier(private val context: Context) {
         // Changes and joins before 23 Nov 2026 were quiet channels that didn't pop up.
         runCatching { manager.deleteNotificationChannel("changes") }
         runCatching { manager.deleteNotificationChannel("joined") }
+    }
+
+    /**
+     * [fresh], with what the person chose for the channel it replaces ([oldId]) kept: off stays off,
+     * and their sound, vibration and lock-screen choice stay as they set them.
+     */
+    private fun keepChoices(manager: NotificationManager, oldId: String, fresh: NotificationChannel): NotificationChannel {
+        val old = runCatching { manager.getNotificationChannel(oldId) }.getOrNull() ?: return fresh
+        fresh.importance = old.importance
+        fresh.setSound(old.sound, old.audioAttributes)
+        old.vibrationPattern?.let { fresh.vibrationPattern = it }       // (a pattern turns vibration on)
+        fresh.enableVibration(old.shouldVibrate())
+        fresh.lockscreenVisibility = old.lockscreenVisibility
+        return fresh
+    }
+
+    /**
+     * Updates was opened or is on the screen (Y, 4 Dec 2026): what's new has been seen, so the update
+     * notifications go, and with them the dot on the app icon. Call notes stay.
+     */
+    fun cancelUpdates() {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        runCatching {
+            for (shown in manager.activeNotifications) {
+                if (shown.tag in UPDATE_TAGS) manager.cancel(shown.tag, shown.id)
+            }
+        }
     }
 
     fun canPost(): Boolean =
@@ -313,9 +351,10 @@ class Notifier(private val context: Context) {
     fun cancelAll() = runCatching { NotificationManagerCompat.from(context).cancelAll() }
 
     companion object {
-        const val CALLS_SOUND = "callers"
-        const val CALLS_QUIET = "calls_other"
-        const val LAST_CALL = "after_call"
+        // New ids on 4 Dec 2026, without the dot on the app icon (were callers, calls_other, after_call).
+        const val CALLS_SOUND = "unknown_callers"
+        const val CALLS_QUIET = "other_calls"
+        const val LAST_CALL = "call_notes"
         private const val TAG_LAST_CALL = "last_call"
         private const val TAG_RINGING = "ringing"
         const val CHANGES = "number_changes"
@@ -334,5 +373,7 @@ class Notifier(private val context: Context) {
         private const val TAG_LEVEL = "level"
         private const val TAG_LINKED = "linked"
         private const val GROUP_CALLS = "calls"
+        /** The notifications that make the dot on the app icon: things that show in Updates. */
+        private val UPDATE_TAGS = setOf(TAG_CHANGES, TAG_JOINED, TAG_LINKED, TAG_LEVEL)
     }
 }

@@ -180,6 +180,11 @@ fun HomeScreen(
         if (tab == Tab.UPDATES) graph.model.openedUpdates()
         shownTab = tab
     }
+    // Back to WhoHas with Updates showing: the new rows are in view, so their notifications (and the
+    // dot on the app icon) go (Y, 4 Dec 2026).
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (tab == Tab.UPDATES) graph.model.updatesInView()
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         when (tab) {
             Tab.UPDATES -> graph.model.leftUpdates()
