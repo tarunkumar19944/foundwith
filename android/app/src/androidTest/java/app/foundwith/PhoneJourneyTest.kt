@@ -206,10 +206,10 @@ class PhoneJourneyTest {
         // caller is a number "Test Caller" has; a name alone (with nobody having it) stays silent.
         assumeTrue("contactsOnly build has no call log", BuildConfig.CALL_LOG)
         val caller = args.getString("fwCaller") ?: "+919000000077"
-        addCall(InstrumentationRegistry.getInstrumentation().targetContext, caller, CallLog.Calls.MISSED_TYPE, System.currentTimeMillis())
-        // Coming back to the app checks calls at once (the call-log trigger would too, a little later).
+        // WhoHas in the background, as when a call comes in: opening WhoHas takes notes already shown
+        // away (4 Dec 2026), so it only comes back if no note came by itself.
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        addCall(InstrumentationRegistry.getInstrumentation().targetContext, caller, CallLog.Calls.MISSED_TYPE, System.currentTimeMillis())
         // Look for it in the app's own posted notifications: reading the shade's text depends on
         // the phone (Android 8 doesn't always expose it; One UI 7 covers it with a tutorial once).
         val manager = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(NotificationManager::class.java)
@@ -221,9 +221,17 @@ class PhoneJourneyTest {
         }
         var note: StatusBarNotification? = null
         val until = System.currentTimeMillis() + 120_000
+        var resumed = false
         while (note == null && System.currentTimeMillis() < until) {
             note = posted()
-            if (note == null) Thread.sleep(1_000)
+            if (note == null) {
+                // Still nothing after 30 s: coming back to the app checks calls at once.
+                if (!resumed && System.currentTimeMillis() > until - 90_000) {
+                    compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+                    resumed = true
+                }
+                Thread.sleep(1_000)
+            }
         }
         device.openNotification()
         device.waitForIdle(2_000)
@@ -243,7 +251,9 @@ class PhoneJourneyTest {
         assertTrue("The note should say who has the number: $text", text.contains("on WhoHas") || text.startsWith("Known to"))
         val buttons = note.notification.actions.orEmpty().map { it.title.toString() }
         assertTrue("Copy number and Truecaller buttons: $buttons", buttons == listOf("Copy number", "Truecaller"))
-        // Tapping it opens the caller's card.
+        // Tapping it opens the caller's card (from WhoHas in front: Android stops an app in the
+        // background from opening its own screens; opening WhoHas takes the note away, the tap stays).
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         note.notification.contentIntent.send()
         // The caller's card is open once its copy icon shows (only a card has one beside the number).
         try {
