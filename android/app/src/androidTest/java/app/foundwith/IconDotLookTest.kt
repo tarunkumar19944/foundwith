@@ -53,7 +53,7 @@ class IconDotLookTest {
         notifier.postCall(AfterCallNote(Alert.QUIET, "Call from Vijaya", "Known to Bala", "+919000000074"))
         Thread.sleep(8_000)                                   // the pop-ups at the top go away first
         log("${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}); in the panel: " +
-            manager.activeNotifications.joinToString { "${it.tag}/${it.notification.channelId}${xiaomiCount(it.notification)}" })
+            manager.activeNotifications.joinToString { "${it.tag}/${it.notification.channelId}" })
 
         // Home screen pages (Xiaomi and others with no all-apps page keep every app on them).
         device.pressHome()
@@ -80,8 +80,10 @@ class IconDotLookTest {
         Thread.sleep(3_000)
         log("updates seen; in the panel: " + manager.activeNotifications.joinToString { "${it.tag}/${it.notification.channelId}" })
         shot(if (found) "dot-4-updates-seen" else "dot-4-updates-seen-no-icon")
-        // WhoHas opened and closed: the call note goes too, so Xiaomi's 1 goes (4 Dec 2026).
-        context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+        // WhoHas opened from its icon and closed: the call note goes too, so Xiaomi's 1 goes (4 Dec 2026).
+        // A tap on the icon, as a person opens it (Xiaomi blocks a test starting it from behind).
+        val icon = device.findObject(By.text("WhoHas"))
+        if (icon != null) icon.click() else context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         Thread.sleep(4_000)
         log("WhoHas opened; in the panel: " + manager.activeNotifications.joinToString { "${it.tag}/${it.notification.channelId}" })
@@ -98,12 +100,6 @@ class IconDotLookTest {
         }
         shot(if (found) "dot-5-after-opening-whohas" else "dot-5-after-opening-whohas-no-icon")
     }
-
-    /** Xiaomi's own count for a notification on the app icon (" xiaomi=0"), or "" on other phones. */
-    private fun xiaomiCount(n: android.app.Notification): String = runCatching {
-        val extra = n.javaClass.getDeclaredField("extraNotification").apply { isAccessible = true }.get(n)
-        " xiaomi=" + extra!!.javaClass.getDeclaredMethod("getMessageCount").invoke(extra)
-    }.getOrDefault("")
 
     private fun swipeUp(fromY: Int) =
         device.swipe(device.displayWidth / 2, fromY, device.displayWidth / 2, device.displayHeight / 4, 30)

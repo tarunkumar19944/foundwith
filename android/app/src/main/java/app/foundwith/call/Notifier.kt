@@ -130,19 +130,6 @@ class Notifier(private val context: Context) {
         }
     }
 
-    /**
-     * Xiaomi counts every notification on the app icon and ignores the channel's dot setting (Test Lab
-     * Xiaomi 14, 4 Dec 2026: 4 for three updates and a call note). Its own count for a notification is
-     * set to 0 for call notes; on other phones there's no such field and nothing happens.
-     */
-    private fun noIconCount(notification: android.app.Notification): android.app.Notification {
-        runCatching {
-            val extra = notification.javaClass.getDeclaredField("extraNotification").apply { isAccessible = true }.get(notification)
-            extra?.javaClass?.getDeclaredMethod("setMessageCount", Int::class.javaPrimitiveType)?.invoke(extra, 0)
-        }
-        return notification
-    }
-
     fun canPost(): Boolean =
         (Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
@@ -180,7 +167,7 @@ class Notifier(private val context: Context) {
             .addAction(0, "Truecaller", action(ACTION_TRUECALLER, note.number))
             .build()
         @Suppress("MissingPermission")
-        runCatching { NotificationManagerCompat.from(context).notify(TAG_CALL, note.number.hashCode(), noIconCount(notification)) }
+        runCatching { NotificationManagerCompat.from(context).notify(TAG_CALL, note.number.hashCode(), notification) }
     }
 
     /**
@@ -204,7 +191,7 @@ class Notifier(private val context: Context) {
         else builder.addAction(0, "Copy number", action(ACTION_COPY, note.number))
         builder.addAction(0, "Truecaller", action(ACTION_TRUECALLER, note.number))
         @Suppress("MissingPermission")
-        runCatching { NotificationManagerCompat.from(context).notify(TAG_LAST_CALL, 1, noIconCount(builder.build())) }
+        runCatching { NotificationManagerCompat.from(context).notify(TAG_LAST_CALL, 1, builder.build()) }
     }
 
     /**
@@ -226,7 +213,7 @@ class Notifier(private val context: Context) {
             .setTimeoutAfter(90_000)
             .build()
         @Suppress("MissingPermission")
-        runCatching { NotificationManagerCompat.from(context).notify(TAG_RINGING, 1, noIconCount(notification)) }
+        runCatching { NotificationManagerCompat.from(context).notify(TAG_RINGING, 1, notification) }
     }
 
     fun cancelRinging() {
