@@ -35,7 +35,10 @@ class SyncEngine(
     suspend fun syncChanges(): SyncOutcome = mutex.withLock {
         val previous = store.snapshot() ?: return@withLock fullSyncLocked()
         val phone = readPhone()
-        val changes = SnapshotDiff.diff(previous, phone.snapshot, normalise)
+        val now = System.currentTimeMillis()
+        // Numbers the server held back wait for their retry time instead of going every time (4 Dec 2026).
+        val held = store.heldBack()
+        val changes = SnapshotDiff.withoutHeld(SnapshotDiff.diff(previous, phone.snapshot, normalise), held, now)
         if (changes.isEmpty) {
             mergeIndex(emptyMap(), phone.names, replace = false)
             val tidy = SnapshotDiff.afterChanges(previous, phone.snapshot, changes, emptySet(), null, normalise)
@@ -51,7 +54,9 @@ class SyncEngine(
             throw e
         }
         mergeIndex(result.refs, phone.names, replace = false)
-        store.saveSnapshot(SnapshotDiff.afterChanges(previous, phone.snapshot, changes, result.refs.keys, ownE164(), normalise))
+        val own = ownE164()
+        store.saveSnapshot(SnapshotDiff.afterChanges(previous, phone.snapshot, changes, result.refs.keys, own, normalise))
+        store.saveHeldBack(SnapshotDiff.heldAfterChanges(held, changes, result.refs.keys, own, phone.snapshot, now, normalise))
         SyncOutcome(SyncOutcome.Kind.CHANGES, result.stats)
     }
 
@@ -59,7 +64,9 @@ class SyncEngine(
         val phone = readPhone()
         val result = api.syncNumbers(phone.snapshot.contacts, phone.snapshot.callLog)
         mergeIndex(result.refs, phone.names, replace = true)
-        store.saveSnapshot(SnapshotDiff.afterFullSync(phone.snapshot, result.refs.keys, ownE164(), normalise))
+        val accepted = SnapshotDiff.afterFullSync(phone.snapshot, result.refs.keys, ownE164(), normalise)
+        store.saveSnapshot(accepted)
+        store.saveHeldBack(SnapshotDiff.heldAfterFull(phone.snapshot, accepted, System.currentTimeMillis()))
         store.lastFullSyncAt = System.currentTimeMillis()
         if (store.firstUploadAt == 0L) store.firstUploadAt = store.lastFullSyncAt
         return SyncOutcome(SyncOutcome.Kind.FULL, result.stats)

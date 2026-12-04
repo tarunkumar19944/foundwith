@@ -5,6 +5,7 @@ import app.foundwith.core.ChangeLog
 import app.foundwith.core.CountChange
 import app.foundwith.core.KnownGain
 import app.foundwith.core.HealthDay
+import app.foundwith.core.HeldBack
 import app.foundwith.core.Snapshot
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +81,13 @@ data class NumberIndex(
 
 @Serializable
 private data class SnapshotFile(val contacts: List<String> = emptyList(), @SerialName("call_log") val callLog: List<String> = emptyList())
+
+@Serializable
+private data class HeldFile(
+    val contacts: List<String> = emptyList(),
+    @SerialName("call_log") val callLog: List<String> = emptyList(),
+    val until: Long = 0L,
+)
 
 /**
  * Everything the app keeps on the phone, in its private storage (excluded from backups).
@@ -448,6 +456,13 @@ class LocalStore(context: Context) {
         write("snapshot.json", SnapshotFile.serializer(), SnapshotFile(value.contacts.sorted(), value.callLog.sorted()))
 
     suspend fun clearSnapshot() = lock.withLock { withContext(Dispatchers.IO) { File(dir, "snapshot.json").delete() } }
+
+    /** Numbers the server held back, kept off the syncs for a while (4 Dec 2026). */
+    suspend fun heldBack(): HeldBack =
+        read("held.json", HeldFile.serializer())?.let { HeldBack(it.contacts.toSet(), it.callLog.toSet(), it.until) } ?: HeldBack()
+
+    suspend fun saveHeldBack(value: HeldBack) =
+        write("held.json", HeldFile.serializer(), HeldFile(value.contacts.sorted(), value.callLog.sorted(), value.until))
 
     /**
      * The lookup made for a call's notification, so tapping the notification opens the card with the
