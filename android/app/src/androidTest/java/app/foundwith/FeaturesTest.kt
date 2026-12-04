@@ -664,6 +664,8 @@ class FeaturesTest {
         settle()
         shot("i1-back-on-updates")
         check("5 back with Updates showing: no dot [${panel()}]", dots() == 0)
+        // Opening WhoHas takes the call notes away too: Xiaomi counts them on the icon (4 Dec 2026).
+        check("5 opening WhoHas took the call note away [${panel()}]", !shown("FWDot call note"))
         manager.cancelAll()
         tapTab("Call log")
     }

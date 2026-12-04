@@ -80,6 +80,23 @@ class IconDotLookTest {
         Thread.sleep(3_000)
         log("updates seen; in the panel: " + manager.activeNotifications.joinToString { "${it.tag}/${it.notification.channelId}" })
         shot(if (found) "dot-4-updates-seen" else "dot-4-updates-seen-no-icon")
+        // WhoHas opened and closed: the call note goes too, so Xiaomi's 1 goes (4 Dec 2026).
+        context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        Thread.sleep(4_000)
+        log("WhoHas opened; in the panel: " + manager.activeNotifications.joinToString { "${it.tag}/${it.notification.channelId}" })
+        device.pressHome()
+        Thread.sleep(2_500)
+        // Back to where the icon was found.
+        found = onScreen()
+        for (page in 1..4) { if (found) break; swipeAcross(); Thread.sleep(1_500); found = onScreen() }
+        if (!found) {
+            device.pressHome(); Thread.sleep(1_000)
+            swipeUp(device.displayHeight * 9 / 10); Thread.sleep(2_500); found = onScreen()
+            for (i in 1..4) { if (found) break; swipeUp(device.displayHeight * 3 / 4); Thread.sleep(1_200); found = onScreen() }
+            for (i in 1..4) { if (found) break; swipeAcross(); Thread.sleep(1_200); found = onScreen() }
+        }
+        shot(if (found) "dot-5-after-opening-whohas" else "dot-5-after-opening-whohas-no-icon")
     }
 
     /** Xiaomi's own count for a notification on the app icon (" xiaomi=0"), or "" on other phones. */

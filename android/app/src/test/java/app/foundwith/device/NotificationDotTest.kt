@@ -98,4 +98,21 @@ class NotificationDotTest {
         assertEquals(setOf("call_notes", "unknown_callers"), left.map { it.channelId }.toSet())
         assertEquals(0, left.count { manager.getNotificationChannel(it.channelId).canShowBadge() })   // no dot
     }
+
+    @Test
+    fun openingWhoHasTakesTheCallNotesAwayAndLeavesTheUpdates() {
+        // Xiaomi counts every notification on the icon (4 Dec 2026), so the call notes go on opening.
+        notifier.createChannels()
+        notifier.postChange("+919845011111", "Raju Plumber", "2 more people have this number · now 14")
+        notifier.postCall(AfterCallNote(Alert.QUIET, "Call from Vijaya Lakshmi", "Known to Tarun Kumar", "+919845022222"))
+        notifier.postCall(AfterCallNote(Alert.SOUND, "Missed call: +91 77609 34418", "Known to Priya and Meena", "+917760934418"))
+        notifier.postRinging("+917760934418", "Known to Priya and Meena", "3 people on WhoHas")
+        assertEquals(4, posted().size)
+
+        notifier.cancelCallNotes()
+        // The update stays for Updates; the note while it rings goes when the call ends.
+        assertEquals(setOf("number_changes", "other_calls"), posted().map { it.channelId }.toSet())
+        assertEquals(listOf("Raju Plumber", "Known to Priya and Meena"),
+            posted().map { it.extras.getString("android.title") }.sortedBy { it != "Raju Plumber" })
+    }
 }

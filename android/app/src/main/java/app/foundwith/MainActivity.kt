@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         graph.inFront = true
+        // Opened: the notes after calls go (the calls are in the Call log), so no leftover note keeps
+        // the dot on the app icon; Xiaomi counts every notification (Y, 4 Dec 2026).
+        graph.notifier.cancelCallNotes()
     }
 
     override fun onResume() {

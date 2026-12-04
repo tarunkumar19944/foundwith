@@ -32,7 +32,8 @@ import app.foundwith.core.PhoneNumbers
  * The dot (or number) on the app icon means "something new in Updates" (Y, 4 Dec 2026): Android shows
  * it while a notification is in the panel, so only changes, joins and the level make it. The three
  * call channels have it off. Opening Updates takes the update notifications away, dot included; a
- * swiped notification takes its share of the dot with it.
+ * swiped notification takes its share of the dot with it. Opening WhoHas takes the call notes away
+ * (Xiaomi counts them on the icon whatever the channel says).
  */
 /** Facebook-style blue for the small icon and app name in notifications (same as the app). */
 private const val ACCENT = 0xFF0862F5.toInt()
@@ -112,6 +113,19 @@ class Notifier(private val context: Context) {
         runCatching {
             for (shown in manager.activeNotifications) {
                 if (shown.tag in UPDATE_TAGS) manager.cancel(shown.tag, shown.id)
+            }
+        }
+    }
+
+    /**
+     * WhoHas was opened (Y, 4 Dec 2026): the call notes go, as the calls are in the Call log. Xiaomi
+     * counts every notification on the app icon, so a note left behind kept a 1 there.
+     */
+    fun cancelCallNotes() {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        runCatching {
+            for (shown in manager.activeNotifications) {
+                if (shown.tag in CALL_NOTE_TAGS) manager.cancel(shown.tag, shown.id)
             }
         }
     }
@@ -388,5 +402,7 @@ class Notifier(private val context: Context) {
         private const val GROUP_CALLS = "calls"
         /** The notifications that make the dot on the app icon: things that show in Updates. */
         private val UPDATE_TAGS = setOf(TAG_CHANGES, TAG_JOINED, TAG_LINKED, TAG_LEVEL)
+        /** Notes after a call (not the one while it rings, which goes when the call ends). */
+        private val CALL_NOTE_TAGS = setOf(TAG_CALL, TAG_LAST_CALL)
     }
 }
