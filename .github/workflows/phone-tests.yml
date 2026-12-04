@@ -7,6 +7,8 @@
 # Cost: Test Lab gives 60 emulator minutes and 30 real-phone minutes a day free; beyond that about
 # $1 per emulator-hour and $5 per phone-hour. A real-phone run of all 14 phones is roughly $5.
 name: Phone tests
+# Dot pictures (4 Dec 2026) use no test account, so the feature test doesn't wait for them.
+run-name: ${{ github.event.inputs.dotlook == 'yes' && 'Dot pictures on real phones' || github.event.head_commit.message || 'Phone tests' }}
 
 on:
   push:
@@ -112,6 +114,7 @@ jobs:
           -Pfoundwith.versionCode=${{ github.run_number }}
 
       - name: The caller the tests expect is on WhoHas
+        if: github.event.inputs.dotlook != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

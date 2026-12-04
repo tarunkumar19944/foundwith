@@ -36,8 +36,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 90); do
+            # Dot pictures on real phones use no test account: not waited for.
             busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/phone-tests.yml/runs?status=in_progress" \
-              -q ".workflow_runs | length" 2>/dev/null || echo 0)
+              -q '[.workflow_runs[] | select(.display_title != "Dot pictures on real phones")] | length' 2>/dev/null || echo 0)
             [ "${busy:-0}" = "0" ] && break
             echo "Waiting for phone tests to finish ($i)"; sleep 30
           done
