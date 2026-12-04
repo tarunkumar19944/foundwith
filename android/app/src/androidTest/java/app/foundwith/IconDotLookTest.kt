@@ -53,7 +53,7 @@ class IconDotLookTest {
         notifier.postCall(AfterCallNote(Alert.QUIET, "Call from Vijaya", "Known to Bala", "+919000000074"))
         Thread.sleep(8_000)                                   // the pop-ups at the top go away first
         log("${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}); in the panel: " +
-            manager.activeNotifications.joinToString { "${it.tag}/${it.notification.channelId}" })
+            manager.activeNotifications.joinToString { "${it.tag}/${it.notification.channelId}${xiaomiCount(it.notification)}" })
 
         // Home screen pages (Xiaomi and others with no all-apps page keep every app on them).
         device.pressHome()
@@ -75,7 +75,18 @@ class IconDotLookTest {
         for (i in 1..4) { if (found) break; swipeUp(device.displayHeight * 3 / 4); Thread.sleep(1_200); found = onScreen() }
         for (i in 1..4) { if (found) break; swipeAcross(); Thread.sleep(1_200); found = onScreen() }
         shot(if (found) "dot-2-all-apps" else "dot-2-all-apps-no-icon")
+        // Updates seen (as on opening Updates): only the call note is left, which makes no dot.
+        notifier.cancelUpdates()
+        Thread.sleep(3_000)
+        log("updates seen; in the panel: " + manager.activeNotifications.joinToString { "${it.tag}/${it.notification.channelId}" })
+        shot(if (found) "dot-4-updates-seen" else "dot-4-updates-seen-no-icon")
     }
+
+    /** Xiaomi's own count for a notification on the app icon (" xiaomi=0"), or "" on other phones. */
+    private fun xiaomiCount(n: android.app.Notification): String = runCatching {
+        val extra = n.javaClass.getDeclaredField("extraNotification").apply { isAccessible = true }.get(n)
+        " xiaomi=" + extra!!.javaClass.getDeclaredMethod("getMessageCount").invoke(extra)
+    }.getOrDefault("")
 
     private fun swipeUp(fromY: Int) =
         device.swipe(device.displayWidth / 2, fromY, device.displayWidth / 2, device.displayHeight / 4, 30)
