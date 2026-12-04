@@ -93,8 +93,9 @@ pushed() {
 # The dot on the app icon (Y, 4 Dec 2026): WhoHas notifications in the panel from channels that make
 # it (updates; calls don't), and the launcher's all-apps page as a picture.
 dots() {
+  # Not Android's own bundle summary (tag ranker_group): launchers don't count it.
   adb shell dumpsys notification --noredact | tr -d '\r' | grep "NotificationRecord" | grep "pkg=$PKG " \
-    | grep -cE "channel=(number_changes|friends_joined|level) "
+    | grep -v "tag=ranker_group" | grep -cE "channel=(number_changes|friends_joined|level) "
 }
 drawer() {
   adb shell input keyevent 3; sleep 2

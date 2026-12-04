@@ -603,7 +603,12 @@ class FeaturesTest {
         tapTab("Contacts")
         settle()
         val manager = context.getSystemService(android.app.NotificationManager::class.java)
-        fun dots() = manager.activeNotifications.count { manager.getNotificationChannel(it.notification.channelId)?.canShowBadge() == true }
+        // Android bundles 3 or more under a summary of its own; launchers don't count a summary.
+        fun dots() = manager.activeNotifications.count {
+            (it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY) == 0 &&
+                manager.getNotificationChannel(it.notification.channelId)?.canShowBadge() == true
+        }
+        fun panel() = manager.activeNotifications.joinToString { "${it.tag}/${it.notification.channelId}" }
         fun shown(title: String) = manager.activeNotifications.any {
             it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() == title
         }
@@ -622,7 +627,7 @@ class FeaturesTest {
         notifier.postCall(app.foundwith.core.AfterCallNote(app.foundwith.core.Alert.QUIET, "FWDot call note", "Known to Bala", "+919000000074"))
         Thread.sleep(1_500)
         log("2 in the panel: ${manager.activeNotifications.map { "${it.tag}/${it.notification.channelId}" }}")
-        check("2 two updates make the dot (Samsung and Xiaomi show 2)", dots() == 2)
+        check("2 two updates make the dot (Samsung and Xiaomi show 2) [${panel()}]", dots() == 2)
         check("2 the call note is in the panel, without a dot", shown("FWDot call note"))
 
         // 3: swiped away in the panel: its share of the dot goes, the other stays.
@@ -636,15 +641,15 @@ class FeaturesTest {
         shot("i1-panel-after-swipe")
         device.pressBack()
         Thread.sleep(1_000)
-        check("3 the swiped update is gone, one left for the dot", row != null && !shown("FWDot Meena") && dots() == 1)
+        check("3 the swiped update is gone, one left for the dot [${panel()}]", row != null && !shown("FWDot Meena") && dots() == 1)
 
         // 4: one more update, then Updates is opened: no dot; the call note stays.
         notifier.postJoined("+919000000073", "FWDot Priya joined WhoHas", "Has your number")
         Thread.sleep(1_000)
-        check("4 a join makes the dot too", dots() == 2)
+        check("4 a join makes the dot too [${panel()}]", dots() == 2)
         tapTab("Updates")
         settle()
-        check("4 Updates opened: no dot", dots() == 0)
+        check("4 Updates opened: no dot [${panel()}]", dots() == 0)
         check("4 the call note stays", shown("FWDot call note"))
 
         // 5: an update while away; back to WhoHas from its icon with Updates still showing: no dot.
@@ -652,13 +657,13 @@ class FeaturesTest {
         Thread.sleep(2_000)
         notifier.postChange("+919000000071", "FWDot Raju", "1 more person has this number · now 3")
         Thread.sleep(1_000)
-        check("5 an update while away makes the dot", dots() == 1)
+        check("5 an update while away makes the dot [${panel()}]", dots() == 1)
         context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         Thread.sleep(3_000)
         settle()
         shot("i1-back-on-updates")
-        check("5 back with Updates showing: no dot", dots() == 0)
+        check("5 back with Updates showing: no dot [${panel()}]", dots() == 0)
         manager.cancelAll()
         tapTab("Call log")
     }
