@@ -329,6 +329,13 @@ async def test_pushes_follow_syncs_joins_and_invites(db, identity):
     sent = await push.dispatch(db, push.LogSender())
     assert sent["people"] == 1
 
+    # Someone saving your number reaches you, its owner (7 Dec 2026): your own count went up, and
+    # nobody else with the app has Priya's number, so before this nobody was told.
+    db.conn.run("DELETE FROM push_queue")
+    db.conn.run("UPDATE users SET last_push_at = NULL")
+    await service.apply_changes(meena, [PRIYA], [], [], [])
+    assert queue(db) == {"Priya Sharma": repo.PUSH_CARDS}
+
 
 async def test_no_queue_when_pushes_are_off(db, people, service):
     ravi, _, _ = await people.add(RAVI, "Ravi Kumar", contacts=[PLUMBER])

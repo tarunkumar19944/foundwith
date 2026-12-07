@@ -484,6 +484,24 @@ class FeaturesTest {
         val found = try { compose.waitUntil(20_000) { exists("1 person has it") || exists("person has this number") }; true } catch (e: ComposeTimeoutException) { false }
         shot("g6-search-number")
         check("g6 a full number shows who has it", found)
+
+        // Recent searches (7 Dec 2026): the search is kept, and Back from its card doesn't search again.
+        fun searchedAt() = graph.searches.items.value.firstOrNull { it.result.number == "+919000000067" }?.at
+        val at1 = searchedAt()
+        check("g6 the search is kept", at1 != null)
+        tap("FWBadge67"); settle()
+        device.pressBack(); settle()
+        Thread.sleep(2_000)
+        check("g6 Back from the card doesn't search again", searchedAt() == at1)
+        box.performTextReplacement("")
+        box.performClick(); settle()
+        shot("g6-recent-searches")
+        check("g6 the empty search box shows recent searches", exists("Recent searches") && exists("Searched ·"))
+        tap("FWBadge67"); settle()
+        shot("g6-card-from-recent")
+        // A saved contact's card is its live one (a number not on the phone shows Searched · Check again).
+        check("g6 a recent search opens its card", exists("person has this number") || exists("people have this number"))
+        device.pressBack(); settle()
         box.performTextReplacement("")
         device.pressBack(); compose.waitForIdle()
     }

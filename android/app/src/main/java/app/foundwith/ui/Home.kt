@@ -198,6 +198,10 @@ fun HomeScreen(
     // A short number or another country's: looked up only after the Search button (23 Nov 2026).
     var askedFor by remember { mutableStateOf<String?>(null) }
     var searching by remember { mutableStateOf(false) }
+    // Recent searches (7 Dec 2026): shown under the search box while it's open and empty.
+    val recent by graph.searches.items.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { graph.searches.load() }
+    val showRecent = searching && query.isBlank() && recent.isNotEmpty()
     val focus = LocalFocusManager.current
     // Each tab keeps its own place in its list (22 Nov 2026), so going back to Updates lands where you were.
     val updatesList = rememberLazyListState()
@@ -286,11 +290,18 @@ fun HomeScreen(
             found = Found.Idle
             return@LaunchedEffect
         }
+        // Searched a few minutes ago (Back from its card, or typed again): the same answer, no search used.
+        graph.searches.fresh(q.e164)?.let { kept ->
+            graph.lookups[q.e164] = kept.result
+            found = Found.Result(kept.result)
+            return@LaunchedEffect
+        }
         if (q.auto) delay(350)
         found = Found.Checking
         found = try {
             val result = graph.api.lookup(q.e164, "search")
             graph.lookups[q.e164] = result
+            graph.searches.add(q.e164, result)
             Found.Result(result)
         } catch (e: CancellationException) {
             throw e
@@ -359,7 +370,7 @@ fun HomeScreen(
             }
         },
     ) { padding ->
-        val list = if (query.isNotBlank()) searchList else listFor(tab)
+        val list = if (query.isNotBlank() || showRecent) searchList else listFor(tab)
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).nestedScroll(header.connection)) {
             header.Folding { FrameText {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -393,6 +404,10 @@ fun HomeScreen(
                 searchResults(state, query, found, askedFor, onAsk = { askedFor = it }, onNumber)
                 return@LazyColumn
             }
+            if (showRecent) {
+                recentSearches(state, recent, onNumber, onClear = { scope.launch { graph.searches.clear() } })
+                return@LazyColumn
+            }
 
             item { Banners(graph, state, onFix, turnOnNotifications, onTellAfterCalls = tellAfterCalls) }
             state.profile?.takeIf { it.invitedBy.isNotEmpty() && state.setup != Setup.READY }?.let { profile ->
@@ -423,7 +438,9 @@ fun HomeScreen(
     }
     }
     menuFor?.let { e164 ->
-        NumberMenuSheet(e164, state.nameFor(e164, state.cardFor(e164)).text, onOpen = { onNumber(e164) }, onDismiss = { menuFor = null })
+        val inRecent = showRecent && recent.any { it.result.number == e164 }
+        NumberMenuSheet(e164, state.nameFor(e164, state.cardFor(e164)).text, onOpen = { onNumber(e164) }, onDismiss = { menuFor = null },
+            onRemove = if (inRecent) { { scope.launch { graph.searches.remove(e164) } } } else null)
     }
 }
 
@@ -537,6 +554,47 @@ private fun LazyListScope.searchResults(state: AppState, query: String, found: F
         SearchQuery.Incomplete -> item { HintBox(Icons.Filled.Search, "Type the number", "Like 98451 72046, 121 or +971 50 123 4567") }
         SearchQuery.Empty -> Unit
     }
+}
+
+/** Recent searches, newest first under day headings (Y, 7 Dec 2026). */
+private fun LazyListScope.recentSearches(state: AppState, recent: List<app.foundwith.data.SavedLookup>,
+                                         onNumber: (String) -> Unit, onClear: () -> Unit) {
+    item(key = "rs:head") {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Recent searches", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClear) { Text("Clear all") }
+        }
+    }
+    val now = System.currentTimeMillis()
+    recent.groupBy { dayHeading(it.at, now) }.forEach { (day, kept) ->
+        item(key = "rs:d:$day") { SectionLabel(day) }
+        items(kept, key = { "rs:" + it.result.number }) { RecentSearchRow(state, it, onNumber) }
+    }
+    item(key = "rs:foot") {
+        Text("Kept only on this phone · last ${app.foundwith.core.RecentSearches.MAX} searches",
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(16.dp))
+    }
+}
+
+/** One recent search: the number's own card if it's on the phone, else what the search found. */
+@Composable
+private fun RecentSearchRow(state: AppState, kept: app.foundwith.data.SavedLookup, onNumber: (String) -> Unit) {
+    val r = kept.result
+    val e164 = r.number
+    val card = state.cardFor(e164) ?: r.asCard()
+    InfoRow(
+        leading = { IconAvatar(Icons.Filled.Search) },
+        name = state.nameFor(e164, card),
+        sub = "Searched · " + timeOfDay(kept.at),
+        line = if (r.takenOut) "Hidden by the owner" else state.callerLine(card, onYourPhone = state.isSaved(e164)),
+        lineColor = knownColour(card),
+        trailing = if (!state.isSaved(e164) && !r.takenOut) { { TruecallerPill(e164) } } else null,
+        onClick = { onNumber(e164) },
+        e164 = e164,
+        tag = if (r.takenOut) null else rowTag(card.total, card.totalIsLowerBound),
+    )
 }
 
 @Composable

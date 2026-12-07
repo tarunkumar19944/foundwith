@@ -607,6 +607,7 @@ class Service:
             async with self.db.acquire() as conn:
                 if affected:
                     await repo.queue_card_pushes(conn, user["id"], sorted(affected)[:MAX_PUSH_NUMBERS], s.cards_push_gap_s)
+                    await repo.queue_owner_pushes(conn, user["id"], sorted(affected)[:MAX_PUSH_NUMBERS], s.cards_push_gap_s)
                 if joined:
                     own = bytes(user["phone_hmac"])
                     await repo.queue_joined_pushes(conn, user["id"], own, await repo.excluded_ids(conn, user["id"], own))

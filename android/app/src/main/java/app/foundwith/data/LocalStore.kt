@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.SerialName
@@ -479,10 +480,18 @@ class LocalStore(context: Context) {
 
     private val savedLookups = MapSerializer(String.serializer(), SavedLookup.serializer())
 
+    /** Recent searches (7 Dec 2026): newest first, see [app.foundwith.core.RecentSearches]. */
+    suspend fun searches(): List<SavedLookup> = read(SEARCHES, searchList).orEmpty()
+
+    suspend fun saveSearches(value: List<SavedLookup>) = write(SEARCHES, searchList, value)
+
+    private val searchList = ListSerializer(SavedLookup.serializer())
+
     private companion object {
         private const val MAX_TOLD = 200
         const val MAX_HANDLED = 1000
         const val CALL_LOOKUPS = "call_lookups.json"
+        const val SEARCHES = "searches.json"
         const val MAX_CALL_LOOKUPS = 50
         const val CALL_LOOKUP_KEEP_MS = 24 * 60 * 60 * 1000L
     }

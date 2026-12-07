@@ -101,6 +101,9 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
     // "No one has this number" before the answer is in.
     var checking by remember { mutableStateOf(!state.isMine(e164) && state.cardFor(e164) == null && looked == null) }
     var problem by remember { mutableStateOf<String?>(null) }
+    // A number you searched (7 Dec 2026): when, and Check again for a fresh answer (uses a search).
+    var searchedAt by remember { mutableStateOf<Long?>(null) }
+    var rechecking by remember { mutableStateOf(false) }
     var showMeaning by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
@@ -115,6 +118,11 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
     // A number with no card yet (nobody else has it, or it was never on this phone): ask once,
     // for its name and whether its owner is on WhoHas.
     LaunchedEffect(e164) {
+        // Opened from Recent searches: what the search found, without searching again.
+        if (!mine && state.cardFor(e164) == null) graph.searches.latest(e164)?.let { kept ->
+            searchedAt = kept.at
+            if (looked == null) { looked = kept.result; graph.lookups[e164] = kept.result }
+        }
         if (mine || state.cardFor(e164) != null || looked != null) { checking = false; return@LaunchedEffect }
         // Opened from a call's notification: show what the notification said, without looking again.
         val kept = graph.store.callLookup(e164)
@@ -246,6 +254,34 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                 }
             }
             ErrorText(problem)
+            val at = searchedAt
+            if (at != null && !mine && state.cardFor(e164) == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Searched " + whenText(at), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(4.dp))
+                    if (rechecking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else androidx.compose.material3.TextButton(onClick = {
+                        rechecking = true
+                        problem = null
+                        scope.launch {
+                            try {
+                                val result = graph.api.lookup(e164, "search")
+                                graph.lookups[e164] = result
+                                graph.searches.add(e164, result)
+                                looked = result
+                                searchedAt = System.currentTimeMillis()
+                            } catch (e: OfflineException) {
+                                problem = "No internet. This shows what WhoHas found last time."
+                            } catch (e: ApiException) {
+                                problem = if (e.code == "quota_exceeded") "Today's searches are over. Try again tomorrow." else e.message
+                            } finally {
+                                rechecking = false
+                            }
+                        }
+                    }) { Text("Check again") }
+                }
+            }
         }
 
         opened?.let { (item, change) ->

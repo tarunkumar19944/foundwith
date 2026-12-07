@@ -8,6 +8,7 @@ import app.foundwith.data.AuthManager
 import app.foundwith.data.DeviceBook
 import app.foundwith.data.LocalStore
 import app.foundwith.data.LookupResult
+import app.foundwith.data.SearchHistory
 import app.foundwith.data.SyncEngine
 import app.foundwith.work.Scheduling
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +27,7 @@ class AppGraph(val context: Context) {
     val sync = SyncEngine(api, book, store, auth)
     val notifier = Notifier(context)
     val model = AppModel(this)
+    val searches = SearchHistory(store)
 
     /** Search results by number, so a card opens without a second lookup. */
     val lookups = java.util.concurrent.ConcurrentHashMap<String, LookupResult>()
@@ -46,6 +48,7 @@ class AppGraph(val context: Context) {
         auth.signOut()
         model.settle()                                        // a refresh on its way saves before the clear
         store.clear()
+        searches.forget()
         lookups.clear()
         notifier.cancelAll()
         model.reset()

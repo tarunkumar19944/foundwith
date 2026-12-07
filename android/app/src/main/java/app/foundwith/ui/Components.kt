@@ -749,15 +749,15 @@ fun HeroCard(
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun NumberMenuSheet(e164: String, name: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
+fun NumberMenuSheet(e164: String, name: String, onOpen: () -> Unit, onDismiss: () -> Unit, onRemove: (() -> Unit)? = null) {
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
-        NumberMenu(e164, name, onOpen, onDismiss)
+        NumberMenu(e164, name, onOpen, onDismiss, onRemove)
     }
 }
 
 /** What the press-and-hold sheet holds. */
 @Composable
-fun NumberMenu(e164: String, name: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
+fun NumberMenu(e164: String, name: String, onOpen: () -> Unit, onDismiss: () -> Unit, onRemove: (() -> Unit)? = null) {
     val context = LocalContext.current
     Column(Modifier.padding(bottom = 24.dp)) {
         Text(if (name == shown(e164)) shown(e164) else "$name · ${shown(e164)}", style = MaterialTheme.typography.titleMedium,
@@ -766,6 +766,7 @@ fun NumberMenu(e164: String, name: String, onOpen: () -> Unit, onDismiss: () -> 
         MenuRow("Search in Truecaller") { context.searchInTruecaller(e164); onDismiss() }
         MenuRow("Call back") { context.dial(e164); onDismiss() }
         MenuRow("Open card") { onDismiss(); onOpen() }
+        if (onRemove != null) MenuRow("Remove from recent searches") { onDismiss(); onRemove() }
     }
 }
 

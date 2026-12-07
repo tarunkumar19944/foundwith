@@ -1012,6 +1012,27 @@ async def queue_card_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes],
         actor_id, list(numbers), float(gap_s), limit))
 
 
+async def queue_owner_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes], gap_s: int,
+                             limit: int = 5000) -> int:
+    """The owners of these numbers get a push too (7 Dec 2026): someone saving your number changes
+    your own count ("1 more person has your number"), and the owner never holds their own number,
+    so queue_card_pushes never reached them. Same gap, same rules: sync on and a push token."""
+    if not numbers:
+        return 0
+    return _count(await conn.execute(
+        """INSERT INTO push_queue AS q (user_id, why, due_at)
+           SELECT x.id, 1::smallint, x.due FROM (
+               SELECT u.id,
+                      GREATEST(now(), COALESCE(u.last_push_at, '-infinity'::timestamptz) + make_interval(secs => $3)) AS due
+               FROM users u
+               WHERE u.phone_hmac = ANY($2::bytea[]) AND u.sync_enabled AND u.id <> $1
+                 AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = u.id)
+               ORDER BY u.id
+               LIMIT $4) x
+           ON CONFLICT (user_id) DO UPDATE SET why = q.why | EXCLUDED.why, due_at = LEAST(q.due_at, EXCLUDED.due_at)""",
+        actor_id, list(numbers), float(gap_s), limit))
+
+
 async def held_push_due_in(conn: Conn, actor_id: int, numbers: Sequence[bytes], gap_s: int) -> float | None:
     """Seconds until the soonest push held back by the gap for people who have one of these
     numbers (2 Dec 2026), or None when none is waiting."""
@@ -1021,8 +1042,9 @@ async def held_push_due_in(conn: Conn, actor_id: int, numbers: Sequence[bytes], 
         """SELECT EXTRACT(EPOCH FROM (min(q.due_at) - now()))::float8
            FROM push_queue q
            WHERE q.due_at > now() AND q.due_at <= now() + make_interval(secs => $3)
-             AND q.user_id IN (SELECT un.user_id FROM user_numbers un
-                               WHERE un.number_hmac = ANY($2::bytea[]) AND un.user_id <> $1)""",
+             AND (q.user_id IN (SELECT un.user_id FROM user_numbers un
+                                WHERE un.number_hmac = ANY($2::bytea[]) AND un.user_id <> $1)
+                  OR q.user_id IN (SELECT u.id FROM users u WHERE u.phone_hmac = ANY($2::bytea[]) AND u.id <> $1))""",
         actor_id, list(numbers), float(gap_s))
     return None if value is None else float(value)
 
