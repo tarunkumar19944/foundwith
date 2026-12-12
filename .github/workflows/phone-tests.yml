@@ -182,7 +182,7 @@ jobs:
               "${args[@]}" "${targets[@]}" \
               --environment-variables "fwCode=$FW_CODE,fwNumber=9000000010,fwCaller=+919000000077${FW_EXTRA:-}${BIG:+,fwBig=$BIG}" \
               --results-bucket=$PROJECT-test-lab --results-dir="run-$GITHUB_RUN_ID-$label" \
-              --directories-to-pull=/sdcard/Android/data/app.whohas/files \
+              --directories-to-pull=/sdcard/Android/data/com.foundinn.paladres/files \
               --timeout=15m --num-flaky-test-attempts=1 2> "$RUNNER_TEMP/$label.txt"
             matrix=$(grep -o 'matrix-[a-z0-9]*' "$RUNNER_TEMP/$label.txt" | head -1)
             if [ -z "$matrix" ]; then

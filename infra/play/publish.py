@@ -21,7 +21,7 @@ import google.auth
 import google.auth.transport.requests
 import requests
 
-PACKAGE = "app.whohas"
+PACKAGE = "com.foundinn.paladres"
 LANG = "en-IN"
 HERE = pathlib.Path(__file__).parent
 API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"

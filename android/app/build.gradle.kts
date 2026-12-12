@@ -52,8 +52,9 @@ android {
     }
 
     defaultConfig {
-        // The Play Store ID (permanent once uploaded). The code keeps its app.foundwith package names.
-        applicationId = "app.whohas"
+        // The Play Store ID (permanent once uploaded): the existing Paladres listing (12 Dec 2026, was app.whohas).
+        // The code keeps its app.foundwith package names.
+        applicationId = "com.foundinn.paladres"
         // Runs on Android 8+.
         minSdk = 26
         // Google Play requires API 36 for new apps and updates from 31 Aug 2026.

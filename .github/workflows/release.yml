@@ -65,11 +65,17 @@ jobs:
           echo "UPLOAD_PASSWORD=$pw" >> "$GITHUB_ENV"
           keytool -list -v -keystore "$RUNNER_TEMP/upload.jks" -storepass "$pw" -alias upload | grep -E "SHA1:|SHA256:"
 
+      - name: Version (above the Paladres listing's old builds)
+        run: |
+          vc=$(( ${{ github.run_number }} + 100 ))
+          echo "VC=$vc" >> "$GITHUB_ENV"
+          echo "Version code $vc, name 1.0.$vc"
+
       - name: Build the bundles and a release APK
         run: >
           ./gradlew --no-daemon bundleFullRelease bundleContactsOnlyRelease assembleFullRelease
-          -Pfoundwith.versionCode=${{ github.run_number }}
-          -Pfoundwith.versionName=1.0.${{ github.run_number }}
+          -Pfoundwith.versionCode=$VC
+          -Pfoundwith.versionName=1.0.$VC
           -Pfoundwith.apiUrl=$API_URL
           -Pfoundwith.publicUrl=https://whohas-app.web.app
           -Pwhohas.uploadKeystore=$RUNNER_TEMP/upload.jks
@@ -106,8 +112,8 @@ jobs:
           # Keep the tag (see android.yml); the title names the commit.
           gh release delete play-build --yes 2>/dev/null || true
           gh release create play-build "$out"/* --prerelease --target main \
-            --title "Play build 1.0.${{ github.run_number }} (${GITHUB_SHA::7})" \
-            --notes "For Play Console. Upload whohas-full.aab (or whohas-contacts-only.aab), version code ${{ github.run_number }}. The mapping file of the same version goes in App bundle explorer › Downloads, so crash reports are readable. whohas-full-release.apk is the same build for a quick check on a phone."
+            --title "Play build 1.0.$VC (${GITHUB_SHA::7})" \
+            --notes "For Play Console. Upload whohas-full.aab (or whohas-contacts-only.aab), version code $VC (package com.foundinn.paladres). The mapping file of the same version goes in App bundle explorer › Downloads, so crash reports are readable. whohas-full-release.apk is the same build for a quick check on a phone."
           if [ "$(gh release view play-build --json isDraft --jq .isDraft)" = "true" ]; then
             gh release edit play-build --draft=false
           fi

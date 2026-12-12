@@ -3,8 +3,8 @@
 # the phone for real with `adb emu gsm call` while CallerIdTest checks the card. The two take turns
 # through files in the app's files folder (see CallerIdTest).
 set -u
-PKG=app.whohas
-RUN=app.whohas.test/androidx.test.runner.AndroidJUnitRunner
+PKG=com.foundinn.paladres
+RUN=com.foundinn.paladres.test/androidx.test.runner.AndroidJUnitRunner
 OUT=caller-id-out; mkdir -p "$OUT"
 APK=android/app/build/outputs/apk/full/debug/app-full-debug.apk
 TEST=android/app/build/outputs/apk/androidTest/full/debug/app-full-debug-androidTest.apk

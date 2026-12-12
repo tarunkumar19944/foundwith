@@ -177,7 +177,7 @@ variable "public_site_id" {
 }
 
 variable "android_package" {
-  description = "The Android app ID (applicationId): the Play Store ID, permanent once uploaded; must match android/app/build.gradle.kts."
+  description = "The Android app ID (applicationId): the Play Store ID, permanent once uploaded; must match android/app/build.gradle.kts. The app now ships as com.foundinn.paladres (12 Dec 2026), registered in Firebase outside Terraform; keep this as app.whohas so apply does not replace that app."
   type        = string
   default     = "app.whohas"
 }

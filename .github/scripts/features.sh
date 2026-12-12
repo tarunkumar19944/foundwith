@@ -3,8 +3,8 @@
 # PhoneJourneyTest, runs FeaturesTest one step at a time, and makes the server-side changes in
 # between (features.py). Results: features-out/features.txt ("check ...: ok|FAIL") and pictures.
 set -u
-PKG=app.whohas
-RUN=app.whohas.test/androidx.test.runner.AndroidJUnitRunner
+PKG=com.foundinn.paladres
+RUN=com.foundinn.paladres.test/androidx.test.runner.AndroidJUnitRunner
 OUT=features-out; mkdir -p "$OUT"
 APK=android/app/build/outputs/apk/full/debug/app-full-debug.apk
 TEST=android/app/build/outputs/apk/androidTest/full/debug/app-full-debug-androidTest.apk
