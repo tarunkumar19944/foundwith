@@ -4,6 +4,11 @@ name: Caller ID
 
 on:
   workflow_dispatch:
+    inputs:
+      demo:
+        description: "Record a demo video of the caller ID (for Play's call log review)"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -89,7 +94,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/caller-id.sh
+          script: DEMO_VIDEO=${{ inputs.demo && '1' || '0' }} LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/caller-id.sh
 
       - name: Pictures to the Test Lab bucket
         if: always()

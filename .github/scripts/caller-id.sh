@@ -47,6 +47,17 @@ if [ "${ONLY_TIMING:-0}" = 1 ]; then CALLER_OK=1; else
 adb shell cmd role add-role-holder android.app.role.CALL_SCREENING $PKG
 echo "Caller ID app: $(adb shell cmd role get-role-holders android.app.role.CALL_SCREENING)"
 
+# Demo video for Play's call log review (16 Dec 2026): the app's Call log tab, then the ringing
+# cards and after-call notes as the test rings the phone. Screen recordings stop at 3 minutes.
+if [ "${DEMO_VIDEO:-0}" = 1 ]; then
+  adb shell screenrecord --time-limit 180 --bit-rate 6000000 /sdcard/demo.mp4 &
+  REC_PID=$!
+  sleep 1
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 10
+  adb shell input keyevent KEYCODE_HOME
+  sleep 2
+fi
 adb shell am instrument -w -e class app.foundwith.CallerIdTest "$RUN" > "$OUT/caller-id.log" 2>&1 &
 TEST_PID=$!
 
@@ -69,6 +80,7 @@ ring d 9000000078 cancel
 ring e 9000000078 cancel
 
 wait $TEST_PID
+if [ "${DEMO_VIDEO:-0}" = 1 ]; then wait $REC_PID 2>/dev/null; sleep 3; adb pull /sdcard/demo.mp4 "$OUT/demo.mp4" || echo "::warning::no demo video"; fi
 cat "$OUT/caller-id.log"
 for f in $(adb shell run-as $PKG ls files/ring-screens 2>/dev/null | tr -d '\r'); do
   adb exec-out run-as $PKG cat "files/ring-screens/$f" > "$OUT/$f"
