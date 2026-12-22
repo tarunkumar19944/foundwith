@@ -25,7 +25,8 @@ import app.foundwith.core.PhoneNumbers
  *    on the screen like the first kind (23 Nov 2026: so it's seen at once), but makes no sound.
  *  - "Changes to your numbers": a new person has your number, a count went up, someone you know
  *    now has a caller's number. One notification per number (23 Nov 2026), popping up, no sound.
- *  - "Friends who join": someone in your contacts joined WhoHas. Pops up, no sound.
+ *  - "Friends who join": someone in your contacts joined WhoHas, and what that changed: one
+ *    notification for a join, not one for each count (22 Dec 2026, [app.foundwith.core.JoinNotes]). Pops up, no sound.
  *  - "Your level": you reached Popular or Highly popular, or you are close. At most one nudge a week.
  * One notification per number: a second call from the same number updates it. There is no daily summary.
  *
@@ -195,17 +196,20 @@ class Notifier(private val context: Context) {
     }
 
     /**
-     * Caller ID without "Display over other apps" (29 Nov 2026): who you know has the number, as a
-     * pop-up notification while the phone rings. Silent, so it never plays over the ringtone.
+     * Caller ID without "Display over other apps" (29 Nov 2026): who is calling and who you know has the
+     * number, as a pop-up notification while the phone rings. Silent, so it never plays over the ringtone.
+     * [more]: a further line, seen when the notification is opened out.
      */
-    fun postRinging(e164: String, title: String, line: String?) {
+    fun postRinging(e164: String, title: String, line: String?, more: String? = null) {
         if (!canPost()) return
+        val text = line ?: PhoneNumbers.display(e164)
         val notification = NotificationCompat.Builder(context, CALLS_QUIET)
             .setSmallIcon(R.drawable.ic_stat_found_with)
             .setColor(ACCENT)
             .setSubText("Calling now")
             .setContentTitle(title)
-            .setContentText(line ?: PhoneNumbers.display(e164))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(text, more).joinToString("\n")))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setSilent(true)
@@ -308,10 +312,10 @@ class Notifier(private val context: Context) {
     }
 
     /**
-     * "Ravi Kumar joined with your link" (23 Nov 2026). Silent, on the Your level channel, with
-     * Share in group; one per person. Opens their card when the phone has their number, else Updates.
+     * "Ravi Kumar joined with your link" (23 Nov 2026), with Share in group; one per person. Opens their
+     * card when the phone has their number, else Updates. [shownAt]: as in [postJoined].
      */
-    fun postLinkJoined(ref: String, e164: String?, title: String, text: String) {
+    fun postLinkJoined(ref: String, e164: String?, title: String, text: String, shownAt: Long? = null) {
         if (!canPost()) return
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -334,13 +338,18 @@ class Notifier(private val context: Context) {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .addAction(0, "Share in group", action(ACTION_SHARE_GROUP, ""))
+            .updateOf(shownAt)
             .build()
         @Suppress("MissingPermission")
         runCatching { NotificationManagerCompat.from(context).notify(TAG_LINKED, ref.hashCode(), notification) }
     }
 
-    /** "Priya joined WhoHas · Has your number". Pops up without sound; tapping opens their card. */
-    fun postJoined(e164: String, title: String, text: String?) {
+    /**
+     * "Priya joined WhoHas · Has your number · 23 people have it now". Pops up without sound; tapping opens
+     * their card. [shownAt]: when this join's notification first showed; it is then updated where it is,
+     * keeping its time and without popping up again.
+     */
+    fun postJoined(e164: String, title: String, text: String?, shownAt: Long? = null) {
         if (!canPost()) return
         val open = Intent(context, MainActivity::class.java)
             .setAction(ACTION_OPEN_NUMBER)
@@ -357,9 +366,36 @@ class Notifier(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pending)
-        if (text != null) builder.setContentText(text)
+            .updateOf(shownAt)
+        if (text != null) builder.setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
         @Suppress("MissingPermission")
         runCatching { NotificationManagerCompat.from(context).notify(TAG_JOINED, e164.hashCode(), builder.build()) }
+    }
+
+    private fun NotificationCompat.Builder.updateOf(shownAt: Long?) = apply {
+        if (shownAt != null) setWhen(shownAt).setOnlyAlertOnce(true)
+    }
+
+    /** "Friends who join" can show: notifications are on, and that kind isn't off in Android's own settings. */
+    fun canTellJoins(): Boolean = canPost() && runCatching {
+        context.getSystemService(NotificationManager::class.java).getNotificationChannel(JOINED)
+    }.getOrNull()?.importance != NotificationManager.IMPORTANCE_NONE
+
+    /** The join notifications in the panel now, and when each first showed. */
+    fun joinsShown(): JoinsShown = JoinsShown(runCatching {
+        context.getSystemService(NotificationManager::class.java).activeNotifications
+            .filter { it.tag == TAG_JOINED || it.tag == TAG_LINKED }
+            .associate { (it.tag to it.id) to it.notification.`when` }
+    }.getOrDefault(emptyMap()))
+
+    class JoinsShown internal constructor(private val at: Map<Pair<String, Int>, Long>) {
+        fun contact(e164: String): Long? = at[TAG_JOINED to e164.hashCode()]
+        fun link(ref: String): Long? = at[TAG_LINKED to ref.hashCode()]
+    }
+
+    /** The count of a number went up moments before its owner joined: the join's notification says it now. */
+    fun cancelChange(e164: String) {
+        runCatching { NotificationManagerCompat.from(context).cancel(TAG_CHANGES, e164.hashCode()) }
     }
 
     fun cancelAll() = runCatching { NotificationManagerCompat.from(context).cancelAll() }

@@ -251,6 +251,8 @@ Opened in WhatsApp with the text typed in; the person sends it themselves.
 
 **A notification for every change (Y, 23 Nov).** Each change gets its own notification, popping up without sound: a contact joined, more people have a number, someone you know now has a caller's number, more people have your number. A later change to the same number replaces its notification. Four or more stack under WhoHas (Android does this). Tapping one opens that number's card. Nothing pops up while WhoHas is open; the change goes into Updates with the count.
 
+**One event, one notification (Y, 22 Dec).** Someone joining used to make up to three (four with your link): the join, "1 more person has your number", and "A number · Now known to Ravi". Now the join's own notification says what the join changed. What it doesn't explain (another number's count, another person who has your number) still gets its own. A join and its counts can reach the phone seconds apart: for 10 minutes, while the join is still in the notification panel, the count is added to it quietly, without a second pop-up. Later, or once it is swiped away, a change is told on its own as before.
+
 Rules (Y, 21–22 Nov): a call (received, missed or dialled) is told only when someone on WhoHas has the number and something is new or changed. A number nobody has stays silent. A repeat call from the same number is told again only when more people have it. Only a missed call from a number not in your contacts makes a sound, and never from 9 pm to 9 am. A dialled call is told quietly after it ends. Changes with no call are merged into one notification. Nothing is shown while WhoHas is open; Updates shows it. There is no evening summary.
 
 | Kind | Title · text · buttons |
@@ -261,15 +263,30 @@ Rules (Y, 21–22 Nov): a call (received, missed or dialled) is told only when s
 | Repeat missed calls | **2 missed calls: +91 98450 77120** |
 | Every other kind of call (Y, 24 Nov: every call counts) | **Blocked call: +91 16001 13814** · **Voicemail: …** · **Call from … · answered on another device** · **Call: …** (a kind Android doesn't name). Same lines as above, without sound. Call log: Blocked · Voicemail · Answered on another device. |
 | A contact whose count went up | **Missed call: Raju Plumber** (or Call from / You called) · 3 more people have Raju Plumber's number · now 12 |
-| Friend joined | **Priya joined WhoHas** · Has your number |
-| Joined with your link (23 Nov, on the Your level channel, silent) | **Ravi Kumar joined with your link** (or Someone joined with your link) · Has your number. 9 people have it now: 1 more and you're Popular. (when WhoHas doesn't show that they have it: 9 people have your number. 1 more and you're Popular.) · Share in group. Not told again as "joined WhoHas". |
+| Friend joined | **Priya joined WhoHas** · Has your number · 23 people have it now (someone who doesn't have it: just the title, or 4 people have this number now when more people have theirs; both: Has your number · 23 people have it now · 4 people have Priya's number now) |
+| Joined with your link (23 Nov, on the Your level channel, silent) | **Ravi Kumar joined with your link** (or Someone joined with your link) · Has your number. 9 people have it now: 1 more and you're Popular. (when WhoHas doesn't show that they have it: 9 people have your number. 1 more and you're Popular.) · Share in group. Not told again as "joined WhoHas", also not when they allow contacts later (22 Dec); then this one is brought up to date, or, if it's gone, **1 more person has your number** · Ravi Kumar · Now 9. |
 | A contact's count went up (no call) | **Raju Plumber** · 2 more people have this number · now 14 |
 | A caller now known to someone you know | **+91 90080 11223** · Now known to Kiran Sir |
-| Your number went up | **1 more person has your number** · Now 23 |
+| Your number went up | **1 more person has your number** · Ravi Kumar · Now 23 (who it is, when you know them: Ravi Kumar and 2 more · Now 25; else just Now 23) |
+| While it rings, without the card (22 Dec: the name) | **Ravi Kumar (their own name)** · Known to Priya and 3 more · 4 people on WhoHas · Not popular. No name: **Known to Priya and 3 more** · 4 people on WhoHas · Not popular |
 | Several changes | one notification each; four or more stack under **WhoHas · 5 changes** |
 | Reached a level | **You're Popular now** · 10 people have your number. 40 more and you're Highly popular. · Share in group |
 | Close to a level (at most once a week) | **2 more people and you're Popular** · 8 people have your number. Share WhoHas in a group. · Share in group |
 | Channels (Android settings) | Calls from unknown numbers (pops up, with sound) · Other calls (pops up, no sound) · Changes to your numbers (pops up, no sound) · Friends who join (pops up, no sound) · Your level |
+
+### The card while it rings (29 Nov; the name since 22 Dec)
+
+Over the ringing screen, when WhoHas is the caller ID app and may show over other apps.
+
+| Line | Words |
+|---|---|
+| Top | WhoHas · +91 77609 34418 · ✕ |
+| **The caller's name** | Your own contact's name, at once: **Dr. Anand (Work)**. Else the name they typed into WhoHas: **Ravi Kumar** *their own name* (small, grey: anyone can type anything). No name known: no line. |
+| Who has the number | **Checking who you know has it…** → **Known to Priya, Meena and 3 more** · **None of your people have this number** · **No one else on WhoHas has this number** (your own contact) |
+| Small line | 5 people on WhoHas · Not popular · (nobody you know has it) 3 people on WhoHas have it · Not popular, and for a caller with a typed name: **Be careful if they ask for money or an OTP** (also when no one has it) |
+| Couldn't check | **Couldn't check in time** (or **Couldn't check this number**) · WhoHas will tell you after the call. Your own contact's name stays. |
+
+Not shown: names other people saved for the caller (Google Play's contacts policy; the server doesn't send them), and the name the phone company sends (CNAP): Android gives that only to its own phone app.
 
 ## Settings
 

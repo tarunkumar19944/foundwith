@@ -39,7 +39,8 @@ class ApiException(
 class OfflineException(cause: Throwable?) :
     Exception("Found With can't be reached right now. Check your connection and try again.", cause)
 
-class ApiClient(private val baseUrl: String, private val auth: AuthManager) {
+/** [testRun]: the automatic tests are driving this phone, so its requests say so (the server keeps their accounts apart). */
+class ApiClient(private val baseUrl: String, private val auth: AuthManager, private val testRun: () -> Boolean = { false }) {
     @OptIn(ExperimentalSerializationApi::class)
     val json = Json {
         ignoreUnknownKeys = true
@@ -204,6 +205,7 @@ class ApiClient(private val baseUrl: String, private val auth: AuthManager) {
             .header("Authorization", "Bearer $token")
             .header("Accept", "application/json")
             .header("X-App-Version", BuildConfig.VERSION_CODE.toString())
+            .apply { if (testRun()) header("X-Test-Run", "1") }
             .method(method, requestBody)
             .build()
 

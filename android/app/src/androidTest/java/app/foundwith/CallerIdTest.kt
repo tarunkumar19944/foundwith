@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.foundwith.call.RingPopup
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -44,6 +45,7 @@ class CallerIdTest {
             title.startsWith("No one else"))
         assertTrue("the answer took $ms ms", ms < 8_000)
         Log.i(TAG, "a: '$title' / '$line' in $ms ms")
+        assertTrue("a name for a number nobody named: ${RingPopup.cardName()}", RingPopup.cardName() == null)
         seen("a")
         assertTrue("the card stayed after the call ended", waitUntil(30_000) { RingPopup.cardText() == null })
         shot("a-after")
@@ -56,6 +58,7 @@ class CallerIdTest {
         val (title, _, ms) = cardWhileRinging("b")
         assertTrue("card said: $title", !title.startsWith("Checking") && !title.startsWith("Couldn't"))
         assertTrue("the answer took $ms ms", ms < 8_000)
+        assertEquals("FW Ring Contact", RingPopup.cardName())
         seen("b")
         assertTrue("the card stayed after the call ended", waitUntil(30_000) { RingPopup.cardText() == null })
     }
@@ -86,7 +89,8 @@ class CallerIdTest {
                     RingPopup.cardText()?.first?.startsWith("Checking") == false
             })
             if (ringing() == null) {
-                Log.i(TAG, "d: shown as the card: ${RingPopup.cardText()}")
+                Log.i(TAG, "d: shown as the card: ${RingPopup.cardName()} / ${RingPopup.cardText()}")
+                assertEquals("$CALLER their own name", RingPopup.cardName())
                 seen("d")
                 assertTrue("the card stayed after the call", waitUntil(30_000) { RingPopup.cardText() == null })
                 return
@@ -94,6 +98,7 @@ class CallerIdTest {
             val n = ringing()!!.notification
             Log.i(TAG, "d: '${n.extras.getString("android.title")}' in ${System.currentTimeMillis() - start} ms")
             assertTrue("the ringing note must be silent", n.channelId == app.foundwith.call.Notifier.CALLS_QUIET)
+            assertEquals("$CALLER (their own name)", n.extras.getString("android.title"))
             shot("d-notification")
             seen("d")
             assertTrue("the note stayed after the call", waitUntil(30_000) { ringing() == null })
@@ -113,6 +118,21 @@ class CallerIdTest {
         } finally {
             graph.store.ringCard = true
         }
+    }
+
+    /** The caller is on WhoHas and typed a name there; they aren't in this phone's contacts (22 Dec 2026). */
+    @Test
+    fun f_someoneOnWhoHasIsNamedWhileItRings() {
+        ready()
+        val (title, line, ms) = cardWhileRinging("f")
+        Log.i(TAG, "f: '${RingPopup.cardName()}' / '$title' / '$line' in $ms ms")
+        assertEquals("$CALLER their own name", RingPopup.cardName())
+        assertTrue("card said: $title", title.startsWith("Known to") || title.startsWith("None of your people"))
+        assertTrue("the answer took $ms ms", ms < 8_000)
+        // A name anyone can type, and nobody you know has the number: said with care.
+        if (title.startsWith("None of your people")) assertTrue("no warning: $line", line!!.contains("Be careful"))
+        seen("f")
+        assertTrue("the card stayed after the call ended", waitUntil(30_000) { RingPopup.cardText() == null })
     }
 
     // ------------------------------------------------------------------ helpers
@@ -177,5 +197,9 @@ class CallerIdTest {
         runCatching { context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops) }
     }
 
-    private companion object { const val TAG = "FoundWithCallerIdTest" }
+    private companion object {
+        const val TAG = "FoundWithCallerIdTest"
+        /** Bala, +91 90000 00003: the name he has on WhoHas (.github/scripts/timing.py caller). */
+        const val CALLER = "Bala Test"
+    }
 }

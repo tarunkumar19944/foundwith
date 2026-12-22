@@ -1,6 +1,7 @@
 package app.foundwith.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HolderTextTest {
@@ -91,5 +92,15 @@ class HolderTextTest {
         assertEquals("रक", HolderText.initials("रवि कुमार"))
         assertEquals("ರಕ", HolderText.initials("ರವಿ ಕುಮಾರ್"))
         assertEquals("DA", HolderText.initials("Dr. Anand"))
+    }
+
+    @Test
+    fun whoTheNewPeopleAre() {
+        assertEquals("Ravi Kumar", HolderText.among(listOf("Ravi Kumar"), 1))
+        assertEquals("Ravi Kumar and Asha", HolderText.among(listOf("Ravi Kumar", "Asha"), 2))
+        assertEquals("Ravi Kumar and 2 more", HolderText.among(listOf("Ravi Kumar"), 3))
+        assertEquals("Ravi Kumar, Asha and 3 more", HolderText.among(listOf("Ravi Kumar", "Asha", "Priya"), 5))
+        assertEquals("Ravi Kumar", HolderText.among(listOf("Ravi Kumar", "Asha"), 1))     // never more names than new people
+        assertNull(HolderText.among(emptyList(), 2))
     }
 }

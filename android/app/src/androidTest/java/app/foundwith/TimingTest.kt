@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.foundwith.ui.cardFor
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.FixMethodOrder
@@ -52,6 +53,28 @@ class TimingTest {
         assertTrue("the new holder never reached the phone", shown != null)
         assertTrue("the join was never told", joined != null)
         assertTrue("the first holder (0 -> 1) wasn't told as a change", changed != null)
+
+        // One join, one notification (Y, 22 Dec 2026). Bala has this phone's own number too, so his join used
+        // to make three: the join, "1 more person has your number", and "A number · Now known to Bala Timing".
+        // The shop's new holder is another number's news and keeps its own.
+        Thread.sleep(3_000)
+        val told = news()
+        record("a", "in the panel: ${told.map { "${it.title} / ${it.text}" }}")
+        assertEquals(setOf("Bala Timing joined WhoHas", "FW Timing Shop"), told.map { it.title }.toSet())
+        val join = told.single { it.title.startsWith("Bala") }
+        assertTrue(join.text, Regex("Has your number · \\d+ (person has|people have) it now").matches(join.text))
+
+        // Moments later someone else has Bala's number (what Y's phone got on 9 Dec): added to the same
+        // notification, where it is, without another pop-up.
+        val t1 = handOver("a2", clear = false)
+        val added = waitFor(t1, 90_000) { news().any { it.text.contains("Bala Timing's number now") } }
+        val after = news()
+        record("a2", "the count that followed is in the join's own notification ${secs(added)}: ${after.map { "${it.title} / ${it.text}" }}")
+        assertTrue("the count that followed the join wasn't added to it", added != null)
+        assertEquals(setOf("Bala Timing joined WhoHas", "FW Timing Shop"), after.map { it.title }.toSet())
+        val updated = after.single { it.title.startsWith("Bala") }
+        assertEquals("it should keep the time it came", join.at, updated.at)
+        assertTrue("it would have popped up again", updated.onlyAlertOnce && !join.onlyAlertOnce)
     }
 
     @Test
@@ -83,11 +106,23 @@ class TimingTest {
     private fun posted(channel: String) = context.getSystemService(NotificationManager::class.java)
         .activeNotifications.any { it.notification.channelId == channel }
 
+    private data class News(val title: String, val text: String, val at: Long, val onlyAlertOnce: Boolean)
+
+    /** The joins and changes in the notification panel. */
+    private fun news(): List<News> = context.getSystemService(NotificationManager::class.java).activeNotifications
+        .filter { it.notification.channelId in setOf("friends_joined", "number_changes") &&
+            (it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY) == 0 }
+        .map {
+            val extras = it.notification.extras
+            News(extras.getCharSequence("android.title").toString(), extras.getCharSequence("android.text")?.toString().orEmpty(),
+                it.notification.`when`, (it.notification.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE) != 0)
+        }
+
     private fun clearNotifications() = context.getSystemService(NotificationManager::class.java).cancelAll()
 
     /** Asks the workflow to make the change; returns when the server took it (ms since 1970). */
-    private fun handOver(step: String): Long {
-        clearNotifications()
+    private fun handOver(step: String, clear: Boolean = true): Long {
+        if (clear) clearNotifications()
         File(context.filesDir, "time-$step.t0").delete()
         File(context.filesDir, "time-$step.ready").writeText("1")
         val file = File(context.filesDir, "time-$step.t0")

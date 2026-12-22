@@ -9,6 +9,12 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -17,17 +23,20 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.foundwith.BuildConfig
-import app.foundwith.core.HolderText
-import app.foundwith.core.Levels
 import app.foundwith.core.Naming
 import app.foundwith.core.PhoneNumbers
+import app.foundwith.core.RingWords
+import app.foundwith.core.Ringing
+import app.foundwith.core.ShownName
+import app.foundwith.data.SavedNumber
 import app.foundwith.graph
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 /**
- * Caller ID (Y, 29 Nov 2026): while the phone rings, who you know has the number, before you pick up.
+ * Caller ID (Y, 29 Nov 2026): while the phone rings, who is calling (their name, 22 Dec 2026) and who you
+ * know has the number, before you pick up. The words are in [Ringing].
  *
  * Started by [WhoHasScreeningService] (when WhoHas is the phone's caller ID app; Android calls it the
  * moment a call from a number not in your contacts starts) and by the phone's "ringing" signal in
@@ -66,21 +75,29 @@ object RingPopup {
             sawRinging = alreadyRinging
         }
         Log.i(TAG, "ringing: card for a call, overlay=${canOverlay(app)}, callerId=${isCallerId(app)}")
-        show(app, e164, "Checking who you know has it…", null)
+        show(app, e164, RingWords(null, Ringing.CHECKING))
         main.post { watchCallState(app) }
         return graph.scope.launch {
-            val text = try {
-                withTimeout(6_000) { words(app, e164) }
+            // Your own contact's name needs no internet: it shows while the rest is looked up, and stays
+            // when the lookup fails.
+            val saved = runCatching { graph.book.contactFor(e164) }.getOrNull()
+            val contact = Ringing.contact(saved?.shownName)
+            if (contact != null && stillThisCall(e164)) show(app, e164, RingWords(contact, Ringing.CHECKING))
+            val words = try {
+                withTimeout(6_000) { lookUp(app, e164, saved) }
             } catch (e: TimeoutCancellationException) {
-                Words("Couldn't check in time", "WhoHas will tell you after the call")
+                RingWords(contact, "Couldn't check in time", Ringing.AFTER_THE_CALL)
             } catch (e: Exception) {
                 Log.w(TAG, "ring lookup failed", e)
-                Words("Couldn't check this number", "WhoHas will tell you after the call")
+                RingWords(contact, "Couldn't check this number", Ringing.AFTER_THE_CALL)
             }
-            synchronized(this@RingPopup) { if (shownNumber != e164) return@launch }   // the call already ended
-            show(app, e164, text.title, text.line)
+            if (!stillThisCall(e164)) return@launch                       // the call already ended
+            Log.i(TAG, "ringing: answered, name from ${words.name?.source ?: "nobody"}")
+            show(app, e164, words)
         }
     }
+
+    private fun stillThisCall(e164: String): Boolean = synchronized(this) { shownNumber == e164 }
 
     /**
      * A late "ended" for the call before mustn't take a new card: the phone is ringing right now, or the
@@ -168,46 +185,43 @@ object RingPopup {
         return title to line
     }
 
-    private data class Words(val title: String, val line: String?)
+    /** For the caller ID test: the name on the card with its tag ("Bala Test their own name"), or null. */
+    @androidx.annotation.VisibleForTesting
+    fun cardName(): String? = shown?.findViewWithTag<TextView>("name")?.takeIf { it.visibility == View.VISIBLE }
+        ?.text?.toString()?.replace('\u00A0', ' ')?.replace(Regex(" +"), " ")
 
-    private suspend fun words(context: Context, e164: String): Words {
+    private suspend fun lookUp(context: Context, e164: String, saved: SavedNumber?): RingWords {
         val graph = context.graph
         val result = graph.api.lookup(e164, "call")
         graph.lookups[e164] = result
-        if (result.hidden || result.takenOut) return Words("WhoHas can't show this number", null)
-        val names = result.known.map { holder ->
+        val known = result.known.map { holder ->
             val label = holder.contactRef?.let { graph.store.index().byRef[it] }
             Naming.person(label?.name, holder.name, label?.e164)
         }.filterNot { Naming.looksLikeNumber(it) }
-        val saved = runCatching { graph.book.contactFor(e164) }.getOrNull() != null
-        val level = Levels.of(result.total, result.totalIsLowerBound).label
-        return when {
-            names.isNotEmpty() -> Words(HolderText.knownTo(names, result.total, result.totalIsLowerBound),
-                "${HolderText.count(result.total, result.totalIsLowerBound)} on WhoHas · $level")
-            result.total > 0 -> Words("None of your people have this number",
-                "${HolderText.count(result.total, result.totalIsLowerBound)} on WhoHas " +
-                    (if (result.total == 1 && !result.totalIsLowerBound) "has" else "have") + " it · $level")
-            saved -> Words("No one else on WhoHas has this number", null)
-            else -> Words("None of your people have this number", "Be careful if they ask for money or an OTP")
-        }
+        return Ringing.words(contactName = saved?.shownName, saved = saved != null, ownerName = result.name,
+            popularName = result.popularName, known = known, total = result.total, lowerBound = result.totalIsLowerBound,
+            hidden = result.hidden || result.takenOut)
     }
 
-    private fun show(context: Context, e164: String, title: String, line: String?) {
+    private fun note(context: Context, e164: String, words: RingWords) = context.graph.notifier.postRinging(e164,
+        words.noteTitle, if (words.name == null) words.line else words.title, more = words.line.takeIf { words.name != null })
+
+    private fun show(context: Context, e164: String, words: RingWords) {
         if (!canOverlay(context)) {
             Log.i(TAG, "show: as a notification (can post: ${context.graph.notifier.canPost()})")
-            context.graph.notifier.postRinging(e164, title, line)
+            note(context, e164, words)
             return
         }
         main.post {
+            if (!stillThisCall(e164)) return@post                        // it ended just now: no card after that
             runCatching {
                 val wm = context.getSystemService(WindowManager::class.java)
                 val existing = shown
                 if (existing != null) {
-                    (existing.findViewWithTag<TextView>("title")).text = title
-                    existing.findViewWithTag<TextView>("line").apply { text = line.orEmpty(); visibility = if (line == null) View.GONE else View.VISIBLE }
+                    fill(existing, e164, words, Colours(context))
                     return@runCatching
                 }
-                val view = card(context, e164, title, line)
+                val view = card(context, e164, words)
                 val params = WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -223,46 +237,88 @@ object RingPopup {
                 shown = view
                 // Never stuck: if no "answered" or "ended" comes, the card goes by itself.
                 main.postDelayed({ if (shown === view) gone(context) }, 120_000)
-            }.onFailure { Log.w(TAG, "couldn't show the ringing card", it); context.graph.notifier.postRinging(e164, title, line) }
+            }.onFailure { Log.w(TAG, "couldn't show the ringing card", it); note(context, e164, words) }
         }
     }
 
-    /** The card: plain Android views, as it sits over another app's screen. */
-    private fun card(context: Context, e164: String, title: String, line: String?): View {
-        val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+    private class Colours(context: Context) {
+        private val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         val bg = if (night) Color.rgb(0x26, 0x2A, 0x30) else Color.WHITE
         val fg = if (night) Color.rgb(0xEE, 0xEE, 0xEE) else Color.rgb(0x1B, 0x1B, 0x1F)
         val muted = if (night) Color.rgb(0xB0, 0xB4, 0xBA) else Color.rgb(0x5F, 0x63, 0x68)
-        val blue = Color.rgb(0x1A, 0x5F, 0xD8)
+        val blue = if (night) Color.rgb(0x5A, 0xA2, 0xFF) else Color.rgb(0x1A, 0x5F, 0xD8)
+    }
+
+    /** The card: plain Android views, as it sits over another app's screen. */
+    @androidx.annotation.VisibleForTesting
+    fun card(context: Context, e164: String, words: RingWords): View {
+        val c = Colours(context)
         val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(context, 16), dp(context, 12), dp(context, 12), dp(context, 14))
-            background = GradientDrawable().apply { setColor(bg); cornerRadius = dp(context, 18).toFloat() }
+            background = GradientDrawable().apply { setColor(c.bg); cornerRadius = dp(context, 18).toFloat() }
             elevation = dp(context, 8).toFloat()
         }
         val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(TextView(context).apply {
-            text = "WhoHas · ${PhoneNumbers.display(e164)}"; setTextColor(blue); textSize = 13f
+            tag = "number"; setTextColor(c.blue); textSize = 13f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         top.addView(TextView(context).apply {
-            text = "✕"; setTextColor(muted); textSize = 18f; contentDescription = "Close"
+            text = "✕"; setTextColor(c.muted); textSize = 18f; contentDescription = "Close"
             setPadding(dp(context, 12), dp(context, 4), dp(context, 6), dp(context, 4))
             setOnClickListener { gone(context) }
         })
         box.addView(top)
         box.addView(TextView(context).apply {
-            tag = "title"; text = title; setTextColor(fg); setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, dp(context, 4), 0, 0)
+            tag = "name"; setTextColor(c.fg); setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            maxLines = 3; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(context, 2), 0, 0)
         })
         box.addView(TextView(context).apply {
-            tag = "line"; text = line.orEmpty(); setTextColor(muted); textSize = 14f
-            visibility = if (line == null) View.GONE else View.VISIBLE
+            tag = "title"; setTextColor(c.fg); setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, dp(context, 4), 0, 0)
         })
+        box.addView(TextView(context).apply {
+            tag = "line"; setTextColor(c.muted); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setPadding(0, dp(context, 1), 0, 0)
+        })
+        fill(box, e164, words, c)
         return LinearLayout(context).apply {
             setPadding(dp(context, 12), 0, dp(context, 12), 0)
             addView(box, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    /**
+     * Puts [words] on a card that is made or already showing (a second call can come while the first one rings:
+     * then the number changes too). The caller's name, when there is one, comes first.
+     */
+    private fun fill(card: View, e164: String, words: RingWords, c: Colours) {
+        card.findViewWithTag<TextView>("number").text = "WhoHas · ${PhoneNumbers.display(e164)}"
+        card.findViewWithTag<TextView>("name").apply {
+            text = words.name?.let { named(it, c.muted) } ?: ""
+            visibility = if (words.name == null) View.GONE else View.VISIBLE
+        }
+        card.findViewWithTag<TextView>("title").apply {
+            text = words.title
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (words.name == null) 17f else 15f)
+        }
+        card.findViewWithTag<TextView>("line").apply {
+            text = words.line.orEmpty()
+            visibility = if (words.line == null) View.GONE else View.VISIBLE
+        }
+    }
+
+    /** "Ravi Kumar" in bold, then "their own name" small and grey. The tag stays in one piece: after a long name it goes under it. */
+    private fun named(name: ShownName, muted: Int): CharSequence = SpannableStringBuilder().apply {
+        fun add(text: String, vararg spans: Any) {
+            val from = length
+            append(text)
+            for (span in spans) setSpan(span, from, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        add(name.text, StyleSpan(android.graphics.Typeface.BOLD))
+        name.tag?.let {
+            append("  ")
+            add(it.replace(' ', '\u00A0'), RelativeSizeSpan(0.65f), ForegroundColorSpan(muted))
         }
     }
 

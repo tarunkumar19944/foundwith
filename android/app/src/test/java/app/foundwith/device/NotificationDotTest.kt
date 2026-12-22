@@ -72,10 +72,21 @@ class NotificationDotTest {
     }
 
     @Test
+    fun withFriendsWhoJoinOffInAndroidNothingIsLeftToThatNotification() {
+        // Off in Android's own settings: what a join changed must then come as its own notifications (22 Dec 2026).
+        manager.createNotificationChannel(NotificationChannel("friends_joined", "Friends who join", NotificationManager.IMPORTANCE_NONE))
+        notifier.createChannels()
+        assertFalse(notifier.canTellJoins())
+        shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertFalse(notifier.canTellJoins())
+    }
+
+    @Test
     fun aNewPhoneGetsTheChannelsAsDesigned() {
         notifier.createChannels()
         assertEquals(NotificationManager.IMPORTANCE_HIGH, manager.getNotificationChannel("unknown_callers").importance)
         assertTrue(manager.getNotificationChannel("unknown_callers").sound != null)            // the one with sound
+        assertTrue(notifier.canTellJoins())
         manager.getNotificationChannel("other_calls").let { assertEquals(NotificationManager.IMPORTANCE_HIGH, it.importance); assertNull(it.sound) }
     }
 

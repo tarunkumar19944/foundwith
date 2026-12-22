@@ -94,6 +94,41 @@ class NotificationsTest {
     }
 
     @Test
+    fun whileItRingsTheCallersNameComesFirst() {
+        notifier.postRinging("+917760934418", "Ravi Kumar (their own name)", "Known to Priya and Meena", more = "3 people on WhoHas · Not popular")
+        val ringing = posted().single()
+        assertEquals("Ravi Kumar (their own name)", ringing.extras.getString("android.title"))
+        assertEquals("Known to Priya and Meena", ringing.extras.getString("android.text"))
+        assertEquals("Known to Priya and Meena\n3 people on WhoHas · Not popular", ringing.extras.getCharSequence("android.bigText").toString())
+    }
+
+    @Test
+    fun aJoinIsUpdatedWhereItIsWithoutPoppingUpAgain() {
+        val at = "+919845022222"
+        assertNull(notifier.joinsShown().contact(at))
+        notifier.postJoined(at, "At joined WhoHas", null)
+        val first = notifier.joinsShown().contact(at)!!
+        assertEquals(0, posted().single().flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE)     // this one pops up
+        notifier.postChange(at, "At", "1 more person has this number · now 4")                            // (the count came first)
+        notifier.postJoined(at, "At joined WhoHas", "4 people have this number now", shownAt = first)
+        notifier.cancelChange(at)
+        val n = posted().single()
+        assertEquals("friends_joined", n.channelId)
+        assertEquals("4 people have this number now", n.extras.getString("android.text"))
+        assertEquals("keeps the time it came", first, n.`when`)
+        assertTrue("no second pop-up", n.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE != 0)
+
+        notifier.postLinkJoined("r1", at, "Ravi Kumar joined with your link", "8 people have your number.")
+        val link = notifier.joinsShown().link("r1")!!
+        notifier.postLinkJoined("r1", at, "Ravi Kumar joined with your link", "Has your number. 9 people have it now.", shownAt = link)
+        assertEquals(2, posted().size)
+        // Its card opened, or swiped away: a later change isn't added to it any more.
+        notifier.cancelNumber(at)
+        assertNull(notifier.joinsShown().contact(at))
+        assertEquals(link, notifier.joinsShown().link("r1"))
+    }
+
+    @Test
     fun aMissedCallHasCopyAndTruecallerButtons() {
         notifier.postCall(AfterCallNote(Alert.SOUND, "Missed call: +91 77609 34418", "Known to Priya and Meena", "+917760934418"))
         val n = posted().single()

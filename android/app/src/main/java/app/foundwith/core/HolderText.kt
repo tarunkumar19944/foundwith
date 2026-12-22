@@ -97,6 +97,17 @@ object HolderText {
     /** Your own number went up: "1 more person has your number", "2 more people have your number". */
     fun mineUp(delta: Int): String = "${more(delta)} ${if (delta == 1) "has" else "have"} your number"
 
+    /**
+     * Who the [delta] new people are, as far as you know them: "Ravi Kumar", "Ravi Kumar and Asha",
+     * "Ravi Kumar and 2 more"; null when you know none of them.
+     */
+    fun among(names: List<String>, delta: Int, max: Int = 2): String? {
+        val shown = names.take(minOf(max, delta))
+        if (shown.isEmpty()) return null
+        val rest = delta - shown.size
+        return if (rest <= 0) joined(shown) else shown.joinToString(", ") + " and " + grouped(rest) + " more"
+    }
+
     /** The chip on a card that went up today: "+3 today". */
     fun today(delta: Int): String = "+${grouped(delta)} today"
 

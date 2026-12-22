@@ -2,7 +2,8 @@ package app.foundwith.core
 
 /** One thing that changed since the last refresh, for a "changes" notification. */
 sealed class ChangeItem {
-    data class MineUp(val delta: Int, val total: Int = 0) : ChangeItem()
+    /** Your own number. [ids]: the people you know among the new ones (holder ids, as in [NowKnown]). */
+    data class MineUp(val delta: Int, val total: Int = 0, val ids: List<String> = emptyList()) : ChangeItem()
     data class CountUp(val ref: String, val delta: Int, val total: Int) : ChangeItem()
     data class NowKnown(val ref: String, val ids: List<String>) : ChangeItem()
 }
@@ -12,8 +13,8 @@ data class ChangeNote(val title: String, val text: String, val count: Int)
 /**
  * "A notification for every change" (Y, 23 Nov 2026): after a background refresh, each number
  * that changed since the last one gets its own notification ([each]). Friends who join have their
- * own notification and are not repeated here. Numbers already told about after a call are skipped
- * through [skip]. ([build], the merged note of 22 Nov, is kept for its tests and wording.)
+ * own notification, which also says what the join changed ([JoinNotes]). Numbers already told about after
+ * a call are skipped through [skip]. ([build], the merged note of 22 Nov, is kept for its tests and wording.)
  */
 object ChangeNotes {
     fun items(old: ChangeLog?, updated: ChangeLog, mineRef: String?, skip: Set<String> = emptySet()): List<ChangeItem> {
@@ -31,7 +32,16 @@ object ChangeNotes {
             if (ref in skip) continue
             val seen = old.gains[ref]?.ids.orEmpty().toSet()
             val fresh = gain.ids.filter { it !in seen }
-            if (fresh.isNotEmpty()) out += ChangeItem.NowKnown(ref, fresh)
+            if (fresh.isEmpty()) continue
+            if (ref == mineRef) {
+                // Who it is belongs in "1 more person has your number" (22 Dec 2026). It used to be a second
+                // notification, without a name for your number: "A number · Now known to Ravi". When your
+                // count didn't go up they had it all along, and only you saved them now: no news.
+                val i = out.indexOfFirst { it is ChangeItem.MineUp }
+                if (i >= 0) out[i] = (out[i] as ChangeItem.MineUp).copy(ids = fresh)
+                continue
+            }
+            out += ChangeItem.NowKnown(ref, fresh)
         }
         return out
     }
@@ -41,15 +51,16 @@ object ChangeNotes {
 
     /**
      * One notification per change: "Raju Plumber · 2 more people have this number · now 14",
-     * "+91 90080 11223 · Now known to Kiran Sir", "1 more person has your number · Now 23".
+     * "+91 90080 11223 · Now known to Kiran Sir", "1 more person has your number · Ravi Kumar · Now 23".
      * Two changes to the same number become one (its count, and who now knows it).
      */
     fun each(items: List<ChangeItem>, label: (String) -> String, holders: (List<String>) -> List<String>): List<One> {
         val out = LinkedHashMap<String?, One>()
         for (item in items) {
             when (item) {
-                is ChangeItem.MineUp -> out[null] = One(null, HolderText.mineUp(item.delta),
-                    if (item.total > 0) "Now ${HolderText.grouped(item.total)}" else "")
+                is ChangeItem.MineUp -> out[null] = One(null, HolderText.mineUp(item.delta), listOfNotNull(
+                    HolderText.among(holders(item.ids), item.delta),
+                    if (item.total > 0) "Now ${HolderText.grouped(item.total)}" else null).joinToString(" · "))
                 is ChangeItem.CountUp -> {
                     val text = HolderText.change(item.total, item.delta)
                     val had = out[item.ref]

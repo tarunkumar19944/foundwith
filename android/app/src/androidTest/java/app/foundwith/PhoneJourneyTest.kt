@@ -84,6 +84,8 @@ class PhoneJourneyTest {
 
     @Test
     fun step01_signsInWithTheTestNumber() {
+        // This phone's account is a test's own from its first request on: nobody with its number saved hears of it.
+        InstrumentationRegistry.getInstrumentation().targetContext.applicationContext.graph.store.testRun = true
         // A first start opens Android's own number picker by itself, over the app; the test closes it
         // and types the number, as someone would whose number isn't offered.
         device.wait(Until.hasObject(By.pkg("com.google.android.gms")), 8_000)

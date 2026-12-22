@@ -288,6 +288,14 @@ class LocalStore(context: Context) {
         get() = prefs.getBoolean("zero_changes_cleared", false)
         set(value) { prefs.edit().putBoolean("zero_changes_cleared", value).apply() }
 
+    /**
+     * The automatic tests are driving this phone (22 Dec 2026): set by the test that signs in, and only looked
+     * at in debug builds. A person using a test number by hand is an ordinary account.
+     */
+    var testRun: Boolean
+        get() = prefs.getBoolean("test_run", false)
+        set(value) { prefs.edit().putBoolean("test_run", value).commit() }
+
     /** Caller ID: the card while the phone rings (29 Nov 2026). On unless switched off in Settings. */
     var ringCard: Boolean
         get() = prefs.getBoolean("ring_card", true)

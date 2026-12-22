@@ -10,6 +10,7 @@ import app.foundwith.core.ChangeNotes
 import app.foundwith.core.UpdatesOrder
 import app.foundwith.core.LevelRules
 import app.foundwith.core.Levels
+import app.foundwith.core.JoinNotes
 import app.foundwith.core.LinkJoins
 import app.foundwith.core.Naming
 import app.foundwith.core.ChangeLog
@@ -479,65 +480,62 @@ class AppModel(private val graph: AppGraph) {
                 // age, and their coming back looked like "0 -> 2" for many at once (Y's Updates, 7:06 am).
                 tracked = contactRefs, memberSince = circle?.memberSince.orEmpty())
             store.saveChangeLog(updated)
-            // Someone joined with your link: told on its own (it names the link), so not again as "joined WhoHas".
-            val newLinks = updated.linked.keys - old?.linked?.keys.orEmpty()
-            if (newLinks.isNotEmpty()) notifyLinkJoins(newLinks, mine, index)
-            // A contact who just joined: tell the person, quietly ("Priya joined WhoHas · Has your number").
-            if (graph.store.notifyJoined && !graph.inFront) for (ref in updated.joined.keys - old?.joined?.keys.orEmpty() - newLinks) {
-                val e164 = index.byRef[ref]?.e164 ?: continue
-                val name = _state.value.contactsByE164[e164]?.shownName ?: continue
-                val hasYours = mine?.known?.any { it.contactRef == ref } == true
-                graph.notifier.postJoined(e164, "$name joined WhoHas", if (hasYours) "Has your number" else null)
-            }
-            if (old != null && !first) notifyChanges(old, updated, mine, unique, index)
+            if (old != null && !first) notifyNews(old, updated, mine, unique, index)
             notifyLevel(mine?.total, first)
         }
         return cached
     }
 
     /**
-     * Every change since the last refresh gets its own notification (Y, 23 Nov 2026), which pops up
-     * without sound and opens that number's card. Counts already told about after a call are left out.
+     * What a refresh found, told (Y, 23 Nov 2026: a notification for every change; 22 Dec: one for each
+     * event). A join is one notification that also says what the join changed ([JoinNotes]); every other
+     * change gets its own, which pops up without sound and opens that number's card. Counts already told
+     * about after a call are left out.
      */
-    private fun notifyChanges(old: ChangeLog, updated: ChangeLog, mine: Card?, cards: List<Card>, index: NumberIndex) {
-        // The person is looking at Updates: the blue dots show what changed, no notification needed.
-        if (!graph.store.notifyChanges || graph.inFront) return
+    private fun notifyNews(old: ChangeLog, updated: ChangeLog, mine: Card?, cards: List<Card>, index: NumberIndex) {
+        // The person is looking at WhoHas: the blue dots show what changed, no notification needed.
+        if (graph.inFront) return
+        val notifier = graph.notifier
         val contacts = _state.value.contactsByE164
         fun e164(ref: String) = index.byRef[ref]?.e164
-        val items = ChangeNotes.items(old, updated, mine?.ref).filter { item ->
+        val tellChanges = graph.store.notifyChanges
+        val items = if (!tellChanges) emptyList() else ChangeNotes.items(old, updated, mine?.ref).filter { item ->
             when (item) {
                 is ChangeItem.CountUp -> e164(item.ref)?.let { graph.store.lastNotified(it) ?: 0 }?.let { it < item.total } ?: true
                 else -> true
             }
         }
+
+        val shown = notifier.joinsShown()
+        val joins = if (!graph.store.notifyJoined || !notifier.canTellJoins()) emptyList() else JoinNotes.joins(old, updated,
+            name = { ref -> e164(ref)?.let { contacts[it]?.shownName } },
+            holderId = { ref -> mine?.known?.firstOrNull { it.contactRef == ref }?.id },
+            shownAt = { ref, link -> if (link) shown.link(ref) else e164(ref)?.let { shown.contact(it) } })
+        val plan = JoinNotes.plan(joins, items, updated, mine?.ref, counts = tellChanges)
+        for (told in plan.joins) {
+            val join = told.join
+            val number = e164(join.ref)
+            if (join.link) {
+                val name = join.name ?: number?.let { PhoneNumbers.display(it) }
+                notifier.postLinkJoined(join.ref, number, LinkJoins.title(listOf(name)), JoinNotes.linkText(told, mine?.total ?: 0), join.shownAt)
+            } else if (number != null) {
+                notifier.postJoined(number, "${join.name} joined WhoHas", JoinNotes.text(told), join.shownAt)
+            }
+            if (told.theirs != null && number != null) notifier.cancelChange(number)
+        }
+
         val holderNames = HashMap<String, String>()
         for (card in cards + listOfNotNull(mine)) for (h in card.known) {
             val label = h.contactRef?.let { index.byRef[it] }
             holderNames[h.id] = Naming.person(label?.name, h.name, label?.e164)
         }
-        val notes = ChangeNotes.each(items,
+        val notes = ChangeNotes.each(plan.rest,
             label = { ref -> e164(ref)?.let { contacts[it]?.shownName ?: PhoneNumbers.display(it) } ?: "A number" },
             holders = { ids -> ids.mapNotNull { holderNames[it] }.filterNot { Naming.looksLikeNumber(it) } })
         val myNumber = _state.value.profile?.phone
         for (note in notes) {
             val number = if (note.ref == null) myNumber else e164(note.ref)
-            graph.notifier.postChange(number, note.title, note.text)
-        }
-    }
-
-    /**
-     * "Ravi Kumar joined with your link" (23 Nov 2026): one notification for each person, on the
-     * Your level channel (silent), with Share in group. Tapping opens their card when this phone
-     * has their number, else Updates.
-     */
-    private fun notifyLinkJoins(refs: Set<String>, mine: Card?, index: NumberIndex) {
-        if (!graph.store.notifyJoined || graph.inFront) return
-        val total = mine?.total ?: 0
-        for (ref in refs) {
-            val e164 = index.byRef[ref]?.e164
-            val name = e164?.let { _state.value.contactsByE164[it]?.shownName ?: PhoneNumbers.display(it) }
-            val hasYours = mine?.known?.any { it.contactRef == ref } == true
-            graph.notifier.postLinkJoined(ref, e164, LinkJoins.title(listOf(name)), LinkJoins.noteText(hasYours, total))
+            notifier.postChange(number, note.title, note.text)
         }
     }
 
