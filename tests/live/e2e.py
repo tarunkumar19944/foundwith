@@ -8,7 +8,8 @@ needs the config JSON from Secret Manager (secret found-with-test-accounts):
     python3 tests/live/e2e.py config.json
 
 Everything it creates is deleted at the end, and at the start in case an earlier run stopped
-halfway. The shared numbers it saves (+91 90000 00090 and 91) belong to no test account, and the
+halfway. Every request says X-Test-Run, so nothing it does reaches a real person's phone (the server
+keeps such accounts apart). The shared numbers it saves (+91 90000 00090 and 91) belong to no test account, and the
 phone tests never save them (they use 0007x), so the counts here are exact.
 Standard library only.
 """
@@ -61,6 +62,10 @@ class Http:
              raw: bool = False) -> tuple[int, object]:
         url = path if path.startswith("https://") else self.base + path
         headers = {"X-App-Version": "9999", "User-Agent": "found-with-live-test"}
+        if url.startswith(self.base) and "googleapis.com" not in self.base:
+            # Marks these accounts as the tests' own: people with a test number saved are never told
+            # about them, count them or see them (22 Dec 2026, after a real phone got "At joined WhoHas").
+            headers["X-Test-Run"] = "1"
         data = None
         if body is not None:
             data = json.dumps(body).encode()

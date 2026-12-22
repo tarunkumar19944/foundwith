@@ -120,6 +120,12 @@ def signed_in(fn: Handler, *, needs_profile: bool = True, allow_suspended: bool 
         user = await service.current_user(ident, allow_suspended=allow_suspended) if needs_profile else None
         if user is not None:
             request.scope.setdefault("foundwith", {})["user"] = user["id"]
+            # The automatic tests say so on every request (tests/live, and the app's debug build);
+            # it counts only for the test numbers. People never see such an account (22 Dec 2026).
+            # The same number used by hand, without the header, is an ordinary account again.
+            testing = exempt and request.headers.get("x-test-run") == "1"
+            if user["test_run"] != testing:
+                user = await service.mark_test_run(user, testing)
         return await fn(request, service, ident, user)
 
     return endpoint

@@ -5,7 +5,8 @@ Vocabulary used below:
   holder    - a user who has a number in their contacts or call log (and hasn't hidden it).
               Holders are who other people see on a number's card.
   viewer    - the signed-in user asking for cards or a lookup.
-  excluded  - user ids the viewer must never be shown (blocked in either direction).
+  excluded  - user ids the viewer must never be shown (blocked in either direction, and the
+              automatic tests' accounts).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from .db import Conn, Row
 
 USER_COLUMNS = """id, public_id::text AS public_id, auth_uid, phone_hmac, display_name, sync_enabled,
     consent_version, consent_at, first_sync_at, created_at, suspended_at, suspended_reason, admit_tokens, evening_note,
+    test_run,
     EXTRACT(EPOCH FROM (now() - admit_tokens_at))::float8 AS admit_age_s,
     EXTRACT(EPOCH FROM (now() - last_seen_at))::float8    AS seen_age_s,
     EXTRACT(EPOCH FROM (now() - name_changed_at))::float8 AS name_age_s,
@@ -135,6 +137,13 @@ async def update_phone(conn: Conn, user_id: int, phone_hmac: bytes) -> None:
 
 async def touch_user(conn: Conn, user_id: int) -> None:
     await conn.execute("UPDATE users SET last_seen_at = now() WHERE id = $1", user_id)
+
+
+async def set_test_run(conn: Conn, user_id: int, on: bool) -> Row | None:
+    """Whether the automatic tests are driving this account (22 Dec 2026). While they are, only
+    other such accounts see it (excluded_ids) or are told about it (the queue_* functions)."""
+    return await conn.fetchrow(
+        f"UPDATE users SET test_run = $2 WHERE id = $1 RETURNING {USER_COLUMNS}", user_id, on)
 
 
 async def update_display_name(conn: Conn, user_id: int, display_name: str, *, first: bool = False) -> Row:
@@ -285,11 +294,15 @@ async def is_hidden(conn: Conn, user_id: int, number_hmac: bytes) -> bool:
 # ---------------------------------------------------------------- matching
 
 async def excluded_ids(conn: Conn, viewer_id: int, viewer_phone_hmac: bytes) -> list[int]:
-    """People the viewer blocked, and people who blocked the viewer."""
+    """People the viewer blocked, people who blocked the viewer, and, unless the viewer is one of
+    them, the accounts the automatic tests are driving."""
     rows = await conn.fetch(
         """SELECT u.id FROM blocks b JOIN users u ON u.phone_hmac = b.blocked_phone_hmac WHERE b.user_id = $1
            UNION
-           SELECT b.user_id AS id FROM blocks b WHERE b.blocked_phone_hmac = $2::bytea""",
+           SELECT b.user_id AS id FROM blocks b WHERE b.blocked_phone_hmac = $2::bytea
+           UNION
+           SELECT t.id FROM users t
+           WHERE t.test_run AND NOT EXISTS (SELECT 1 FROM users v WHERE v.id = $1 AND v.test_run)""",
         viewer_id, viewer_phone_hmac)
     return [r["id"] for r in rows]
 
@@ -847,7 +860,7 @@ async def compute_popular_names(conn: Conn, min_people: int, min_account_days: i
                FROM user_numbers un
                JOIN users u ON u.id = un.user_id
                WHERE un.in_contacts AND NOT un.hidden AND un.name_hmac IS NOT NULL
-                 AND u.sync_enabled AND u.suspended_at IS NULL
+                 AND u.sync_enabled AND u.suspended_at IS NULL AND NOT u.test_run
                  AND u.created_at <= now() - make_interval(days => $2)
                  AND u.last_seen_at >= now() - make_interval(days => $3)
                GROUP BY un.number_hmac, un.name_hmac
@@ -961,6 +974,10 @@ async def purge_health(conn: Conn, days: int) -> int:
 
 PUSH_CARDS, PUSH_JOINED, PUSH_INVITE = 1, 2, 4
 
+# Who may be told about what the actor ($1) did: everyone, but only the tests' own phones when the
+# actor is an account the automatic tests are driving (22 Dec 2026). `u` is the person to be told.
+MAY_BE_TOLD = "(u.test_run OR NOT EXISTS (SELECT 1 FROM users a WHERE a.id = $1 AND a.test_run))"
+
 
 async def save_push_token(conn: Conn, user_id: int, token: str, keep: int = 5) -> None:
     """Remember an app's push token. A token moves with its app, so it is reassigned if another
@@ -998,7 +1015,7 @@ async def queue_card_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes],
     if not numbers:
         return 0
     return _count(await conn.execute(
-        """INSERT INTO push_queue AS q (user_id, why, due_at)
+        f"""INSERT INTO push_queue AS q (user_id, why, due_at)
            SELECT x.user_id, 1::smallint, x.due FROM (
                SELECT DISTINCT un.user_id,
                       GREATEST(now(), COALESCE(u.last_push_at, '-infinity'::timestamptz) + make_interval(secs => $3)) AS due
@@ -1006,6 +1023,7 @@ async def queue_card_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes],
                JOIN users u ON u.id = un.user_id AND u.sync_enabled
                WHERE un.number_hmac = ANY($2::bytea[]) AND (un.in_contacts OR un.in_call_log) AND NOT un.hidden AND un.user_id <> $1
                  AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = un.user_id)
+                 AND {MAY_BE_TOLD}
                ORDER BY un.user_id
                LIMIT $4) x
            ON CONFLICT (user_id) DO UPDATE SET why = q.why | EXCLUDED.why, due_at = LEAST(q.due_at, EXCLUDED.due_at)""",
@@ -1020,13 +1038,14 @@ async def queue_owner_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes]
     if not numbers:
         return 0
     return _count(await conn.execute(
-        """INSERT INTO push_queue AS q (user_id, why, due_at)
+        f"""INSERT INTO push_queue AS q (user_id, why, due_at)
            SELECT x.id, 1::smallint, x.due FROM (
                SELECT u.id,
                       GREATEST(now(), COALESCE(u.last_push_at, '-infinity'::timestamptz) + make_interval(secs => $3)) AS due
                FROM users u
                WHERE u.phone_hmac = ANY($2::bytea[]) AND u.sync_enabled AND u.id <> $1
                  AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = u.id)
+                 AND {MAY_BE_TOLD}
                ORDER BY u.id
                LIMIT $4) x
            ON CONFLICT (user_id) DO UPDATE SET why = q.why | EXCLUDED.why, due_at = LEAST(q.due_at, EXCLUDED.due_at)""",
@@ -1053,13 +1072,14 @@ async def queue_joined_pushes(conn: Conn, new_user_id: int, new_phone_hmac: byte
                               limit: int = 2000) -> int:
     """Someone started taking part: everyone who has their number saved gets a push now."""
     return _count(await conn.execute(
-        """INSERT INTO push_queue AS q (user_id, why, due_at)
+        f"""INSERT INTO push_queue AS q (user_id, why, due_at)
            SELECT un.user_id, 2::smallint, now()
            FROM user_numbers un
            JOIN users u ON u.id = un.user_id AND u.sync_enabled
            WHERE un.number_hmac = $2::bytea AND (un.in_contacts OR un.in_call_log) AND NOT un.hidden AND un.user_id <> $1
              AND un.user_id <> ALL($3::bigint[])
              AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = un.user_id)
+             AND {MAY_BE_TOLD}
            ORDER BY un.user_id
            LIMIT $4
            ON CONFLICT (user_id) DO UPDATE SET why = q.why | EXCLUDED.why, due_at = now()""",

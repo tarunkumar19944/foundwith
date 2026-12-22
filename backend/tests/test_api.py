@@ -432,3 +432,96 @@ def test_tells_are_capped_per_day(client, db):
     assert rows[0]["n"] == repo.TELLS_PER_DAY
     # A repeat Tell of a number already told still goes through (it only refreshes the time).
     assert client.post("/v1/tells", json={"number": "+919845000000"}, headers=as_user(ARJUN)).status_code == 204
+
+
+# ---------------------------------------------------------------- the automatic tests' accounts (22 Dec 2026)
+
+AT, BALA = "+919000000002", "+919000000003"          # test numbers; "At" is saved on Tarun's phone
+TESTING = {"X-Test-Run": "1"}
+
+
+@pytest.fixture
+def pushing(db, identity):
+    """The server with pushes on (they stay in the queue: nothing is sent)."""
+    app = create_app(make_settings(push_mode="log", quota_exempt_numbers=(AT, BALA)),
+                     db=db, verifier=DevVerifier(), identity=identity, configure_logging=False)
+    with TestClient(app) as test_client:
+        app.state.service.push_now = None
+        yield test_client
+
+
+def told(db):
+    """Whose phone is about to be told something."""
+    rows, _ = db.conn.run("SELECT u.display_name FROM push_queue q JOIN users u ON u.id = q.user_id")
+    return {r["display_name"] for r in rows}
+
+
+def phone(client, number, name, contacts, extra=None):
+    """Someone with the app: joined, contacts allowed, and a push token."""
+    h = {**as_user(number), **(extra or {})}
+    assert client.post("/v1/me", json={"display_name": name}, headers=h).status_code == 200
+    consent = client.get("/v1/me", headers=h).json()["sync"]["current_consent_version"]
+    assert client.put("/v1/me/device", json={"token": f"fcm-token-{name.split()[0]}-" + "x" * 20}, headers=h).status_code == 204
+    assert client.put("/v1/me/sync", json={"enabled": True, "consent_version": consent}, headers=h).status_code == 200
+    assert client.put("/v1/me/numbers", json={"contacts": list(contacts), "call_log": []}, headers=h).status_code == 200
+    return h
+
+
+def seen_by(client, h):
+    """What a person sees: their own count, each number's count, and who joined."""
+    cards = client.get("/v1/cards", headers=h).json()
+    circle = client.get("/v1/me/circle", headers=h).json()
+    return {"mine": cards["mine"]["total"], "cards": {c["ref"]: c["total"] for c in cards["cards"]}, "joined": circle["members"]}
+
+
+@pytest.mark.parametrize("testing", [True, False])
+def test_the_nightly_test_never_reaches_a_real_phone(pushing, db, testing):
+    """9 Dec 2026: "At joined WhoHas" and "1 more person has this number" on a real phone, from the
+    nightly test. The same steps by a person (no header) are news, which proves this would catch it."""
+    client, extra = pushing, TESTING if testing else {}
+    ravi = phone(client, RAVI, "Ravi Kumar", [PLUMBER])
+    tarun = phone(client, ARJUN, "Tarun Kumar", [AT, PLUMBER])
+    db.conn.run("DELETE FROM push_queue")
+    before = seen_by(client, tarun)
+    assert before["mine"] == 0 and list(before["cards"].values()) == [1] and before["joined"] == 0
+
+    at = phone(client, AT, "Asha Test", [ARJUN, PLUMBER], extra)            # joins; has Tarun and the plumber
+    bala = phone(client, BALA, "Bala Test", [AT, ARJUN], extra)              # joins; has At and Tarun
+    assert client.post("/v1/me/numbers/changes", json={"contacts_added": [PLUMBER]}, headers=bala).status_code == 200
+
+    if testing:
+        assert told(db) == {"Asha Test"}                                     # only the tests' own phones
+        assert seen_by(client, tarun) == before
+        found = client.post("/v1/lookup", json={"number": PLUMBER, "context": "search"}, headers=tarun).json()
+        assert found["total"] == 1
+        assert client.post("/v1/lookup", json={"number": AT, "context": "call"}, headers=tarun).json()["name"] is None
+        # Among themselves everything works as for people, or the tests would test nothing.
+        assert client.post("/v1/lookup", json={"number": AT, "context": "call"}, headers=bala).json()["name"] == "Asha Test"
+        assert client.post("/v1/lookup", json={"number": PLUMBER, "context": "call"}, headers=at).json()["total"] == 3
+    else:
+        assert {"Tarun Kumar", "Ravi Kumar"} <= told(db)
+        after = seen_by(client, tarun)
+        assert after["mine"] == 2 and after["joined"] == 1 and sorted(after["cards"].values()) == [1, 3]
+    assert client.get("/v1/cards", headers=ravi).status_code == 200
+
+
+def test_a_test_number_used_by_hand_is_an_ordinary_account_again(pushing, db):
+    tarun = phone(pushing, ARJUN, "Tarun Kumar", [AT])
+    at = phone(pushing, AT, "Asha Test", [ARJUN], TESTING)
+    assert seen_by(pushing, tarun)["joined"] == 0
+    # Someone signs in with the same number in the app from the store: they count, like anyone.
+    assert pushing.get("/v1/me", headers=as_user(AT)).status_code == 200
+    now = seen_by(pushing, tarun)
+    assert now["joined"] == 1 and now["mine"] == 1
+    # The next test run takes it back.
+    assert pushing.get("/v1/me", headers=at).status_code == 200
+    assert seen_by(pushing, tarun)["joined"] == 0
+
+
+def test_only_test_numbers_can_be_marked(pushing, db):
+    tarun = phone(pushing, ARJUN, "Tarun Kumar", [RAVI])
+    phone(pushing, RAVI, "Ravi Kumar", [ARJUN], TESTING)                     # the header on a real number changes nothing
+    assert seen_by(pushing, tarun)["mine"] == 1 and seen_by(pushing, tarun)["joined"] == 1
+    rows, _ = db.conn.run("SELECT 1 FROM users WHERE test_run")
+    assert not rows
+

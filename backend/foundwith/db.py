@@ -3,11 +3,15 @@ throwaway Postgres without a network-installed driver; production uses an asyncp
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from contextlib import AbstractAsyncContextManager
+import logging
+import time
+from collections.abc import AsyncIterator, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from typing import Any, Protocol
 
 from .config import Settings
+
+log = logging.getLogger("foundwith.db")
 
 Row = Mapping[str, Any]
 
@@ -27,6 +31,11 @@ class Database(Protocol):
     async def close(self) -> None: ...
 
 
+CHECK_IDLE_S = 1.0          # a connection unused for longer than this is checked before use
+CHECK_TIMEOUT_S = 2.0       # no answer to the check in this time: the connection is dead
+CHECK_ATTEMPTS = 3          # after this many dead connections in a row the database itself is in trouble
+
+
 class AsyncpgDatabase:
     """Connection pool for Cloud SQL. With DB_HOST=/cloudsql/<instance> asyncpg uses the Unix
     socket that Cloud Run mounts, so traffic never leaves Google's network and needs no IP allowlist."""
@@ -34,6 +43,7 @@ class AsyncpgDatabase:
     def __init__(self, pool: Any, acquire_timeout_s: float = 5.0) -> None:
         self._pool = pool
         self._acquire_timeout_s = acquire_timeout_s
+        self._used_at: dict[int, float] = {}     # Postgres process id -> when its connection was last given back
 
     @classmethod
     async def connect(cls, settings: Settings, *, application_name: str = "found-with-api",
@@ -62,10 +72,41 @@ class AsyncpgDatabase:
         )
         return cls(pool, settings.db_acquire_timeout_s)
 
-    def acquire(self) -> AbstractAsyncContextManager[Conn]:
-        # When every connection is busy, wait a few seconds and then fail with a timeout
-        # (the API answers 503) rather than queueing requests until Cloud Run cuts them off.
-        return self._pool.acquire(timeout=self._acquire_timeout_s)
+    @asynccontextmanager
+    async def acquire(self) -> AsyncIterator[Conn]:
+        conn, pid = await self._working_connection()
+        try:
+            yield conn
+        finally:
+            if len(self._used_at) > 200:         # connections long gone; forgetting them only costs a check
+                self._used_at.clear()
+            self._used_at[pid] = time.monotonic()
+            await self._pool.release(conn)
+
+    async def _working_connection(self) -> tuple[Any, int]:
+        """A connection that is known to work. Cloud Run pauses the server between requests, so it
+        doesn't notice when the database drops an idle connection, and the next request's first
+        statement failed on it (13, 14 and 16 Dec 2026: "connection was closed in the middle of
+        operation"). A connection that sat idle is asked one tiny question first; a dead one is
+        thrown away and another taken. Nothing of the request has run yet, so nothing runs twice."""
+        for attempt in range(1, CHECK_ATTEMPTS + 1):
+            # When every connection is busy, wait a few seconds and then fail with a timeout
+            # (the API answers 503) rather than queueing requests until Cloud Run cuts them off.
+            conn = await self._pool.acquire(timeout=self._acquire_timeout_s)
+            try:
+                pid = conn.get_server_pid()
+                if time.monotonic() - self._used_at.get(pid, float("-inf")) > CHECK_IDLE_S:
+                    await conn.fetchval("SELECT 1", timeout=CHECK_TIMEOUT_S)
+                return conn, pid
+            except BaseException as exc:
+                # Drop it for good: a connection that didn't answer must not go back for someone else.
+                with suppress(Exception):        # asyncpg may already have let go of a closed one
+                    conn.terminate()
+                await self._pool.release(conn)
+                if attempt == CHECK_ATTEMPTS or not isinstance(exc, Exception):
+                    raise
+                log.info("replaced a dropped database connection", extra={"event": "db_reconnected"})
+        raise AssertionError("unreachable")
 
     async def close(self) -> None:
         await self._pool.close()

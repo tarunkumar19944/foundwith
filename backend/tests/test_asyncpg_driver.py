@@ -105,6 +105,13 @@ async def test_main_flows_through_asyncpg(db, pg_conninfo, identity):
         assert pilot["users"] >= 2 and "calls_matched_pct" in pilot and "brought_per_inviter" in pilot
         await service.forget_device(ravi, "fcm-token-ravi-" + "x" * 20)
 
+        # an account the automatic tests drive is seen by nobody else
+        marked = await service.mark_test_run(priya, True)
+        assert marked["test_run"] is True
+        assert (await service.lookup(ravi, "7619155380", "call"))["total"] == 1               # was 2 with Priya
+        assert (await service.mark_test_run(marked, False))["test_run"] is False
+        assert (await service.lookup(ravi, "7619155380", "call"))["total"] == 2
+
         # opt-out by someone with no account, then by someone with one
         plumber = Identity("uid-plumber", PLUMBER, time.time())
         assert (await service.opt_out_status(plumber))["has_account"] is False
@@ -138,3 +145,108 @@ async def test_main_flows_through_asyncpg(db, pg_conninfo, identity):
         assert (await service.lookup(arjun, RAVI, "search"))["total"] == 0
     finally:
         await database.close()
+
+
+# ---------------------------------------------------------------- dropped connections (22 Dec 2026)
+
+async def _pool(pg_conninfo: str, size: int):
+    return await asyncpg.create_pool(**{**_kwargs(pg_conninfo), "database": "foundwith_test"}, min_size=1, max_size=size,
+                                     server_settings={"application_name": "pool-under-test"})
+
+
+async def _drop_all(killer) -> None:
+    """The database closes the pool's connections while the server is paused, as Cloud Run pauses it
+    between requests: the event loop doesn't run, so it can't see them close."""
+    await killer.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'pool-under-test'")
+    time.sleep(0.05)
+
+
+async def test_a_connection_dropped_while_idle_is_replaced(db, pg_conninfo, monkeypatch):
+    """Production, 13 to 16 Dec 2026: three push runs failed with "connection was closed in the
+    middle of operation" on the first statement after a quiet spell."""
+    from foundwith import db as db_module
+    pool = await _pool(pg_conninfo, 4)
+    killer = await asyncpg.connect(**{**_kwargs(pg_conninfo), "database": "foundwith_test"})
+    database = AsyncpgDatabase(pool)
+    try:
+        async def use() -> int:
+            async with database.acquire() as conn, conn.transaction():
+                return await conn.fetchval("SELECT 1")
+
+        # Without the check this is the failure itself, so the test below proves something.
+        await use()
+        with monkeypatch.context() as m:
+            m.setattr(db_module, "CHECK_IDLE_S", float("inf"))
+            await _drop_all(killer)
+            with pytest.raises(asyncpg.ConnectionDoesNotExistError):
+                await use()
+
+        monkeypatch.setattr(db_module, "CHECK_IDLE_S", 0.0)              # every connection counts as idle
+        for _ in range(20):
+            assert await use() == 1
+            await _drop_all(killer)
+        # All of them dropped at once, then many requests together: each gets a working one.
+        import asyncio
+        for _ in range(5):
+            await asyncio.gather(*[use() for _ in range(8)])
+            await _drop_all(killer)
+            assert await asyncio.gather(*[use() for _ in range(8)]) == [1] * 8
+        # And none was lost on the way: the pool can still lend all four at the same time.
+        lent = [database.acquire() for _ in range(4)]
+        conns = [await a.__aenter__() for a in lent]
+        assert len({c.get_server_pid() for c in conns}) == 4
+        for a in lent:
+            await a.__aexit__(None, None, None)
+    finally:
+        await killer.close()
+        await database.close()
+
+
+async def test_a_busy_connection_is_not_checked_again(db, pg_conninfo):
+    """The check is for connections that sat idle; one used a moment ago costs nothing extra."""
+    pool = await _pool(pg_conninfo, 1)
+    database = AsyncpgDatabase(pool)
+    try:
+        async def queries(idle: bool) -> int:
+            """Statements one acquire costs, asyncpg's own reset on release included."""
+            async with database.acquire() as conn:
+                before = conn._con._protocol.queries_count
+            if idle:
+                database._used_at.clear()                                 # as after a quiet spell
+            async with database.acquire() as conn:
+                return conn._con._protocol.queries_count - before
+
+        assert await queries(idle=True) == await queries(idle=False) + 1
+    finally:
+        await database.close()
+
+
+async def test_when_the_database_is_really_down_the_error_comes_through():
+    """Three dead connections in a row: stop and say so (the API answers 503), don't loop."""
+    class Dead:
+        terminated = 0
+
+        def get_server_pid(self):
+            return 1
+
+        async def fetchval(self, *_args, **_kw):
+            raise ConnectionResetError("gone")
+
+        def terminate(self):
+            Dead.terminated += 1
+
+    class Pool:
+        lent = released = 0
+
+        async def acquire(self, timeout):
+            self.lent += 1
+            return Dead()
+
+        async def release(self, _conn):
+            self.released += 1
+
+    pool = Pool()
+    with pytest.raises(ConnectionResetError):
+        async with AsyncpgDatabase(pool).acquire():
+            raise AssertionError("never reached")
+    assert pool.lent == pool.released == Dead.terminated == 3

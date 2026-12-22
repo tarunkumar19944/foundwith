@@ -251,6 +251,11 @@ class Service:
             raise AccountSuspended("This account is suspended. Contact support if you think this is a mistake.")
         return user
 
+    async def mark_test_run(self, user: Row, on: bool) -> Row:
+        """The automatic tests started or stopped driving this account."""
+        async with self.db.acquire() as conn:
+            return await repo.set_test_run(conn, user["id"], on) or user
+
     async def register(self, ident: Identity, display_name: str | None = None) -> Row:
         """Create the account for the signed-in number, with or without a name: the app signs
         people in first and asks for a name afterwards. Calling it again changes nothing:

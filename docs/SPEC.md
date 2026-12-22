@@ -36,6 +36,7 @@ v0.4 (16 Nov 2026) follows the final design (90 screens): call logs count, conta
 9. **Suspension** (after a complaint to the help address, or a report) removes a person from every card and stops their syncs and lookups. A moderator can also **hold** a number's popular name: it's removed at once and never worked out again for that number.
 10. **Inactive accounts** (not seen for 90 days) are deleted with everything they synced.
 11. **Deleting an account** removes the profile, every synced number and saved name at once, then the sign-in account.
+12. **The automatic tests' accounts** (test numbers whose requests carry `X-Test-Run: 1`) are seen, counted and told about only among themselves (22 Dec 2026). They use the same exclusion as blocked people, plus a check where pushes are queued.
 
 ## 3. Real-time behaviour
 
