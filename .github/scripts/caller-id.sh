@@ -81,6 +81,7 @@ ring c 9000000078 answer
 ring d 9000000003 cancel
 ring e 9000000078 cancel
 ring f 9000000003 cancel
+ring g 9000000003 cancel
 
 wait $TEST_PID
 if [ "${DEMO_VIDEO:-0}" = 1 ]; then wait $REC_PID 2>/dev/null; sleep 3; adb pull /sdcard/demo.mp4 "$OUT/demo.mp4" || echo "::warning::no demo video"; fi
@@ -90,7 +91,7 @@ for f in $(adb shell run-as $PKG ls files/ring-screens 2>/dev/null | tr -d '\r')
 done
 adb logcat -d -s FoundWithRing FoundWithCallerIdTest FoundWithAfterCall > "$OUT/logcat.txt"
 grep -E "FoundWithCallerIdTest|FoundWithRing" "$OUT/logcat.txt" | tail -30
-CALLER_OK=1; grep -q "^OK (6 tests)" "$OUT/caller-id.log" || CALLER_OK=0
+CALLER_OK=1; grep -q "^OK (7 tests)" "$OUT/caller-id.log" || CALLER_OK=0
 fi
 
 # ---- Timing (30 Nov 2026): how fast real changes on the server reach the phone. One emulator

@@ -100,6 +100,7 @@ class CallerIdTest {
             assertTrue("the ringing note must be silent", n.channelId == app.foundwith.call.Notifier.CALLS_QUIET)
             assertEquals("$CALLER (their own name)", n.extras.getString("android.title"))
             shot("d-notification")
+            for (n in 2..6) { Thread.sleep(700); shot("d-notification-$n") }
             seen("d")
             assertTrue("the note stayed after the call", waitUntil(30_000) { ringing() == null })
         } finally {
@@ -133,6 +134,30 @@ class CallerIdTest {
         if (title.startsWith("None of your people")) assertTrue("no warning: $line", line!!.contains("Be careful"))
         seen("f")
         assertTrue("the card stayed after the call ended", waitUntil(30_000) { RingPopup.cardText() == null })
+    }
+
+    /** The phone asleep, no "Display over other apps": the note over the phone's own ringing screen (22 Dec 2026). */
+    @Test
+    fun g_onALockedPhoneTheNotificationShowsOverTheRingingScreen() {
+        shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW deny")
+        try {
+            assertTrue("overlay still allowed", waitUntil(5_000) { !RingPopup.canOverlay(context) })
+            ready()
+            shell("input keyevent 223")
+            Thread.sleep(2_000)
+            File(context.filesDir, "ring-g.ready").writeText("1")
+            val manager = context.getSystemService(NotificationManager::class.java)
+            waitUntil(60_000) {
+                manager.activeNotifications.firstOrNull { it.tag == "ringing" }?.notification?.extras?.getString("android.title")
+                    ?.let { !it.startsWith("Checking") } == true || RingPopup.cardText() != null
+            }
+            for (n in 1..7) { shot("g-locked-$n"); Thread.sleep(700) }
+            seen("g")
+            waitUntil(30_000) { manager.activeNotifications.none { it.tag == "ringing" } }
+        } finally {
+            shell("input keyevent 224"); shell("wm dismiss-keyguard")
+            shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow")
+        }
     }
 
     // ------------------------------------------------------------------ helpers

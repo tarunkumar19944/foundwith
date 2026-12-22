@@ -212,7 +212,8 @@ class Notifier(private val context: Context) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(text, more).joinToString("\n")))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setSilent(true)
+            // Without sound through its channel, not setSilent: Android never pops up a notification marked
+            // silent, so until 22 Dec 2026 this one was only ever in the panel.
             .setOnlyAlertOnce(true)
             .setTimeoutAfter(90_000)
             .build()
