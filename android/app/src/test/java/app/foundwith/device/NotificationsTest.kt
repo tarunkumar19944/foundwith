@@ -100,6 +100,9 @@ class NotificationsTest {
         assertEquals("Ravi Kumar (their own name)", ringing.extras.getString("android.title"))
         assertEquals("Known to Priya and Meena", ringing.extras.getString("android.text"))
         assertEquals("Known to Priya and Meena\n3 people on WhoHas · Not popular", ringing.extras.getCharSequence("android.bigText").toString())
+        // Android never pops up a notification marked silent (which sets this); its channel has no sound anyway.
+        assertEquals("it wouldn't pop up", android.app.Notification.GROUP_ALERT_ALL, ringing.groupAlertBehavior)
+        assertNull("beside the name, cutting it short", ringing.extras.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT))
     }
 
     @Test

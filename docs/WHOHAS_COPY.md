@@ -268,7 +268,7 @@ Rules (Y, 21–22 Nov): a call (received, missed or dialled) is told only when s
 | A contact's count went up (no call) | **Raju Plumber** · 2 more people have this number · now 14 |
 | A caller now known to someone you know | **+91 90080 11223** · Now known to Kiran Sir |
 | Your number went up | **1 more person has your number** · Ravi Kumar · Now 23 (who it is, when you know them: Ravi Kumar and 2 more · Now 25; else just Now 23) |
-| While it rings, without the card (22 Dec: the name) | **Ravi Kumar (their own name)** · Known to Priya and 3 more · 4 people on WhoHas · Not popular. No name: **Known to Priya and 3 more** · 4 people on WhoHas · Not popular |
+| While it rings, without the card (22 Dec: the name, and it pops up) | **Ravi Kumar (their own name)** · Known to Priya and 3 more · 4 people on WhoHas · Not popular. No name: **Known to Priya and 3 more** · 4 people on WhoHas · Not popular. No sound. On a locked phone it shows at the top of the ringing screen, clear of Answer and Decline; on a phone in use Android keeps its own call banner on top, so only the card ("Display over other apps") is seen there. |
 | Several changes | one notification each; four or more stack under **WhoHas · 5 changes** |
 | Reached a level | **You're Popular now** · 10 people have your number. 40 more and you're Highly popular. · Share in group |
 | Close to a level (at most once a week) | **2 more people and you're Popular** · 8 people have your number. Share WhoHas in a group. · Share in group |

@@ -197,8 +197,9 @@ class Notifier(private val context: Context) {
 
     /**
      * Caller ID without "Display over other apps" (29 Nov 2026): who is calling and who you know has the
-     * number, as a pop-up notification while the phone rings. Silent, so it never plays over the ringtone.
-     * [more]: a further line, seen when the notification is opened out.
+     * number, as a pop-up notification while the phone rings. Its channel has no sound, so it never plays over
+     * the ringtone. On a locked phone it shows over the ringing screen, above Answer and Decline; on one in
+     * use, Android keeps its own call banner on top. [more]: a further line, seen when it is opened out.
      */
     fun postRinging(e164: String, title: String, line: String?, more: String? = null) {
         if (!canPost()) return
@@ -206,7 +207,8 @@ class Notifier(private val context: Context) {
         val notification = NotificationCompat.Builder(context, CALLS_QUIET)
             .setSmallIcon(R.drawable.ic_stat_found_with)
             .setColor(ACCENT)
-            .setSubText("Calling now")
+            // The whole first line is for the name: no "Calling now" or time beside it, which cut it short.
+            .setShowWhen(false)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(text, more).joinToString("\n")))

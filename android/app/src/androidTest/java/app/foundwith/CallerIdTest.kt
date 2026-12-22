@@ -100,7 +100,8 @@ class CallerIdTest {
             assertTrue("the ringing note must be silent", n.channelId == app.foundwith.call.Notifier.CALLS_QUIET)
             assertEquals("$CALLER (their own name)", n.extras.getString("android.title"))
             shot("d-notification")
-            for (n in 2..6) { Thread.sleep(700); shot("d-notification-$n") }
+            Thread.sleep(1_500)
+            shot("d-notification-2")                                     // with the phone's own call banner up
             seen("d")
             assertTrue("the note stayed after the call", waitUntil(30_000) { ringing() == null })
         } finally {
@@ -147,13 +148,14 @@ class CallerIdTest {
             Thread.sleep(2_000)
             File(context.filesDir, "ring-g.ready").writeText("1")
             val manager = context.getSystemService(NotificationManager::class.java)
-            waitUntil(60_000) {
-                manager.activeNotifications.firstOrNull { it.tag == "ringing" }?.notification?.extras?.getString("android.title")
-                    ?.let { !it.startsWith("Checking") } == true || RingPopup.cardText() != null
-            }
-            for (n in 1..7) { shot("g-locked-$n"); Thread.sleep(700) }
+            fun title() = manager.activeNotifications.firstOrNull { it.tag == "ringing" }?.notification?.extras?.getString("android.title")
+            // (Android 12 can still show the card, as in step d.)
+            assertTrue("no name while it rang: ${title()}", waitUntil(60_000) {
+                title() == "$CALLER (their own name)" || RingPopup.cardName() == "$CALLER their own name"
+            })
+            for (n in 1..6) { shot("g-locked-$n"); Thread.sleep(500) }
             seen("g")
-            waitUntil(30_000) { manager.activeNotifications.none { it.tag == "ringing" } }
+            assertTrue("the note stayed after the call", waitUntil(30_000) { title() == null && RingPopup.cardText() == null })
         } finally {
             shell("input keyevent 224"); shell("wm dismiss-keyguard")
             shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow")

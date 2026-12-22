@@ -14,6 +14,8 @@ adb logcat -c
 # The slow emulator's "Pixel Launcher isn't responding" box covered the app after sign-in (2 Dec 2026).
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put global anr_show_background 0
+# Android's "Viewing full screen" hint covered the ringing screen of a locked phone (22 Dec 2026).
+adb shell settings put secure immersive_mode_confirmations confirmed
 
 # The emulator signs in as the Test Caller (+91 90000 00009), not the phones' account: the real
 # phones on Test Lab use that one and would overwrite this phone's contacts mid-test (30 Nov 2026).
