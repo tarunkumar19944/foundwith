@@ -80,7 +80,12 @@ class AsyncpgDatabase:
         finally:
             if len(self._used_at) > 200:         # connections long gone; forgetting them only costs a check
                 self._used_at.clear()
-            self._used_at[pid] = time.monotonic()
+            self._used_at[pid] = time.time()
+            # A connection that broke while in use is thrown away here. asyncpg's own release can leave
+            # it holding its place in the pool for good, and after enough of those no request gets one.
+            with suppress(Exception):            # (raises when asyncpg has already let go of it)
+                if conn.is_closed():
+                    conn.terminate()
             await self._pool.release(conn)
 
     async def _working_connection(self) -> tuple[Any, int]:
@@ -95,7 +100,8 @@ class AsyncpgDatabase:
             conn = await self._pool.acquire(timeout=self._acquire_timeout_s)
             try:
                 pid = conn.get_server_pid()
-                if time.monotonic() - self._used_at.get(pid, float("-inf")) > CHECK_IDLE_S:
+                # The wall clock: it also counts time in which the whole server was suspended.
+                if time.time() - self._used_at.get(pid, float("-inf")) > CHECK_IDLE_S:
                     await conn.fetchval("SELECT 1", timeout=CHECK_TIMEOUT_S)
                 return conn, pid
             except BaseException as exc:

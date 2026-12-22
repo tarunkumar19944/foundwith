@@ -8,3 +8,7 @@ requires-python = ">=3.12"
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-q"
+# A test that hangs stops the run after a minute, with the line it hung on, instead of holding up
+# a deploy until the build times out (22 Dec 2026). The whole suite takes about 15 seconds.
+faulthandler_timeout = 60
+faulthandler_exit_on_timeout = true

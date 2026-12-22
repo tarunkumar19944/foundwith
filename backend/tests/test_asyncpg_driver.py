@@ -3,12 +3,14 @@ installed; Cloud Build and the GitHub workflow install it, so every deploy exerc
 statement the app sends through the real driver (bytea, arrays, dates, timestamps) before anything
 is deployed."""
 
+import asyncio
 import datetime as dt
 import time
 
 import pytest
 
 from foundwith import admin, maintenance, push
+from foundwith import db as db_module
 from foundwith.auth import Identity
 from foundwith.db import AsyncpgDatabase
 from foundwith.errors import AccountExists, AccountSuspended
@@ -154,52 +156,84 @@ async def _pool(pg_conninfo: str, size: int):
                                      server_settings={"application_name": "pool-under-test"})
 
 
-async def _drop_all(killer) -> None:
+def _drop_all(db) -> None:
     """The database closes the pool's connections while the server is paused, as Cloud Run pauses it
-    between requests: the event loop doesn't run, so it can't see them close."""
-    await killer.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'pool-under-test'")
+    between requests. Not async on purpose: the event loop stands still, so it can't see them close."""
+    db.conn.run("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'pool-under-test'")
     time.sleep(0.05)
+
+
+def _goodbye(raw) -> None:
+    """The database's goodbye message reaches an idle connection, and the server is paused before the
+    connection is seen to close: asyncpg then thinks something is still running on it."""
+    fields = b"SFATAL\0VFATAL\0C57P01\0Mterminating connection due to administrator command\0\0"
+    raw._protocol.data_received(b"E" + (len(fields) + 4).to_bytes(4, "big") + fields)
+
+
+async def _use(database) -> int:
+    async with database.acquire() as conn, conn.transaction():
+        return await conn.fetchval("SELECT 1")
+
+
+async def _all_places_free(database, size: int) -> None:
+    """The pool can still lend every connection at the same time: none was lost on the way."""
+    lent = [database.acquire() for _ in range(size)]
+    conns = [await a.__aenter__() for a in lent]
+    assert len({c.get_server_pid() for c in conns}) == size
+    for a in lent:
+        await a.__aexit__(None, None, None)
 
 
 async def test_a_connection_dropped_while_idle_is_replaced(db, pg_conninfo, monkeypatch):
     """Production, 13 to 16 Dec 2026: three push runs failed with "connection was closed in the
     middle of operation" on the first statement after a quiet spell."""
-    from foundwith import db as db_module
     pool = await _pool(pg_conninfo, 4)
-    killer = await asyncpg.connect(**{**_kwargs(pg_conninfo), "database": "foundwith_test"})
-    database = AsyncpgDatabase(pool)
+    database = AsyncpgDatabase(pool, acquire_timeout_s=2.0)
     try:
-        async def use() -> int:
-            async with database.acquire() as conn, conn.transaction():
-                return await conn.fetchval("SELECT 1")
-
         # Without the check this is the failure itself, so the test below proves something.
-        await use()
+        await _use(database)
         with monkeypatch.context() as m:
             m.setattr(db_module, "CHECK_IDLE_S", float("inf"))
-            await _drop_all(killer)
-            with pytest.raises(asyncpg.ConnectionDoesNotExistError):
-                await use()
+            _drop_all(db)
+            with pytest.raises(asyncpg.ConnectionDoesNotExistError, match="closed in the middle of operation"):
+                await _use(database)
 
         monkeypatch.setattr(db_module, "CHECK_IDLE_S", 0.0)              # every connection counts as idle
         for _ in range(20):
-            assert await use() == 1
-            await _drop_all(killer)
+            assert await _use(database) == 1
+            _drop_all(db)
         # All of them dropped at once, then many requests together: each gets a working one.
-        import asyncio
         for _ in range(5):
-            await asyncio.gather(*[use() for _ in range(8)])
-            await _drop_all(killer)
-            assert await asyncio.gather(*[use() for _ in range(8)]) == [1] * 8
-        # And none was lost on the way: the pool can still lend all four at the same time.
-        lent = [database.acquire() for _ in range(4)]
-        conns = [await a.__aenter__() for a in lent]
-        assert len({c.get_server_pid() for c in conns}) == 4
-        for a in lent:
-            await a.__aexit__(None, None, None)
+            await asyncio.gather(*[_use(database) for _ in range(8)])
+            _drop_all(db)
+            assert await asyncio.gather(*[_use(database) for _ in range(8)]) == [1] * 8
+        # The goodbye read, the closing not yet: another error inside asyncpg, the same answer here.
+        for _ in range(5):
+            async with database.acquire() as conn:
+                raw = conn._con
+            _goodbye(raw)
+            assert await _use(database) == 1
+        await _all_places_free(database, 4)
     finally:
-        await killer.close()
-        await database.close()
+        pool.terminate()                                                  # not close(): that waits for ever on a lost place
+
+
+async def test_a_connection_that_breaks_in_use_gives_its_place_back(db, pg_conninfo, monkeypatch):
+    """asyncpg 0.30 keeps the place of a connection that failed this way: after as many of these as
+    the pool has places, every request would wait and fail until the server restarted."""
+    monkeypatch.setattr(db_module, "CHECK_IDLE_S", float("inf"))         # used a moment ago: not checked
+    pool = await _pool(pg_conninfo, 2)
+    database = AsyncpgDatabase(pool, acquire_timeout_s=2.0)
+    try:
+        for _ in range(6):
+            with pytest.raises(asyncpg.InternalClientError):
+                async with database.acquire() as conn:
+                    _goodbye(conn._con)
+                    async with conn.transaction():
+                        raise AssertionError("never reached")
+        await _all_places_free(database, 2)
+    finally:
+        pool.terminate()
 
 
 async def test_a_busy_connection_is_not_checked_again(db, pg_conninfo):
@@ -218,7 +252,7 @@ async def test_a_busy_connection_is_not_checked_again(db, pg_conninfo):
 
         assert await queries(idle=True) == await queries(idle=False) + 1
     finally:
-        await database.close()
+        pool.terminate()
 
 
 async def test_when_the_database_is_really_down_the_error_comes_through():
