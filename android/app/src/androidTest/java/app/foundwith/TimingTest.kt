@@ -108,8 +108,15 @@ class TimingTest {
 
     private data class News(val title: String, val text: String, val at: Long, val onlyAlertOnce: Boolean)
 
-    /** The joins and changes in the notification panel. */
-    private fun news(): List<News> = context.getSystemService(NotificationManager::class.java).activeNotifications
+    /**
+     * This event's joins and changes in the notification panel. Not other contacts' ("FW Test Plumber"): the
+     * phone tests can run at the same moment and change their counts, which is news of its own (22 Dec 2026).
+     */
+    private fun news(): List<News> = allNews().filter { n ->
+        listOf("Bala Timing", "FW Timing Shop", "A number").any { n.title.startsWith(it) } || n.title.endsWith("your number")
+    }
+
+    private fun allNews(): List<News> = context.getSystemService(NotificationManager::class.java).activeNotifications
         .filter { it.notification.channelId in setOf("friends_joined", "number_changes") &&
             (it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY) == 0 }
         .map {
