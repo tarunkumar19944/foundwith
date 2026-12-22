@@ -59,6 +59,12 @@ class CallerIdTest {
         assertTrue("card said: $title", !title.startsWith("Checking") && !title.startsWith("Couldn't"))
         assertTrue("the answer took $ms ms", ms < 8_000)
         assertEquals("FW Ring Contact", RingPopup.cardName())
+        // Android's "ringing" message for the call before (step a) can come only now: on 22 Dec 2026 the card then
+        // changed to that caller. It stays with the one who is ringing.
+        RingPopup.ringing(context, "9000000078", alreadyRinging = true)
+        Thread.sleep(2_000)
+        assertEquals("FW Ring Contact", RingPopup.cardName())
+        assertEquals(title, RingPopup.cardText()?.first)
         seen("b")
         assertTrue("the card stayed after the call ended", waitUntil(30_000) { RingPopup.cardText() == null })
     }

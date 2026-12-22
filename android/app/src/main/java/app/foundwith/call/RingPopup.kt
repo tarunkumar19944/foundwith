@@ -27,6 +27,7 @@ import app.foundwith.core.Naming
 import app.foundwith.core.PhoneNumbers
 import app.foundwith.core.RingWords
 import app.foundwith.core.Ringing
+import app.foundwith.core.RingingCall
 import app.foundwith.core.ShownName
 import app.foundwith.data.SavedNumber
 import app.foundwith.graph
@@ -48,8 +49,8 @@ object RingPopup {
     private const val TAG = "FoundWithRing"
     private val main = Handler(Looper.getMainLooper())
     private var shown: View? = null
-    private var shownNumber: String? = null
-    private var shownAt = 0L
+    /** Which call the card is for (22 Dec 2026: never the one before, however late Android tells of it). */
+    private val call = RingingCall()
 
     /** WhoHas holds the caller ID role (Android 10+). */
     fun isCallerId(context: Context): Boolean =
@@ -61,18 +62,19 @@ object RingPopup {
     /** Caller ID is fully on: the role (or Phone), and the card over the ringing screen. */
     fun isReady(context: Context): Boolean = (isCallerId(context) || context.graph.book.hasPhonePermission()) && canOverlay(context)
 
-    /** The phone started ringing with [raw]: look up who has it and show the card. Twice for one call is once. */
-    /** [alreadyRinging]: from the phone's "ringing" signal (else caller ID, which starts just before). */
+    /**
+     * The phone started ringing with [raw]: look up who has it and show the card. Twice for one call is once.
+     * [alreadyRinging]: from the phone's "ringing" signal (else caller ID, which starts just before).
+     */
     fun ringing(context: Context, raw: String?, alreadyRinging: Boolean = false): kotlinx.coroutines.Job? {
         val app = context.applicationContext
         val graph = app.graph
         val e164 = PhoneNumbers.normalise(raw) ?: return null
         if (!graph.auth.isSignedIn || !graph.store.ringCard) { Log.i(TAG, "ringing: off or signed out"); return null }
-        val now = System.currentTimeMillis()
-        synchronized(this) {
-            if (shownNumber == e164 && now - shownAt < 60_000) { if (alreadyRinging) sawRinging = true; return null }
-            shownNumber = e164; shownAt = now
-            sawRinging = alreadyRinging
+        when (call.signal(e164, System.currentTimeMillis(), fromAndroid = alreadyRinging)) {
+            RingingCall.Signal.SAME -> return null
+            RingingCall.Signal.LATE -> { Log.i(TAG, "ringing: late word of the call before, ignored"); return null }
+            RingingCall.Signal.NEW -> Unit
         }
         Log.i(TAG, "ringing: card for a call, overlay=${canOverlay(app)}, callerId=${isCallerId(app)}")
         show(app, e164, RingWords(null, Ringing.CHECKING))
@@ -82,7 +84,7 @@ object RingPopup {
             // when the lookup fails.
             val saved = runCatching { graph.book.contactFor(e164) }.getOrNull()
             val contact = Ringing.contact(saved?.shownName)
-            if (contact != null && stillThisCall(e164)) show(app, e164, RingWords(contact, Ringing.CHECKING))
+            if (contact != null && call.isFor(e164)) show(app, e164, RingWords(contact, Ringing.CHECKING))
             val words = try {
                 withTimeout(6_000) { lookUp(app, e164, saved) }
             } catch (e: TimeoutCancellationException) {
@@ -91,13 +93,11 @@ object RingPopup {
                 Log.w(TAG, "ring lookup failed", e)
                 RingWords(contact, "Couldn't check this number", Ringing.AFTER_THE_CALL)
             }
-            if (!stillThisCall(e164)) return@launch                       // the call already ended
+            if (!call.isFor(e164)) return@launch                          // the call already ended
             Log.i(TAG, "ringing: answered, name from ${words.name?.source ?: "nobody"}")
             show(app, e164, words)
         }
     }
-
-    private fun stillThisCall(e164: String): Boolean = synchronized(this) { shownNumber == e164 }
 
     /**
      * A late "ended" for the call before mustn't take a new card: the phone is ringing right now, or the
@@ -105,7 +105,7 @@ object RingPopup {
      * still caught at once by the call-state watch.
      */
     fun stillRinging(context: Context): Boolean =
-        (shownNumber != null && !sawRinging && System.currentTimeMillis() - shownAt < 5_000) || ringingNow(context)
+        call.justStarted(System.currentTimeMillis()) || ringingNow(context)
 
     private fun ringingNow(context: Context): Boolean = runCatching {
         @Suppress("DEPRECATION", "MissingPermission")
@@ -147,11 +147,9 @@ object RingPopup {
      * Caller ID can start before the phone rings (Android asks WhoHas first), so "not ringing" counts
      * only after it has rung: answered or ended.
      */
-    @Volatile private var sawRinging = false
-
     private fun changed(context: Context, state: Int) {
-        if (state == android.telephony.TelephonyManager.CALL_STATE_RINGING) sawRinging = true
-        else if (sawRinging) gone(context)
+        if (state == android.telephony.TelephonyManager.CALL_STATE_RINGING) call.rung()
+        else if (call.hasRung) gone(context)
     }
 
     private fun stopWatching(context: Context) {
@@ -167,7 +165,7 @@ object RingPopup {
 
     /** The call was answered or ended. */
     fun gone(context: Context) {
-        synchronized(this) { shownNumber = null; sawRinging = false }
+        call.ended()
         main.post {
             shown?.let { v -> runCatching { (context.applicationContext.getSystemService(WindowManager::class.java)).removeView(v) } }
             shown = null
@@ -213,7 +211,7 @@ object RingPopup {
             return
         }
         main.post {
-            if (!stillThisCall(e164)) return@post                        // it ended just now: no card after that
+            if (!call.isFor(e164)) return@post                           // it ended just now: no card after that
             runCatching {
                 val wm = context.getSystemService(WindowManager::class.java)
                 val existing = shown
