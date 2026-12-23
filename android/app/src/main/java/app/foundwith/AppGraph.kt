@@ -10,6 +10,7 @@ import app.foundwith.data.LocalStore
 import app.foundwith.data.LookupResult
 import app.foundwith.data.SearchHistory
 import app.foundwith.data.SyncEngine
+import app.foundwith.ui.PersonPhoto
 import app.foundwith.work.Scheduling
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,7 @@ class AppGraph(val context: Context) {
         store.clear()
         searches.forget()
         lookups.clear()
+        PersonPhoto.folder(context).deleteRecursively()       // photos sent with Ask and Tell: they show numbers
         notifier.cancelAll()
         model.reset()
     }

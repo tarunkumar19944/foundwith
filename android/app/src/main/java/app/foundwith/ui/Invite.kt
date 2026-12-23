@@ -50,7 +50,8 @@ import app.foundwith.data.Invites
 /**
  * Invite friends: share your link anywhere, or tell the people you call most, one at a time, how
  * many people on WhoHas have their number (the real count). Only people not on WhoHas are listed.
- * Each Tell opens WhatsApp (or Messages) with the message typed in, for the person to send.
+ * Each Tell opens WhatsApp with a photo of that count and the message typed in, for the person to
+ * send (ui/SendPhoto); without WhatsApp, Messages with the text.
  */
 @Composable
 fun InviteScreen(graph: AppGraph, onBack: () -> Unit) {
@@ -110,7 +111,7 @@ fun InviteScreen(graph: AppGraph, onBack: () -> Unit) {
             items(candidates, key = { it.e164 }) { person ->
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     TellRow(person, told = person.e164 in told) {
-                        context.messagePerson(person.e164, Messages.invite(person.others, link, person.lowerBound))
+                        scope.launch { context.tellPerson(person.e164, person.others, person.lowerBound, link, state.profile?.name) }
                         told = told + person.e164
                         scope.launch { graph.model.recordTell(person.e164) }
                     }

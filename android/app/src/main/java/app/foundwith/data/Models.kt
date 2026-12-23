@@ -15,6 +15,8 @@ data class Holder(
     val known: Boolean = false,
     /** Set when the viewer knows this person: the reference of their number on the viewer's phone. */
     @SerialName("contact_ref") val contactRef: String? = null,
+    /** They have the number in their contacts, not only in their call log (people the viewer knows; 23 Dec 2026). */
+    val saved: Boolean? = null,
 )
 
 @Serializable

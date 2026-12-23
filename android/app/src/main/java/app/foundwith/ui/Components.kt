@@ -110,14 +110,18 @@ fun Context.shareText(text: String) {
     runCatching { startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
+/** WhatsApp, then WhatsApp Business (both are in the manifest's queries). */
+internal val WHATSAPP = listOf("com.whatsapp", "com.whatsapp.w4b")
+
 /**
  * Opens a chat with one person, [text] typed in, for them to send: WhatsApp when it's installed
  * (also WhatsApp Business), else Messages, else the share sheet. Nothing is sent by itself.
+ * Ask and Tell go with a photo (ui/SendPhoto); this is what they fall back to without WhatsApp.
  */
 fun Context.messagePerson(e164: String?, text: String) {
     if (e164 == null) return shareText(text)
     val digits = e164.trimStart('+')
-    for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+    for (pkg in WHATSAPP) {
         val chat = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits?text=${Uri.encode(text)}"))
             .setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
@@ -141,21 +145,26 @@ fun Context.messagePerson(e164: String?, text: String) {
  * The picture is copied to the cache and handed over through the app's FileProvider.
  */
 fun Context.shareImage(resId: Int, text: String, title: String) {
-    val file = runCatching {
-        val dir = java.io.File(cacheDir, "shared").apply { mkdirs() }
-        java.io.File(dir, "whohas.png").also { out ->
-            resources.openRawResource(resId).use { input -> out.outputStream().use { input.copyTo(it) } }
-        }
-    }.getOrNull() ?: return shareText(text)
-    val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", file)
-    val send = Intent(Intent.ACTION_SEND).setType("image/png")
-        .putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_TEXT, text)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = android.content.ClipData.newRawUri(null, uri)
+    val send = runCatching { pictureToSend(pictureFile(resId), text) }.getOrNull() ?: return shareText(text)
     runCatching {
         startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }.onFailure { shareText(text) }
+}
+
+/** The app's own picture [resId] as a file another app can read. */
+internal fun Context.pictureFile(resId: Int): java.io.File =
+    java.io.File(PersonPhoto.folder(this), "whohas.png").also { out ->
+        resources.openRawResource(resId).use { input -> out.outputStream().use { input.copyTo(it) } }
+    }
+
+/** [picture] (in [PersonPhoto.folder]) with [text] under it, for another app to send. */
+internal fun Context.pictureToSend(picture: java.io.File, text: String): Intent {
+    val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", picture)
+    return Intent(Intent.ACTION_SEND).setType("image/png")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_TEXT, text)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        .apply { clipData = android.content.ClipData.newRawUri(null, uri) }
 }
 
 /** Copies the plain ten digits. Android 13 and later show their own "Copied" box; older phones get a short toast. */

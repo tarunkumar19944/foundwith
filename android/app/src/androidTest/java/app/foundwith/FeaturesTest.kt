@@ -1,6 +1,7 @@
 package app.foundwith
 
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -22,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import kotlinx.coroutines.runBlocking
+import app.foundwith.core.Messages
 import app.foundwith.ui.cardFor
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -428,6 +430,109 @@ class FeaturesTest {
         check("g4 Share in group opens Android's share sheet", sheet != null && sheet != app)
         device.pressBack(); Thread.sleep(1_000)
         device.pressBack(); compose.waitForIdle()
+        device.pressBack(); compose.waitForIdle()
+    }
+
+    /** What WhoHas opens in other apps, caught on its way: nothing else opens. */
+    private class Outgoing : android.app.Instrumentation.ActivityMonitor() {
+        private val caught = java.util.concurrent.LinkedBlockingQueue<Intent>()
+        override fun onStartActivity(intent: Intent): android.app.Instrumentation.ActivityResult {
+            caught.add(Intent(intent))
+            return android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK, null)
+        }
+        fun next(): Intent? = caught.poll(20, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    /** A photo on its way to one person: who it is for, its text, and the picture (kept with the screens). */
+    private fun checkPhoto(step: String, sent: Intent?, person: String, text: String, since: Long, height: Int) {
+        log("$step after ${System.currentTimeMillis() - since} ms: ${sent?.action} ${sent?.`package`} ${sent?.getStringExtra("jid")} " +
+            "\"${sent?.getStringExtra(Intent.EXTRA_TEXT)?.replace("\n", " / ")}\"")
+        check("$step opens WhatsApp for that person", sent != null && sent.action == Intent.ACTION_SEND && sent.`package` == "com.whatsapp" &&
+            sent.getStringExtra("jid") == person.trimStart('+') + "@s.whatsapp.net")
+        check("$step has the right text", sent?.getStringExtra(Intent.EXTRA_TEXT) == text)
+        val uri = sent?.clipData?.getItemAt(0)?.uri
+        val picture = uri?.let { u -> runCatching { context.contentResolver.openInputStream(u)?.use { it.readBytes() } }.getOrNull() }
+        if (picture != null) File(context.getExternalFilesDir(null), "screens").apply { mkdirs() }.resolve("$step-photo.png").writeBytes(picture)
+        val shown = picture?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+        check("$step has its photo (${shown?.width} x ${shown?.height}, ${(picture?.size ?: 0) / 1024} KB)",
+            shown != null && shown.width == 1080 && shown.height == height)
+    }
+
+    /**
+     * Ask, Tell and Invite friends go to one person with a photo (Y, 23 Dec 2026). WhatsApp isn't on an
+     * emulator: what would open there is caught, and its photo kept. Bala is someone the phone knows,
+     * and has 66 (a caller) and 67 (a contact not on WhoHas) in his contacts.
+     */
+    @Test
+    fun j1_photosForOnePerson() {
+        assertTrue("Home didn't open", onHome(60_000))
+        refreshUntil(90_000) {
+            val state = graph.model.state.value
+            (state.cardFor(contact67)?.total ?: 0) >= 1 && state.cardFor(callLog66)?.known.orEmpty().isNotEmpty()
+        }
+        val state = graph.model.state.value
+        val link = state.cards?.circle?.invite?.link.orEmpty()
+        val asked = state.cardFor(callLog66)?.known?.firstOrNull()
+        log("j1 name=${state.profile?.name} link=$link asked=${asked?.name} saved=${asked?.saved} total=${state.cardFor(callLog66)?.total}")
+        check("j1 the server says Bala has the caller's number saved", asked?.saved == true)
+        val outgoing = Outgoing()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.addMonitor(outgoing)
+        try {
+            tapTab("Call log")
+            settle()
+            compose.onAllNodes(hasText("+91 90000 00066")).onFirst().performClick()
+            waitFor("Ask", 20_000)
+            settle()
+            var at = System.currentTimeMillis()
+            tap("Ask")
+            checkPhoto("j1-ask", outgoing.next(), bala, Messages.ask(callLog66), at, height = 1080)
+            goBack()
+
+            tapTab("Contacts")
+            tap("FWBadge67")
+            waitFor("Tell FWBadge67 on WhatsApp", 20_000)
+            settle()
+            shot("j1-contact-card")
+            at = System.currentTimeMillis()
+            tap("Tell FWBadge67 on WhatsApp")
+            checkPhoto("j1-tell", outgoing.next(), contact67, Messages.join(1, link), at, height = 1350)
+            check("j1 the button then says Told", exists("Told"))
+            goBack()
+
+            openSettings()
+            tap("Invite friends")
+            settle()
+            shot("j1-invite")
+            // The first one with Tell, whoever it is: a photo with their count, or the WhoHas picture at 0.
+            at = System.currentTimeMillis()
+            compose.onAllNodes(hasText("Tell") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+            val sent = outgoing.next()
+            val person = "+" + sent?.getStringExtra("jid").orEmpty().substringBefore('@')
+            val others = graph.model.state.value.cardFor(person)?.total ?: 0
+            check("j1 Invite friends tells one of the phone's contacts", person in graph.model.state.value.contactsByE164)
+            checkPhoto("j1-invite", sent, person, if (others > 0) Messages.join(others, link) else Messages.invite(0, link), at,
+                height = if (others > 0) 1350 else 1698)
+            goBack()
+            goBack()
+        } finally {
+            instrumentation.removeMonitor(outgoing)
+        }
+        // For real, on this phone without WhatsApp: a text message, as before.
+        tapTab("Call log")
+        settle()
+        compose.onAllNodes(hasText("+91 90000 00066")).onFirst().performClick()
+        waitFor("Ask", 20_000)
+        settle()
+        val app = device.currentPackageName
+        tap("Ask")
+        val end = System.currentTimeMillis() + 15_000
+        while (System.currentTimeMillis() < end && device.currentPackageName == app) Thread.sleep(500)
+        log("j1 without WhatsApp: $app -> ${device.currentPackageName}")
+        Thread.sleep(2_000)
+        shot("j1-without-whatsapp")
+        check("j1 without WhatsApp, Ask opens a text message", device.currentPackageName != app)
+        device.pressBack(); Thread.sleep(1_000)
         device.pressBack(); compose.waitForIdle()
     }
 

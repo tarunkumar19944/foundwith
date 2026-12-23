@@ -23,8 +23,19 @@ object Messages {
     }
 
     /**
-     * Tell (and Invite): sent to a contact who isn't on WhoHas. [others]: how many people on
-     * WhoHas have their number apart from the sender (the count on the sender's card).
+     * Tell, typed under the photo ([Photos.join]) to a contact who isn't on WhoHas: the photo says what
+     * WhoHas does, so this says only why to open the link. [others]: how many people on WhoHas have
+     * their number apart from the sender (at least 1).
+     */
+    fun join(others: Int, link: String, lowerBound: Boolean = false): String {
+        val people = HolderText.haveYours(Photos.withSender(others, lowerBound), lowerBound)
+        val look = if (others == 1 && !lowerBound) "See if you know the other" else "See which ones you know"
+        return "$people. One is me. $look:\n$link"
+    }
+
+    /**
+     * Tell without its photo: by text message on a phone without WhatsApp, and with the WhoHas
+     * picture when nobody else has their number yet ([others] 0).
      */
     fun invite(others: Int, link: String, lowerBound: Boolean = false): String = when {
         others <= 0 -> "$PITCH Join here:\n$link"

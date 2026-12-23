@@ -155,6 +155,7 @@ closed_steps() {
   note "check h3 a contact saved with WhoHas closed reaches others within 20 s (${ms} ms; app process: ${running:-none}): $(verdict "$ms" 20000)"
 }
 
+add_bala() { contact BalaTest +919000000003 >/dev/null; echo "$BALA_AT"; }
 if [ -n "${ONLY:-}" ]; then
   # Quick mode (3 Dec 2026): sign in, then only the steps named, e.g. ONLY="g4_settingsPages g7_notificationOpensCard".
   journey step01_signsInWithTheTestNumber
@@ -162,6 +163,7 @@ if [ -n "${ONLY:-}" ]; then
   for t in $ONLY; do
     case "$t" in
       r2_*) real "$t" & P=$!; serve n $PY add63; wait $P ;;
+      j1_*) add_bala >/dev/null; $PY change >/dev/null; feat "$t" ;;     # Bala, known, with 66 and 67 saved
       closed) closed_steps ;;
       dot) dot_steps ;;
       r*) real "$t" ;;
@@ -178,7 +180,6 @@ feat f1_badgesClearAndNoCallLogFlood & P=$!
 serve c $PY change
 wait $P
 
-add_bala() { contact BalaTest +919000000003 >/dev/null; echo "$BALA_AT"; }
 feat f3_joinTime & P=$!
 serve e add_bala
 wait $P
@@ -203,6 +204,7 @@ feat g1_contactCard
 feat g2_callLogAndPressAndHold
 feat g3_blockAndUnblock
 feat g4_settingsPages
+feat j1_photosForOnePerson
 real r1_nameSaveThenBackArrow
 feat g5_yourData
 feat g6_search

@@ -234,14 +234,25 @@ Order on screen (22 Nov 2026): who it is, with a copy icon beside the number →
 
 Opened in WhatsApp with the text typed in; the person sends it themselves.
 
+**Ask and Tell go with a photo (Y, 23 Dec 2026).** One look for both, drawn on the phone for that one person: WhoHas at the top, a big headline, and a white card with the number and one blue line under it. Only Tell has a blue band at the bottom, **Unknown number calling?** · WhoHas shows who knows it, because that person doesn't have the app yet; the Ask photo is square, without it (Y: not needed there). Counts are the real ones, and nobody is named except the reader ("you") and the sender.
+
+| Photo | Headline | Under the number | Text under the photo |
+|---|---|---|---|
+| Ask, any number not in your contacts | **Whose number is this?** | **Known to you and 4 more** (only you: Known to you). When they have it only in their call log: **You and 4 more have it** (only you: You have it too) | as below |
+| Ask, the owner gave a name | **Do you know Raju Sharma?** | the same | as below |
+| Tell | **65 people have your number** (64 others and the sender) | **Known to Tarun and 64 more**; when the sender has no name: Known to 65 people | 65 people have your number. One is me. See which ones you know:<br>{link} (two people: 2 people have your number. One is me. See if you know the other:) |
+| Tell, nobody else has it | the picture from Share in group | | the "no one else" text below |
+
+The letters in the blue circle come from the name that person chose on WhoHas, never from what the sender calls them; without one, a person sign. A long name gets smaller, then takes a second line. On a phone without WhatsApp a text message goes instead, with the words below.
+
 | Message | New text |
 |---|---|
 | Ask (owner unknown) | Hi, do you know whose number this is?<br>+91 98450 77120 |
 | Ask (with a known name) | Hi, do you know whose number this is?<br>+91 98450 77120<br>Some people know it as "Raju Plumber". (off with "known as" names) |
 | Ask (owner gave a name) | Hi, do you know Raju Sharma?<br>+91 98450 77120 |
-| Share / Invite (2+ others have their number) | Hi! I'm on WhoHas, and 7 more people there have your number. See who they are:<br>{link} |
-| Share / Invite (1 other) | Hi! I'm on WhoHas, and 1 more person there has your number. See who:<br>{link} |
-| Share / Invite (no one else) | Hi! I'm on WhoHas. If an unknown number calls either of us, we can see if the other knows them. Join here:<br>{link} |
+| Tell without WhatsApp (2+ others have their number) | Hi! I'm on WhoHas, and 7 more people there have your number. See who they are:<br>{link} |
+| Tell without WhatsApp (1 other) | Hi! I'm on WhoHas, and 1 more person there has your number. See who:<br>{link} |
+| Tell (no one else) | Hi! I'm on WhoHas. If an unknown number calls either of us, we can see if the other knows them. Join here:<br>{link} |
 | Share a number | +91 98450 77120<br>5 people on WhoHas have this number. See who:<br>{link} |
 | Share my link | Hi! I'm on WhoHas. If an unknown number calls either of us, we can see if the other knows them. Join here:<br>{link} |
 

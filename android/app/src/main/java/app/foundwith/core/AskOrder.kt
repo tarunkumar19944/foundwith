@@ -9,6 +9,10 @@ data class KnownPerson(
     val starred: Boolean = false,
     /** Calls with this person in the call log. */
     val calls: Int = 0,
+    /** The name they chose on WhoHas; null until they choose one. */
+    val ownName: String? = null,
+    /** They have the number in their contacts, not only in their call log; null when the server didn't say. */
+    val saved: Boolean? = null,
 )
 
 /** The small grey hint under each name in the Ask list. */

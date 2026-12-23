@@ -39,7 +39,7 @@ Banners: offline, notifications off, and the phone fix (only after calls keep be
 
 **A number's card.** The name, line, label and today's line. Then the people you know who have it, in this order: people you talk to often (3+ calls), favourites, contacts A–Z, then call-log-only. Buttons, each only when it applies:
 
-- **Ask** next to a person: only on numbers you haven't saved. Opens WhatsApp with the message typed in.
+- **Ask** next to a person: only on numbers you haven't saved. Opens WhatsApp with a photo of the number and the message typed in (23 Dec 2026; see [WHOHAS_COPY.md](WHOHAS_COPY.md), "Messages people send").
 - **Invite**: only on saved mobiles whose owner isn't on WhoHas.
 - **Call back**: only after a call from a number you haven't saved.
 - **⋮ menu**: Share this number; Save to contacts (if not saved); Block (only for people on WhoHas; blocks the person, and their number never shows them to you again).

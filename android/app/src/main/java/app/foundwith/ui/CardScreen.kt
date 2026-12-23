@@ -85,8 +85,9 @@ import kotlinx.coroutines.launch
  * One number's card, the same wherever it was opened from (Updates, Calls, Contacts, search, a
  * notification). Order (docs/WHOHAS_COPY.md): who it is → how many have it → people you know →
  * one main action → the list → "What does this mean?".
- *  - Ask only on numbers you haven't saved; it picks someone in your contacts first.
- *  - Invite only on saved mobile numbers whose owner isn't on WhoHas.
+ *  - Ask only on numbers you haven't saved; it picks someone in your contacts first. They get a
+ *    photo of the number with the question (ui/SendPhoto).
+ *  - Tell only on saved mobile numbers whose owner isn't on WhoHas: a photo of how many have theirs.
  *  - Call back only after a call from a number you haven't saved.
  *  - ⋮: Share number always; Save to contacts when it isn't saved; Block only for people on WhoHas.
  */
@@ -379,7 +380,7 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                                 name = ShownName(person.name, NameSource.CONTACT),
                                 line = line,
                                 trailing = if (askMode) ({
-                                    OutlinedButton(onClick = { context.messagePerson(person.e164, Messages.ask(e164, card?.name, card?.popularName)) },
+                                    OutlinedButton(onClick = { scope.launch { context.askPerson(e164, person, card) } },
                                         shape = RoundedCornerShape(22.dp), modifier = Modifier.heightIn(min = 44.dp)) { Text("Ask") }
                                 }) else null,
                                 onClick = person.e164?.let { p -> { onNumber(p) } },
@@ -446,7 +447,7 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                                     else "Tell them about WhoHas, so you can ask each other about unknown callers.",
                                     color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 PrimaryButton(if (invited) "Told" else "Tell $who on WhatsApp", {
-                                    context.messagePerson(e164, Messages.invite(total, link, lowerBound))
+                                    scope.launch { context.tellPerson(e164, total, lowerBound, link, state.profile?.name) }
                                     invited = true
                                     scope.launch { graph.model.recordTell(e164) }
                                 }, saffron = true, icon = Icons.Filled.Send)

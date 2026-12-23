@@ -27,6 +27,14 @@ class MessagesTest {
     }
 
     @Test
+    fun theTextUnderTheJoinPhotoCountsTheSenderToo() {
+        assertEquals("65 people have your number. One is me. See which ones you know:\n$link", Messages.join(64, link))
+        assertEquals("2 people have your number. One is me. See if you know the other:\n$link", Messages.join(1, link))
+        assertEquals("1,20,001 people have your number. One is me. See which ones you know:\n$link", Messages.join(1_20_000, link))
+        assertEquals("10,000+ people have your number. One is me. See which ones you know:\n$link", Messages.join(10_000, link, lowerBound = true))
+    }
+
+    @Test
     fun groupShareSaysWhatItDoesAndWhyTheGroupBenefits() {
         val text = Messages.groupShare(link)
         assertEquals(true, text.startsWith("Hi all! I'm using WhoHas. When an unknown number calls, it shows which people you know have that number"))
