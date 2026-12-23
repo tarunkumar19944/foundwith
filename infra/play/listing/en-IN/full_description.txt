@@ -1,19 +1,26 @@
-Unknown number calling? WhoHas shows which of your people have that number, so you can ask them who it is.
+Unknown number calling? WhoHas is a caller ID app. It shows who you know has the caller's number, so you can ask them who it is.
 
-For any phone number, WhoHas shows how many people on WhoHas have it in their contacts or call log, and which of them you know. People you know are shown by name; everyone else is just a count.
+WHILE THE PHONE RINGS
+Set WhoHas as your caller ID app. A small card over the ringing screen shows how many people on WhoHas have the number, and which of them you know.
 
-WHAT YOU GET
-• Right after a call: if someone on WhoHas has the caller's number, a notification tells you who you know has it. Copy the number, check it in Truecaller, or call back in one tap.
-• Search any number: see how many people have it and ask someone you know on WhatsApp.
-• Updates: every number on your phone that people on WhoHas have, with what changed on top.
-• Your own number: see how many people have it, how close you are to the next level, and when a friend joins with your link.
+AFTER THE CALL
+A notification tells you the same for missed and answered calls. The Call log tab shows it for your recent calls. Copy the number or call back in one tap.
 
-YOUR PRIVACY
-• WhoHas never messages or calls anyone on its own, never reads your messages and never listens to or records calls.
-• Phone numbers are stored only as one-way codes, on servers in India. The names in your contacts stay on your phone.
-• Your name is shown only to people who already have your number: as someone they know, or when they look up your number.
-• Turn off contacts or call log any time, download your data, or delete your account in the app.
+MORE
+• Search any number: see how many people have it, and ask someone you know on WhatsApp.
+• Updates: see when more people have a number on your phone, or when a friend joins.
+• Your own number: see how many people have it.
 
-WhoHas works best when your friends and family use it too: share it in your group, and everyone can recognise more callers.
+People you know are shown by name. Everyone else is only a count.
 
-Sign in with an Indian mobile number. Every kind of number is checked: mobiles, landlines, toll-free, service numbers and numbers from abroad. For people aged 18 and over.
+WHAT WHOHAS USES, AND WHO SEES IT
+• Contacts: WhoHas sends the phone numbers in your contacts to its server to match them, also when the app is closed. The names you saved stay on your phone. If someone who knows you looks up a number you have, they see your name.
+• Call log: WhoHas sends the numbers of your calls to its server to show who called, also when the app is closed. Only you see this. Your calls never count for other people.
+• Both are your choice. Without them you can still search any number.
+• WhoHas never hears or records calls, never blocks them, and never messages or calls anyone on its own.
+• Numbers from your phone are stored only as one-way codes.
+• Download your data or delete your account in the app at any time.
+
+WhoHas works best when your friends and family use it too: the more of you on it, the more callers you can recognise.
+
+Sign in with an Indian mobile number. WhoHas checks mobiles, landlines, toll-free and service numbers, and numbers from abroad. For people aged 18 and over.

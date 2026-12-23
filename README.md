@@ -31,7 +31,7 @@ flowchart LR
   mnt --> sql
 ```
 
-- **Region:** `asia-south1` (Mumbai), so data stays in India.
+- **Region:** `asia-south1` (Mumbai), so the database stays in India. Firebase sign-in (each user's own number) runs only in the United States; the privacy policy says so.
 - **No phone numbers in the database.** Every number is stored as `HMAC-SHA256(pepper, E.164)`.
 - **Contact names are encrypted.** Each is stored with AES-GCM under a key derived from `NAME_KEY` and bound to its number, plus a keyed hash so identical names can be counted. A name is only ever shown to others as a number's **popular name**: the one at least 3 established accounts saved.
 - **Sign-in:** phone OTP through Identity Platform, with SMS limited to Indian numbers. The API verifies ID tokens itself.

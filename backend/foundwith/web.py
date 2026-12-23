@@ -342,8 +342,10 @@ async def delete_page(request: Request) -> HTMLResponse:
 
 
 # ---------------------------------------------------------------- privacy policy (Google Play needs its address)
-# Plain words, true to what the server and app actually do (checked against the code on 22 Nov 2026):
-# numbers are stored as keyed hashes, everything in Mumbai (asia-south1). Saved contact names are not sent.
+# Plain words, true to what the server and app actually do (checked against the code on 23 Dec 2026):
+# numbers are stored as keyed hashes in Mumbai (asia-south1). Saved contact names are not sent. Firebase
+# sign-in runs only in the United States and drops a deleted user's data from its backups within 180 days
+# (https://firebase.google.com/support/privacy).
 
 PRIVACY_UPDATED = "23 December 2026"
 
@@ -391,8 +393,9 @@ advertising or sell data.</p>
 
 <h2>How it is stored</h2>
 <p>In WhoHas's database, phone numbers are stored only as keyed hashes (a one-way code made with a secret key), never
-as plain numbers. Your own number is also kept by Google Firebase, which signs you in with it. Everything is stored on Google Cloud in Mumbai, India, and sent over encrypted
-connections.</p>
+as plain numbers. The database and WhoHas's servers are on Google Cloud in Mumbai, India. Everything is sent over
+encrypted connections.</p>
+<p>Google Firebase signs you in, so it keeps your own number too. Google handles sign-in data in the United States.</p>
 
 <h2>What other people can see</h2>
 <ul>
@@ -419,7 +422,8 @@ a number or an invite, WhatsApp or the app you pick receives only what you send.
 <li>Your account and its data: until you delete it. Accounts not opened for {days} days are deleted automatically.</li>
 <li>When you delete your account, your number, name, contacts and call log numbers, blocks and settings are removed from
 the live database at once. Other people's counts go down by one.</li>
-<li>Database backups, which may still hold them, are kept for up to 14 days.</li>
+<li>Database backups, which may still hold them, are kept for up to 14 days. Google Firebase takes your sign-in number out
+of its own backups within 180 days.</li>
 <li>The record of searches and after-call checks (hashed numbers only) is kept for {log_days} days, also after an account is
 deleted, to stop misuse.</li>
 <li>After an account is deleted, a hash of its number and that day's search limits are kept for {tomb} days, so limits
