@@ -35,8 +35,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
@@ -51,6 +55,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,7 +63,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,11 +88,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.foundwith.BuildConfig
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.filled.Search
 import app.foundwith.core.HolderText
 import app.foundwith.core.Levels
+import app.foundwith.core.ReportReason
+import app.foundwith.core.ReportText
 import app.foundwith.core.ShownName
 
 /** A ViewModel built from the app's objects; survives rotation like any other. */
@@ -559,6 +569,41 @@ fun ConfirmDialog(title: String, text: String, confirm: String, danger: Boolean 
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(cancel) } },
     )
+}
+
+/** "Report Raju Sharma" (23 Dec 2026): the reason in one tap, then Report. */
+@Composable
+fun ReportDialog(name: String, onReport: (ReportReason) -> Unit, onDismiss: () -> Unit) {
+    var picked by rememberSaveable { mutableStateOf(ReportReason.FAKE_NAME) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(ReportText.title(name)) },
+        // Scrolls, so every reason can be reached with large text on a small phone.
+        text = { ReportReasons(name, picked, onPick = { picked = it }, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = { onReport(picked) }) { Text("Report", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+internal fun ReportReasons(name: String, picked: ReportReason, onPick: (ReportReason) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Column(Modifier.selectableGroup()) {
+            for (reason in ReportReason.values()) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .selectable(selected = reason == picked, role = Role.RadioButton, onClick = { onPick(reason) }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = reason == picked, onClick = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(reason.label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+        Text(ReportText.note(name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp))
+    }
 }
 
 // ---------------------------------------------------------------- WhoHas pieces

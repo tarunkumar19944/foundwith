@@ -113,6 +113,9 @@ async def retire_user(conn: Conn, user_id: int) -> None:
                suspended_at     = COALESCE(EXCLUDED.suspended_at, t.suspended_at),
                suspended_reason = COALESCE(EXCLUDED.suspended_reason, t.suspended_reason)""",
         user_id)
+    # A report outlives both accounts, except one the automatic tests sent: that is nobody's complaint.
+    await conn.execute(
+        "DELETE FROM reports r USING users u WHERE u.id = $1 AND u.test_run AND r.reporter_id = u.id", user_id)
     # Delete the address book explicitly rather than through the foreign-key cascade, so the
     # holder-count triggers see it as one ordinary statement.
     await conn.execute("DELETE FROM user_numbers WHERE user_id = $1", user_id)

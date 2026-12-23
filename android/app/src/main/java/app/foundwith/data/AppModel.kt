@@ -301,6 +301,16 @@ class AppModel(private val graph: AppGraph) {
         e.message
     }
 
+    /** Sends a report about a person on WhoHas. Null when it was sent, else what went wrong. */
+    suspend fun report(ownerId: String, reason: app.foundwith.core.ReportReason): String? = try {
+        api.report(ownerId, reason.code)
+        null
+    } catch (e: ApiException) {
+        e.message
+    } catch (e: OfflineException) {
+        e.message
+    }
+
     suspend fun unblock(ref: String): String? {
         val entry = _state.value.blocks.firstOrNull { it.ref == ref } ?: return null
         return unblockId(entry.id)

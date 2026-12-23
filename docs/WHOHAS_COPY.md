@@ -6,7 +6,7 @@ Approved by Y on 17 Nov 2026 (with the starting screens below). Replaces every s
 
 **Card order, 22 Nov (Y):** the count first, then who you know, inside the same card; no big "Ask who this is" button (Ask is on each person); a copy icon beside the number instead of a Copy number button; Truecaller and Call back in one row; the level box below them as "How popular it is".
 
-**Updated 23 Dec 2026 (version 250, for Google Play):** the words on both Allow cards, "has" means contacts only, a call log is only for its owner, and nobody is sorted by calls.
+**Updated 23 Dec 2026 (version 250, for Google Play):** the words on both Allow cards, "has" means contacts only, a call log is only for its owner, nobody is sorted by calls, and people can be reported from their number's page.
 
 Updated the same night after talking it through: "has" instead of "saved", contacts before call-log people on a card, honest label text, the **Let them know who has their number** list (Share button), a **Share in group** button on the top line, counts that are always real, sign-in with a SIM in this phone only, charcoal and gold with Atkinson Hyperlegible Next, Updates that list everything found, three tabs (Updates, Contacts, Call log) with the call log's symbols, and Indian numbers only. The screens for all of this are on the WhoHas screens design canvas.
 
@@ -218,7 +218,8 @@ Order on screen (22 Nov 2026): who it is, with a copy icon beside the number →
 | Each person | Contact · In your call log | **In your contacts** · **In your call log · called you yesterday** / **you called on 12 Nov** (someone only in your call log shows their own WhoHas name, else their number; the last call helps you place them) |
 | Rest | Also have it. They aren't on your phone, so you see only how many. | +9 more people you don't know |
 | See all | See all 14 | See all 14 |
-| Menu | Share this number · Save to contacts · Block Ravi | A contact on WhoHas: Share number · Block Ravi. A caller not in contacts: Share number · Save to contacts. |
+| Menu | Share this number · Save to contacts · Block Ravi | Share number · Save to contacts (not in contacts) · **Block Ravi** · **Report Ravi** (both red, only for people on WhoHas) |
+| Report (Y, 23 Dec: Google Play wants it wherever people see names others typed) | | **Why are you reporting Ravi?** · ◉ Fake name · ○ Pretends to be someone else · ○ Offensive name · ○ Something else · We check every report. Ravi won't be told. · Cancel · **Report** → Reported. We will check it. |
 | Block dialog | Block Ravi? · You and Ravi won't see each other on Found With. Calls and messages aren't affected. | **Block Ravi?** · You won't see each other on WhoHas. Calls and messages still work. · Block · Cancel |
 | Blocked | Blocked · You and Ravi don't see each other on Found With. · Unblock | Blocked · You don't see each other on WhoHas. · Unblock |
 | Taken out | Not shown on Found With · The owner took this number out. | **Hidden by the owner** · They removed this number from WhoHas. |

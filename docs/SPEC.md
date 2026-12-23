@@ -15,7 +15,7 @@ v0.4 (16 Nov 2026) follows the final design (90 screens): contact names are stor
 | **Allow** | A card says what is sent and who sees it, then Android asks: contacts after sign-in, the call log on the Call log tab. Each can be refused on its own: after refusing contacts the tabs open anyway, with the Allow call log card first. Notifications, Phone and caller ID are asked when they are needed. |
 | **Updates, Calls, Contacts** | Three tabs at the bottom. Updates: your number, calls from numbers you haven't saved, and contacts whose count went up, with green dots for what's new. Calls: every call. Contacts: every contact, and "Only you have these" with Invite. |
 | **Search** | "Whose number is this?": a mobile number searches everyone; letters search your own contacts. |
-| **A number's card** | Who it is, "12 people have this number · You know 3 of them", the label, "+3 today", one main action (Ask someone in your contacts first; Invite for saved contacts not on WhoHas), Call back (after a call), the people you know (contacts first, then call log), "+9 more people you don't know", "What does this mean?". ⋮: Share number, Save to contacts, Block (people on WhoHas). |
+| **A number's card** | Who it is, "12 people have this number · You know 3 of them", the label, "+3 today", one main action (Ask someone in your contacts first; Invite for saved contacts not on WhoHas), Call back (after a call), the people you know (contacts first, then call log), "+9 more people you don't know", "What does this mean?". ⋮: Share number, Save to contacts, Block and Report (people on WhoHas). |
 | **After a call** | A notification: who knows the caller. Sound only for missed calls from unsaved numbers someone has. |
 | **Evening note** | Once a day, only if something changed, counts only. |
 | **Invite friends** | Share your link, or tell your contacts, favourites first, then A to Z. Never sorted by calls. No reward. |
@@ -251,6 +251,7 @@ A **ref** is an opaque 43-character handle for a hashed number. The sync respons
 - **A call log is only for its owner.** Only contacts make a holder: counts, names, "your number", the paged list and pushes to others ignore numbers that are only in someone's call log (migration 0010 rebuilds the counts). Google Play allows the call log to show a person who called them, not to build a picture of who talks to whom.
 - Nobody is sorted by calls any more: Invite friends, your own number's card and the Ask list go by favourites, then A to Z.
 - Both Allow cards say what is sent, that it also happens with the app closed, and who sees it (Google Play's prominent disclosure).
+- Report beside Block on a number's page (`POST /v1/reports`), because people see names that others typed (Google Play's user content policy). Read them with the `reports` admin command. Reports from the automatic tests' accounts go when those accounts go.
 - Refusing contacts opens the tabs, with the Allow call log card first. Settings › Contacts and Call log lead to those cards. After two refusals the button opens Android's settings, and WhoHas goes on by itself once it is turned on there.
 
 ### v0.4.1 (16 Nov 2026)

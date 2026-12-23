@@ -24,6 +24,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import kotlinx.coroutines.runBlocking
 import app.foundwith.core.Messages
+import app.foundwith.core.ReportReason
+import app.foundwith.core.ReportText
 import app.foundwith.ui.cardFor
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -365,6 +367,39 @@ class FeaturesTest {
         val back = try { compose.waitUntil(20_000) { !exists("Unblock") }; true } catch (e: ComposeTimeoutException) { false }
         shot("g3-unblocked")
         check("g3 Unblock brings them back", back)
+        device.pressBack()
+        compose.waitForIdle()
+    }
+
+    /** Report a person on WhoHas from their number's page (Y, 23 Dec 2026): beside Block, one question, and the server has it. */
+    @Test
+    fun j2_reportAPerson() {
+        assertTrue("Home didn't open", onHome(60_000))
+        refreshUntil(60_000) { graph.model.state.value.cardFor(bala)?.ownerId != null }
+        tapTab("Contacts")
+        tap("BalaTest")
+        compose.waitForIdle()
+        compose.onAllNodes(hasContentDescription("More")).onFirst().performClick()
+        compose.waitForIdle()
+        shot("j2-menu")
+        check("j2 the menu has Report beside Block", exists("Report BalaTest") && exists("Block BalaTest"))
+        tap("Report BalaTest")
+        val asks = try { compose.waitUntil(10_000) { exists(ReportText.title("BalaTest")) }; true } catch (e: ComposeTimeoutException) { false }
+        check("j2 it asks why, with every reason", asks && ReportReason.values().all { exists(it.label) })
+        compose.onAllNodes(hasText(ReportReason.IMPERSONATION.label)).onFirst().performClick()
+        compose.waitForIdle()
+        shot("j2-dialog")
+        compose.onAllNodes(hasText("Report") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        Thread.sleep(1_500)
+        shot("j2-reported")
+        val end = System.currentTimeMillis() + 20_000
+        var kept = false
+        while (!kept && System.currentTimeMillis() < end) {
+            kept = runCatching { "impersonation" in runBlocking { graph.api.export() } }.getOrDefault(false)
+            if (!kept) Thread.sleep(1_000)
+        }
+        check("j2 the server has the report, with the reason", kept)
+        check("j2 the page is back, without an error", !exists(ReportText.title("BalaTest")) && exists("BalaTest") && !exists("went wrong"))
         device.pressBack()
         compose.waitForIdle()
     }

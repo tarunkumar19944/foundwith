@@ -72,6 +72,7 @@ import app.foundwith.core.Levels
 import app.foundwith.core.Messages
 import app.foundwith.core.NameSource
 import app.foundwith.core.PhoneNumbers
+import app.foundwith.core.ReportText
 import app.foundwith.core.ShownName
 import app.foundwith.data.ApiException
 import app.foundwith.data.AppState
@@ -89,7 +90,7 @@ import kotlinx.coroutines.launch
  *    photo of the number with the question (ui/SendPhoto).
  *  - Tell only on saved mobile numbers whose owner isn't on WhoHas: a photo of how many have theirs.
  *  - Call back only after a call from a number you haven't saved.
- *  - ⋮: Share number always; Save to contacts when it isn't saved; Block only for people on WhoHas.
+ *  - ⋮: Share number always; Save to contacts when it isn't saved; Block and Report only for people on WhoHas.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,6 +109,7 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
     var showMeaning by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
     var showAll by remember { mutableStateOf(false) }
     var showAllCalls by remember { mutableStateOf(false) }
     var invited by remember { mutableStateOf(false) }
@@ -201,6 +203,9 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                         if (card?.onFoundWith == true && card.ownerId != null && !blocked) {
                             DropdownMenuItem(text = { Text("Block ${name.text}", color = MaterialTheme.colorScheme.error) },
                                 onClick = { menu = false; confirmBlock = true })
+                            // Beside Block (23 Dec 2026): Google Play wants both inside the app.
+                            DropdownMenuItem(text = { Text(ReportText.menu(name.text), color = MaterialTheme.colorScheme.error) },
+                                onClick = { menu = false; reporting = true })
                         }
                     }
                 }
@@ -513,6 +518,17 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
             },
             onDismiss = { confirmBlock = false },
         )
+    }
+    if (reporting) {
+        ReportDialog(name.text, onDismiss = { reporting = false }, onReport = { reason ->
+            reporting = false
+            card?.ownerId?.let { id ->
+                scope.launch {
+                    problem = graph.model.report(id, reason)
+                    if (problem == null) android.widget.Toast.makeText(context, ReportText.SENT, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        })
     }
 }
 

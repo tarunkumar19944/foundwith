@@ -163,7 +163,7 @@ if [ -n "${ONLY:-}" ]; then
   for t in $ONLY; do
     case "$t" in
       r2_*) real "$t" & P=$!; serve n $PY add63; wait $P ;;
-      j1_*) add_bala >/dev/null; $PY change >/dev/null; feat "$t" ;;     # Bala, known, with 66 and 67 saved
+      j1_*|j2_*) add_bala >/dev/null; $PY change >/dev/null; feat "$t" ;;     # Bala, known, with 66 and 67 saved
       closed) closed_steps ;;
       dot) dot_steps ;;
       allow) ;;                                                           # at the end: it installs WhoHas afresh
@@ -206,6 +206,7 @@ feat g2_callLogAndPressAndHold
 feat g3_blockAndUnblock
 feat g4_settingsPages
 feat j1_photosForOnePerson
+feat j2_reportAPerson
 real r1_nameSaveThenBackArrow
 feat g5_yourData
 feat g6_search

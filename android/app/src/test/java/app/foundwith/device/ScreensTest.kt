@@ -65,6 +65,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -84,6 +86,10 @@ import app.foundwith.ui.LevelBlock
 import app.foundwith.ui.LevelTag
 import app.foundwith.ui.LevelUpBanner
 import app.foundwith.core.DataNotice
+import app.foundwith.core.ReportReason
+import app.foundwith.core.ReportText
+import app.foundwith.ui.ReportDialog
+import app.foundwith.ui.ReportReasons
 import app.foundwith.BuildConfig
 import app.foundwith.ui.AllowCallLogCard
 import app.foundwith.ui.AllowCard
@@ -327,6 +333,33 @@ class ScreensTest {
         for (line in listOf(DataNotice.CONTACTS_SENT, DataNotice.CALLS_SENT)) assertTrue(line, "to its server" in line && "also when the app is closed" in line)
         compose.onNodeWithText("Allow contacts").assertExists()
         compose.onNodeWithText("Allow call log").assertExists()
+    }
+
+    /** Report (approved by Y, 23 Dec 2026): its words, and the reason picked is the one that is sent. */
+    @Test
+    fun reportAsksForTheReason() {
+        shot("17-report") {
+            WhCard {
+                Text(ReportText.title("Raju Sharma"), style = MaterialTheme.typography.headlineSmall)
+                ReportReasons("Raju Sharma", ReportReason.FAKE_NAME, onPick = {})
+            }
+        }
+        for (reason in ReportReason.values()) compose.onNodeWithText(reason.label).assertExists()
+        compose.onNodeWithText(ReportText.note("Raju Sharma")).assertExists()
+    }
+
+    @Test
+    fun reportSendsTheReasonPicked() {
+        var sent: ReportReason? = null
+        compose.setContent { FoundWithTheme { ReportDialog("Raju Sharma", onReport = { sent = it }, onDismiss = {}) } }
+        compose.onNodeWithText("Why are you reporting Raju Sharma?").assertExists()
+        compose.onNodeWithText("Fake name").assertIsSelected()
+        compose.onNodeWithText("Offensive name").performClick()
+        compose.onNodeWithText("Offensive name").assertIsSelected()
+        compose.onNodeWithText("Fake name").assertIsNotSelected()
+        assertEquals("nothing goes before Report is tapped", null, sent)
+        compose.onNodeWithText("Report").performClick()
+        assertEquals(ReportReason.OFFENSIVE, sent)
     }
 
     @Test

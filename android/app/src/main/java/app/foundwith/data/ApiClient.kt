@@ -162,6 +162,11 @@ class ApiClient(private val baseUrl: String, private val auth: AuthManager, priv
     suspend fun block(userId: String) { send("POST", "/v1/blocks", buildJsonObject { put("user_id", userId) }) }
     suspend fun unblock(blockId: Long) { send("DELETE", "/v1/blocks/$blockId") }
 
+    /** Reports a person's name (23 Dec 2026): who, whom and why, for the person who checks reports. */
+    suspend fun report(userId: String, reason: String) {
+        send("POST", "/v1/reports", buildJsonObject { put("user_id", userId); put("reason", reason) })
+    }
+
     // ---------------------------------------------------------------- plumbing
 
     private fun strings(values: Collection<String>): JsonArray = JsonArray(values.map { JsonPrimitive(it) })

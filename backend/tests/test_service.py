@@ -830,6 +830,17 @@ async def test_reporting_a_name(people, service, db):
     assert one(db, "SELECT reported_id, reported_name FROM reports") == {"reported_id": None, "reported_name": "Ravi Kumar"}
 
 
+async def test_a_test_accounts_reports_go_with_it(people, service, db):
+    """The phone tests press Report on the live server; those must not wait among the real complaints."""
+    arjun, _, _ = await people.add(ARJUN, "Arjun Rao")
+    ravi, _, _ = await people.add(RAVI, "Ravi Kumar")
+    arjun = await service.mark_test_run(arjun, True)
+    await service.report(arjun, ravi["public_id"], "other", None)
+    await service.report(ravi, arjun["public_id"], "offensive", None)
+    await service.delete_account(arjun)
+    assert one(db, "SELECT reported_name, reason FROM reports") == {"reported_name": "Arjun Rao", "reason": "offensive"}
+
+
 async def test_reports_are_rate_limited(db, identity):
     service = service_with(db, identity, reports_daily_limit=2)
     people = People(service)

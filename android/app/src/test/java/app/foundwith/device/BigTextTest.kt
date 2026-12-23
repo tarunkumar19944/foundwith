@@ -25,6 +25,7 @@ import app.foundwith.core.ChangeLog
 import app.foundwith.core.CountChange
 import app.foundwith.core.DataNotice
 import app.foundwith.core.Level
+import app.foundwith.core.ReportReason
 import app.foundwith.data.AppState
 import app.foundwith.data.CachedCards
 import app.foundwith.data.Card
@@ -40,6 +41,7 @@ import app.foundwith.ui.CompareBox
 import app.foundwith.ui.ContactRow
 import app.foundwith.ui.FoundWithTheme
 import app.foundwith.ui.LevelUpBanner
+import app.foundwith.ui.ReportReasons
 import app.foundwith.ui.ToggleRow
 import app.foundwith.ui.UpdateRow
 import app.foundwith.ui.WhCard
@@ -130,6 +132,13 @@ class BigTextTest {
         shot("big-200-allow-cards") { AllowCard(onAllow = {}, onHowItWorks = {}); AllowCallLogCard(onAllow = {}) }
         for (text in listOf(DataNotice.CONTACTS_SENT, DataNotice.CONTACTS_SEEN, "Allow contacts", DataNotice.CALLS_SENT, DataNotice.CALLS_SEEN, "Allow call log"))
             compose.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    /** Every reason to report can still be read and tapped on a small phone with large text. */
+    @Test fun reportAt200PercentText() {
+        RuntimeEnvironment.setFontScale(2.0f)
+        shot("big-200-report") { WhCard { ReportReasons("Vijaya Lakshmi Narasimhamurthy", ReportReason.IMPERSONATION, onPick = {}) } }
+        for (reason in ReportReason.values()) compose.onNodeWithText(reason.label).assertIsDisplayed()
     }
 
     @Test fun busyRowsAt130PercentText() = busyRows("big-130-small-phone", 1.3f)
