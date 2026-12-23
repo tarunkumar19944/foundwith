@@ -8,6 +8,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import app.foundwith.core.KnownPerson
 import app.foundwith.core.Messages
@@ -17,6 +18,7 @@ import app.foundwith.ui.PersonPhoto
 import app.foundwith.ui.askPerson
 import app.foundwith.ui.tellPerson
 import java.io.File
+import java.lang.reflect.Modifier
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -44,7 +46,10 @@ class SendPhotoTest {
     @Before
     fun likeAPhone() {
         shadowOf(context).checkActivities(true)
-        PersonPhoto.folder(context).deleteRecursively()
+        // Every test has a new cache folder, but FileProvider keeps the folders of the first one for good.
+        FileProvider::class.java.declaredFields
+            .filter { Modifier.isStatic(it.modifiers) && Map::class.java.isAssignableFrom(it.type) }
+            .forEach { it.isAccessible = true; (it.get(null) as MutableMap<*, *>).clear() }
     }
 
     private fun install(app: String, filter: IntentFilter) {

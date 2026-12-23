@@ -101,8 +101,12 @@ class PersonPhotoTest {
     /** Forty wide letters without a space: the end may go, the picture stays whole. */
     @Test
     fun aNameThatCannotFitIsCutInsideTheCard() {
-        draw("9-widest", Photos.join("+919000000081", others = 64, senderName = "W".repeat(40)))
-        draw("9-widest-ask", Photos.ask("+919000000081", "W".repeat(40), null, askedSaved = true, total = 3))
+        for ((name, words) in listOf(
+            "9-widest" to Photos.join("+919000000081", others = 64, senderName = "W".repeat(40)),
+            "9-widest-ask" to Photos.ask("+919000000081", "W".repeat(40), null, askedSaved = true, total = 3))) {
+            val cut = draw(name, words).single { it.text.startsWith("WWWWWWWWWW") }.text
+            assertTrue("$name: $cut", cut.endsWith("W…"))
+        }
     }
 
     @Test

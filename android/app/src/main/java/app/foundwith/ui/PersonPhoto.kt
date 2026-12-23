@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
-import android.text.TextUtils
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.core.content.res.ResourcesCompat
@@ -16,6 +15,7 @@ import androidx.core.graphics.withTranslation
 import app.foundwith.R
 import app.foundwith.core.PhotoWords
 import java.io.File
+import java.text.BreakIterator
 import java.util.UUID
 
 /**
@@ -150,10 +150,23 @@ object PersonPhoto {
             if (lines.size <= maxLines && lines.all { pen.measureText(it) <= width }) return Fitted(lines, size, false)
             if (size <= smallest) {
                 val kept = if (lines.size <= maxLines) lines else lines.take(maxLines - 1) + lines.drop(maxLines - 1).joinToString(" ")
-                return Fitted(kept.map { TextUtils.ellipsize(it, pen, width, TextUtils.TruncateAt.END).toString() }, size, true)
+                return Fitted(kept.map { cut(it, pen, width) }, size, true)
             }
             size = maxOf(smallest, size - 1f)
         }
+    }
+
+    /** [text], its end left out if it is wider than [width]: whole letters only, with their signs. */
+    private fun cut(text: String, pen: TextPaint, width: Float): String {
+        if (pen.measureText(text) <= width) return text
+        val letters = BreakIterator.getCharacterInstance().apply { setText(text) }
+        var end = letters.last()
+        while (end > 0) {
+            end = letters.previous()
+            val shorter = text.substring(0, end).trimEnd() + "…"
+            if (pen.measureText(shorter) <= width) return shorter
+        }
+        return "…"
     }
 
     private fun wrap(text: String, pen: TextPaint, width: Float): List<String> {

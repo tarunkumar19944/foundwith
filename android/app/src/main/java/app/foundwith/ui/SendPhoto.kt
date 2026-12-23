@@ -3,6 +3,7 @@ package app.foundwith.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import app.foundwith.R
 import app.foundwith.core.KnownPerson
 import app.foundwith.core.Messages
@@ -44,7 +45,9 @@ private val sending = AtomicBoolean(false)
 private suspend fun Context.sendPicture(e164: String?, text: String, withoutPhoto: String = text, picture: () -> File) {
     if (!sending.compareAndSet(false, true)) return
     try {
-        val send = withContext(Dispatchers.IO) { runCatching { pictureToSend(picture(), text) }.getOrNull() }
+        val send = withContext(Dispatchers.IO) {
+            runCatching { pictureToSend(picture(), text) }.onFailure { Log.w("WhoHas", "No photo", it) }.getOrNull()
+        }
         if (send == null || !openWhatsApp(send, e164)) messagePerson(e164, withoutPhoto)
     } finally {
         sending.set(false)
