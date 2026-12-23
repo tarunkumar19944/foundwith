@@ -89,8 +89,9 @@ jobs:
           fi
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS" 2>/dev/null || true
 
+      # The version for Google Play last: its pictures of the screens are the ones kept.
       - name: Unit tests
-        run: ./gradlew --no-daemon testFullDebugUnitTest
+        run: ./gradlew --no-daemon testFullDebugUnitTest testCallerIdDebugUnitTest
 
       # Pictures of the new screen pieces, drawn by the unit tests (ScreensTest), on the "screens" branch.
       - name: Publish screen pictures
@@ -110,11 +111,11 @@ jobs:
       - name: Build debug APKs
         env:
           API_URL: ${{ vars.FOUNDWITH_API_URL || 'https://found-with-api-lg62ek6lma-el.a.run.app' }}
-        run: ./gradlew --no-daemon assembleFullDebug assembleContactsOnlyDebug -Pfoundwith.versionCode=${{ github.run_number }} -Pfoundwith.publicUrl=https://whohas-app.web.app ${API_URL:+-Pfoundwith.apiUrl=$API_URL} ${DEBUG_KEYSTORE:+-Pfoundwith.debugKeystore=$DEBUG_KEYSTORE}
+        run: ./gradlew --no-daemon assembleFullDebug assembleCallerIdDebug assembleContactsOnlyDebug -Pfoundwith.versionCode=${{ github.run_number }} -Pfoundwith.publicUrl=https://whohas-app.web.app ${API_URL:+-Pfoundwith.apiUrl=$API_URL} ${DEBUG_KEYSTORE:+-Pfoundwith.debugKeystore=$DEBUG_KEYSTORE}
 
       - name: Lint (report only)
         continue-on-error: true
-        run: ./gradlew --no-daemon lintFullDebug
+        run: ./gradlew --no-daemon lintFullDebug lintCallerIdDebug
 
       - name: Summary
         if: always()
@@ -165,6 +166,7 @@ jobs:
         run: |
           set -euo pipefail
           cp "$(find app/build/outputs/apk/full -name '*.apk' | head -1)" whohas-test.apk
+          cp "$(find app/build/outputs/apk/callerId -name '*.apk' | head -1)" whohas-test-caller-id.apk
           cp "$(find app/build/outputs/apk/contactsOnly -name '*.apk' | head -1)" whohas-test-contacts-only.apk
           # Refuse to publish an APK that SMS sign-in would reject.
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
@@ -174,9 +176,9 @@ jobs:
           # Keep the tag (moving it to an older commit than main is refused once workflow files
           # changed since); the title says which build it is.
           gh release delete test-build --yes 2>/dev/null || true
-          gh release create test-build whohas-test.apk whohas-test-contacts-only.apk \
+          gh release create test-build whohas-test.apk whohas-test-caller-id.apk whohas-test-contacts-only.apk \
             --prerelease --target main --title "Test build ${GITHUB_SHA::7}" \
-            --notes "Latest test build from main (${GITHUB_SHA::7}, build ${{ github.run_number }}). It talks to the live server. On your phone, install whohas-test.apk. whohas-test-contacts-only.apk is the Google Play version, without the call log."
+            --notes "Latest test build from main (${GITHUB_SHA::7}, build ${{ github.run_number }}). It talks to the live server. On your phone, install whohas-test.apk. whohas-test-caller-id.apk is the version for Google Play: calls through caller ID, without the call log permission. whohas-test-contacts-only.apk has no calls."
           # It must be a published release, or the link above is a 404 (a draft was left on 22 Nov).
           if [ "$(gh release view test-build --json isDraft --jq .isDraft)" = "true" ]; then
             gh release edit test-build --draft=false

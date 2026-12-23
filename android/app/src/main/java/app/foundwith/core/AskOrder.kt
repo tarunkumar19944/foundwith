@@ -17,13 +17,14 @@ data class KnownPerson(
 enum class AskWhy(val hint: String) {
     FAVOURITE("In your contacts · favourite"),
     CONTACT("In your contacts"),
-    FROM_CALLS("In your call log"),
+    /** Known when the server last answered, and deleted from the contacts since. */
+    NOT_SAVED("Not in your contacts"),
 }
 
 /**
- * Who to ask first: favourites, then your other contacts A to Z, then people who are only in your call
- * log, A to Z. Never by how often you talk (23 Dec 2026): Google Play doesn't allow the call log for
- * sorting contacts.
+ * Who to ask first: favourites, then your other contacts A to Z. Never by how often you talk (23 Dec 2026),
+ * and callers aren't among them at all (24 Dec 2026): Google Play doesn't allow the call log for sorting
+ * contacts or for working out who knows whom.
  */
 object AskOrder {
     fun order(people: List<KnownPerson>): List<Pair<KnownPerson, AskWhy>> {
@@ -31,9 +32,9 @@ object AskOrder {
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
         val seen = HashSet<String>()
         val unique = people.filter { seen.add(it.id) }.sortedWith(byName)
-        val (contacts, callsOnly) = unique.partition { it.inContacts }
+        val (contacts, notSaved) = unique.partition { it.inContacts }
         val (favourites, others) = contacts.partition { it.starred }
         return favourites.map { it to AskWhy.FAVOURITE } + others.map { it to AskWhy.CONTACT } +
-            callsOnly.map { it to AskWhy.FROM_CALLS }
+            notSaved.map { it to AskWhy.NOT_SAVED }
     }
 }

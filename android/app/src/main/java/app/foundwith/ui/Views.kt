@@ -113,7 +113,7 @@ fun callKind(call: CallEvent): String = when (call.type) {
     CallType.MISSED -> "Missed call"
     CallType.REJECTED -> "Rejected"
     CallType.ANSWERED -> "Received"
-    CallType.OUTGOING -> if (call.duration > 0) "You called" else "You called · not answered"
+    CallType.OUTGOING -> if (call.notAnswered) "You called · not answered" else "You called"
     CallType.BLOCKED -> "Blocked"
     CallType.VOICEMAIL -> "Voicemail"
     CallType.ELSEWHERE -> "Answered on another device"
@@ -179,18 +179,6 @@ fun whenText(at: Long, now: Long = System.currentTimeMillis()): String {
         day == today.minusDays(1) -> "Yesterday"
         day.isAfter(today.minusDays(7)) -> time.format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH))
         else -> time.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
-    }
-}
-
-/** "today", "yesterday", "on Fri", "on 12 Nov": for "called you …". */
-fun dayText(at: Long, now: Long = System.currentTimeMillis()): String {
-    val day = Instant.ofEpochMilli(at).atZone(IST).toLocalDate()
-    val today = Instant.ofEpochMilli(now).atZone(IST).toLocalDate()
-    return when {
-        day == today -> "today"
-        day == today.minusDays(1) -> "yesterday"
-        day.isAfter(today.minusDays(7)) -> "on " + day.format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH))
-        else -> "on " + day.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
     }
 }
 

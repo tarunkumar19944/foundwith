@@ -77,17 +77,26 @@ android {
         buildConfigField("String", "REVIEW_NUMBER", "\"${(project.findProperty("whohas.reviewNumber") as String?) ?: ""}\"")
     }
 
-    // "full" reads the call log (the Calls tab and after-call notifications); "contactsOnly" doesn't
-    // ask for call-log access at all, for the first Play Store release, before Google approves the
-    // call-log Permissions Declaration.
+    // Three versions of one app (Features.kt):
+    //  - "callerId" (24 Dec 2026), for Google Play: calls without the call log permission. WhoHas is the phone's
+    //    caller ID app and keeps its own list of calls, so there is no Permissions Declaration to pass.
+    //  - "full" reads Android's call log, which Google Play has to approve first.
+    //  - "contactsOnly" has no calls at all.
     flavorDimensions += "permissions"
     productFlavors {
         create("full") {
             dimension = "permissions"
+            buildConfigField("boolean", "CALLS", "true")
             buildConfigField("boolean", "CALL_LOG", "true")
+        }
+        create("callerId") {
+            dimension = "permissions"
+            buildConfigField("boolean", "CALLS", "true")
+            buildConfigField("boolean", "CALL_LOG", "false")
         }
         create("contactsOnly") {
             dimension = "permissions"
+            buildConfigField("boolean", "CALLS", "false")
             buildConfigField("boolean", "CALL_LOG", "false")
         }
     }

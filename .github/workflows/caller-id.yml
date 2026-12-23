@@ -15,6 +15,7 @@ on:
       - "android/app/src/main/java/app/foundwith/call/**"
       - "android/app/src/androidTest/java/app/foundwith/CallerIdTest.kt"
       - "android/app/src/full/AndroidManifest.xml"
+      - "android/app/src/callerId/AndroidManifest.xml"
       - ".github/workflows/caller-id.yml"
       - ".github/scripts/caller-id.sh"
       - ".github/scripts/timing.py"
@@ -42,6 +43,11 @@ jobs:
       fail-fast: false
       matrix:
         api: [31, 33, 34]
+        flavour: [full]
+        include:
+          # The version for Google Play (24 Dec 2026): the same card, with no call log permission.
+          - { api: 30, flavour: callerId }
+          - { api: 34, flavour: callerId }
     steps:
       - uses: actions/checkout@v5
 
@@ -76,7 +82,7 @@ jobs:
       - name: Build the app and its tests
         working-directory: android
         run: >-
-          ./gradlew --no-daemon assembleFullDebug assembleFullDebugAndroidTest
+          ./gradlew --no-daemon assemble${{ matrix.flavour == 'full' && 'Full' || 'CallerId' }}Debug assemble${{ matrix.flavour == 'full' && 'Full' || 'CallerId' }}DebugAndroidTest
           -Pfoundwith.apiUrl=$API_URL -Pfoundwith.debugKeystore=$RUNNER_TEMP/debug.keystore -Pfoundwith.publicUrl=https://whohas-app.web.app
           -Pfoundwith.versionCode=${{ github.run_number }}
 
@@ -94,17 +100,17 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: DEMO_VIDEO=${{ inputs.demo && '1' || '0' }} LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/caller-id.sh
+          script: FLAVOUR=${{ matrix.flavour }} DEMO_VIDEO=${{ inputs.demo && '1' || '0' }} LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/caller-id.sh
 
       - name: Pictures to the Test Lab bucket
         if: always()
-        run: gcloud storage cp -r caller-id-out "gs://$PROJECT-test-lab/caller-id-${{ github.run_id }}-api${{ matrix.api }}/" || true
+        run: gcloud storage cp -r caller-id-out "gs://$PROJECT-test-lab/caller-id-${{ github.run_id }}-${{ matrix.flavour }}-api${{ matrix.api }}/" || true
 
       - name: Pictures and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: caller-id-api${{ matrix.api }}
+          name: caller-id-${{ matrix.flavour }}-api${{ matrix.api }}
           path: caller-id-out/
 
   timing:

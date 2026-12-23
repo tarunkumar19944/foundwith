@@ -47,7 +47,7 @@ object CallGroups {
     /** Missed and rejected are both "missed"; a dialled call that wasn't answered is its own kind. */
     private fun kind(c: CallEvent): String = when (c.type) {
         CallType.MISSED, CallType.REJECTED -> "missed"
-        CallType.OUTGOING -> if (c.duration > 0) "out" else "out-none"
+        CallType.OUTGOING -> if (c.notAnswered) "out-none" else "out"
         else -> c.type.name
     }
 

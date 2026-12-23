@@ -5,7 +5,7 @@ import org.junit.Test
 
 class AskOrderTest {
     @Test
-    fun favouritesThenContactsThenPeopleOnlyInTheCallLog() {
+    fun favouritesThenContactsThenAnyoneNotSavedAnyMore() {
         val people = listOf(
             KnownPerson("1", "Zoya", null, inContacts = true),
             KnownPerson("2", "Naveen", null, inContacts = false),
@@ -18,8 +18,8 @@ class AskOrderTest {
         )
         val ordered = AskOrder.order(people)
         assertEquals(listOf("Meena", "anil", "Priya (Office)", "Zoya", "Bala", "Naveen", "+91 98450 77777"), ordered.map { it.first.name })
-        assertEquals(listOf(AskWhy.FAVOURITE, AskWhy.CONTACT, AskWhy.CONTACT, AskWhy.CONTACT, AskWhy.FROM_CALLS, AskWhy.FROM_CALLS, AskWhy.FROM_CALLS),
+        assertEquals(listOf(AskWhy.FAVOURITE, AskWhy.CONTACT, AskWhy.CONTACT, AskWhy.CONTACT, AskWhy.NOT_SAVED, AskWhy.NOT_SAVED, AskWhy.NOT_SAVED),
             ordered.map { it.second })
-        assertEquals(listOf("In your contacts · favourite", "In your contacts", "In your call log"), AskWhy.entries.map { it.hint })
+        assertEquals(listOf("In your contacts · favourite", "In your contacts", "Not in your contacts"), AskWhy.entries.map { it.hint })
     }
 }

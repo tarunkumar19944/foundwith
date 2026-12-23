@@ -172,6 +172,8 @@ class CallerIdTest {
 
     private fun ready() {
         assumeTrue("not signed in", graph.auth.isSignedIn)
+        // The workflow makes WhoHas the caller ID app with adb; a person does it from the card, which this stands for.
+        graph.store.callsAgreed = true
         // Each step starts with no card and no ringing note from the one before.
         RingPopup.gone(context)
         assertTrue("the phone is still ringing from the last step", waitUntil(30_000) { !RingPopup.stillRinging(context) })

@@ -62,7 +62,7 @@ internal class PhoneSync(private val context: Context) {
     suspend fun sync(mode: String): Boolean {
         val graph = context.graph
         return try {
-            val phoneAllowed = graph.book.hasContactsPermission() || graph.book.hasCallLogPermission()
+            val phoneAllowed = graph.book.hasContactsPermission() || graph.book.seesCalls()
             if (!graph.auth.isSignedIn || !graph.store.syncEnabledHint) return true
             if (!phoneAllowed) {
                 // Contacts and call log both turned off in Android settings: send the now-empty phone

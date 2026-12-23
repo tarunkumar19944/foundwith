@@ -8,9 +8,11 @@ import android.provider.CallLog
 import android.provider.ContactsContract
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import app.foundwith.BuildConfig
+import app.foundwith.Features
+import app.foundwith.call.RingPopup
 import app.foundwith.core.CallEvent
 import app.foundwith.core.CallType
+import app.foundwith.core.OwnCalls
 import app.foundwith.core.PhoneContact
 import app.foundwith.core.PhoneNumbers
 import kotlinx.coroutines.Dispatchers
@@ -33,19 +35,23 @@ data class SavedNumber(
     val shownName: String? get() = name?.let { if (multiple && label != null) "$it ($label)" else it }
 }
 
-/** Reads the phone's contacts and call log. */
-class DeviceBook(private val context: Context) {
+/** Reads the phone's contacts and calls: Android's call log, or WhoHas's own list ([Features]). */
+class DeviceBook(private val context: Context, private val store: LocalStore) {
 
     fun hasContactsPermission(): Boolean = granted(Manifest.permission.READ_CONTACTS)
 
     /** Whether Android allows [permission] now, also when it was turned on in Android's own settings. */
-    fun allowed(permission: String): Boolean =
-        if (permission == Manifest.permission.READ_CALL_LOG) hasCallLogPermission() else granted(permission)
+    fun allowed(permission: String): Boolean = if (permission == Features.callsAccess) seesCalls() else granted(permission)
 
-    /** Always false in the contactsOnly build, which doesn't declare the permission. */
-    fun hasCallLogPermission(): Boolean = BuildConfig.CALL_LOG && granted(Manifest.permission.READ_CALL_LOG)
-    /** Phone: Android tells WhoHas at once when a call ends ([app.foundwith.call.CallEndedReceiver]). */
-    fun hasPhonePermission(): Boolean = BuildConfig.CALL_LOG && granted(Manifest.permission.READ_PHONE_STATE)
+    /**
+     * WhoHas may see calls: the call log permission, or, in the version without it, being the phone's caller
+     * ID app after the person tapped the card that says what is sent. Always false in the contactsOnly build.
+     */
+    fun seesCalls(): Boolean = Features.calls &&
+        (if (Features.callLog) granted(Manifest.permission.READ_CALL_LOG) else store.callsAgreed && RingPopup.isCallerId(context))
+
+    /** Phone: Android tells WhoHas at once when a call is picked up and ends ([app.foundwith.call.CallEndedReceiver]). */
+    fun hasPhonePermission(): Boolean = Features.calls && granted(Manifest.permission.READ_PHONE_STATE)
 
     fun hasNotificationPermission(): Boolean =
         (Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)) &&
@@ -136,8 +142,13 @@ class DeviceBook(private val context: Context) {
      * Recent calls, newest first (Android keeps a few hundred). [sinceMs] limits how far back.
      * Hidden numbers come back with an empty number.
      */
-    suspend fun calls(sinceMs: Long = 0L, limit: Int = 500): List<CallEvent> = withContext(Dispatchers.IO) {
-        if (!hasCallLogPermission()) return@withContext emptyList()
+    suspend fun calls(sinceMs: Long = 0L, limit: Int = 500): List<CallEvent> = when {
+        !seesCalls() -> emptyList()
+        Features.callLog -> fromCallLog(sinceMs, limit)
+        else -> OwnCalls.events(store.ownCalls(), System.currentTimeMillis()).filter { it.at >= sinceMs }.take(limit)
+    }
+
+    private suspend fun fromCallLog(sinceMs: Long, limit: Int): List<CallEvent> = withContext(Dispatchers.IO) {
         val out = ArrayList<CallEvent>()
         // When the row was written (Android 11+) tells when the call ended, for the speed numbers.
         val logged = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -176,7 +187,7 @@ class DeviceBook(private val context: Context) {
         out
     }
 
-    /** Distinct numbers in the call log, as typed, for sync. */
+    /** Distinct numbers of the calls, as the phone has them, for sync. */
     suspend fun callLogNumbers(): Set<String> =
         calls().mapNotNullTo(HashSet()) { it.raw?.takeIf { raw -> raw.isNotBlank() } }
 

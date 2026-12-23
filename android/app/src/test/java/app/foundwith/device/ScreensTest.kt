@@ -91,7 +91,13 @@ import app.foundwith.core.ReportText
 import app.foundwith.ui.ReportDialog
 import app.foundwith.ui.ReportReasons
 import app.foundwith.BuildConfig
+import app.foundwith.Features
+import app.foundwith.core.AccountText
 import app.foundwith.ui.AllowCallLogCard
+import app.foundwith.ui.CALLER_ID_NEXT
+import app.foundwith.ui.CALLS_TAB
+import app.foundwith.ui.CallerIdCard
+import app.foundwith.ui.EmptyState
 import app.foundwith.ui.AllowCard
 import app.foundwith.ui.CardButtons
 import app.foundwith.ui.YourNumberBar
@@ -370,6 +376,30 @@ class ScreensTest {
         compose.onNodeWithText("Allow call log").assertExists()
     }
 
+    /**
+     * The version for Google Play (24 Dec 2026): caller ID instead of the call log. The same notice on the card
+     * itself, above the button that brings up Android's question, and nowhere a word about the call log.
+     */
+    @Test
+    fun callerIdCardSaysWhatIsSentAndWhatToChoose() {
+        var tapped = 0
+        shot("18-caller-id-card") {
+            CallerIdCard(onTurnOn = { tapped++ })
+            EmptyState(Icons.Filled.Call, "No calls yet", "Calls from now on show here, with who has each number.")
+        }
+        compose.onNodeWithText("Who has the numbers that call you?").assertExists()
+        for (line in listOf(DataNotice.CALLER_SENT, DataNotice.CALLS_SEEN, CALLER_ID_NEXT)) compose.onNodeWithText(line).assertExists()
+        assertTrue("to its server" in DataNotice.CALLER_SENT && "also when the app is closed" in DataNotice.CALLER_SENT)
+        compose.onAllNodesWithText("call log", substring = true, ignoreCase = true).assertCountEquals(0)
+        assertEquals(0, tapped)
+        compose.onNodeWithText("Turn on caller ID").performClick()
+        assertEquals(1, tapped)
+    }
+
+    /** Each version names its first tab for what it really shows. */
+    @Test
+    fun theFirstTabIsNamedForWhatItShows() = assertEquals(if (BuildConfig.CALL_LOG) "Call log" else "Calls", CALLS_TAB)
+
     /** Report (approved by Y, 23 Dec 2026): its words, and the reason picked is the one that is sent. */
     @Test
     fun reportAsksForTheReason() {
@@ -499,7 +529,7 @@ class ScreensTest {
     fun accountDeleted() {
         shot("07-account-deleted") { Column(Modifier.padding(horizontal = 24.dp)) { DeletedView {} } }
         compose.onNodeWithText("Your account is deleted").assertExists()
-        compose.onNodeWithText("Your number, name, contacts and call log numbers are gone from WhoHas.").assertExists()
+        compose.onNodeWithText(AccountText.deleted(Features.callsFrom)).assertExists()
     }
 
     @Test

@@ -26,7 +26,7 @@ object CallLogWatcher {
         if (!BuildConfig.CALL_LOG || observer != null) return
         val app = context.applicationContext
         val graph = app.graph
-        if (!graph.auth.isSignedIn || !graph.store.syncEnabledHint || !graph.book.hasCallLogPermission()) return
+        if (!graph.auth.isSignedIn || !graph.store.syncEnabledHint || !graph.book.seesCalls()) return
         val handler = Handler(Looper.getMainLooper())
         val check = Runnable {
             graph.scope.launch {

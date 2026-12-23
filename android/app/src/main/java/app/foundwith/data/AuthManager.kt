@@ -51,11 +51,13 @@ class AuthManager(private val context: Context, private val store: LocalStore) {
         callbacks: PhoneAuthProvider.OnVerificationStateChangedCallbacks,
     ) {
         val auth = firebase ?: error("SMS sign-in isn't set up in this build")
-        // Test builds only: the fixed test numbers (Terraform's test_phone_numbers, no SMS sent) skip
-        // Google's app check, which a build installed from outside the Play Store can fail. Real
-        // numbers always go through it; release builds never skip it.
-        auth.firebaseAuthSettings.setAppVerificationDisabledForTesting(
-            BuildConfig.DEBUG && e164.startsWith(TEST_NUMBER_PREFIX))
+        // The fixed test numbers (Terraform's test_phone_numbers: no SMS is sent, the code is always the same)
+        // skip Google's check of the app itself. It can fail for reasons that have nothing to do with the
+        // person: a phone without the Play Store, or a copy Google Play signed with a key Firebase doesn't know
+        // yet. Google Play's reviewer signs in with such a number (24 Dec 2026: also in release builds, so the
+        // reviewer always gets in). Real numbers always go through the check, and for them this setting would
+        // do nothing: Google sends no SMS without it.
+        auth.firebaseAuthSettings.setAppVerificationDisabledForTesting(e164.startsWith(TEST_NUMBER_PREFIX))
         val builder = PhoneAuthOptions.newBuilder(auth)
             .setPhoneNumber(e164)
             .setTimeout(60L, TimeUnit.SECONDS)

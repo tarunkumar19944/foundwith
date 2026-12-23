@@ -19,6 +19,8 @@ data class CallEvent(
     val duration: Long = 0,
     /** When Android wrote the call to the call log, which is when it ended (Android 11+; null before). */
     val loggedAt: Long? = null,
+    /** False when only the start and the end are known, not whether anyone picked up: a dialled call WhoHas saw itself ([OwnCalls]). */
+    val lengthKnown: Boolean = true,
 ) {
     /** When the call ended: when it was logged, or else its start plus how long it lasted. */
     val endedAt: Long get() = loggedAt ?: (at + duration * 1000)
@@ -30,6 +32,8 @@ data class CallEvent(
     val isForeign: Boolean get() = !isHidden && e164?.startsWith("+91") == false
     val isIncoming: Boolean get() = type != CallType.OUTGOING
     val isDialled: Boolean get() = type == CallType.OUTGOING
+    /** Dialled, and nobody picked up. */
+    val notAnswered: Boolean get() = isDialled && lengthKnown && duration <= 0
     /** Every kind of call is told about (Y, 24 Nov 2026), blocked ones and voicemail included. */
     val isEligible: Boolean get() = true
 }

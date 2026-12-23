@@ -16,8 +16,8 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <!-- Calling doesn't make a SIM a must: tablets without one still get WhoHas from Play. -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
-    <!-- The call log, the caller ID role, showing over other apps and the phone state are asked for
-         in the full flavour only, see src/full/AndroidManifest.xml. The contacts-only app has none. -->
+    <!-- Everything about calls is in the flavours' own manifests: src/callerId (caller ID app, no call log) and
+         src/full (the call log). The contacts-only app has none of it. -->
 
     <!-- Invites open a chat with one friend, invite typed in, for the person to send:
          WhatsApp when installed, else SMS. Android 11+ needs these listed to reach them. -->

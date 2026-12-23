@@ -35,8 +35,10 @@ import app.foundwith.data.NumberLabel
 import app.foundwith.data.SavedNumber
 import app.foundwith.ui.AllowCallLogCard
 import app.foundwith.ui.AllowCard
+import app.foundwith.ui.CALLER_ID_NEXT
 import app.foundwith.ui.CallBackLine
 import app.foundwith.ui.CallRow
+import app.foundwith.ui.CallerIdCard
 import app.foundwith.ui.CompareBox
 import app.foundwith.ui.ContactRow
 import app.foundwith.ui.FoundWithTheme
@@ -131,6 +133,14 @@ class BigTextTest {
         RuntimeEnvironment.setFontScale(2.0f)
         shot("big-200-allow-cards") { AllowCard(onAllow = {}, onHowItWorks = {}); AllowCallLogCard(onAllow = {}) }
         for (text in listOf(DataNotice.CONTACTS_SENT, DataNotice.CONTACTS_SEEN, "Allow contacts", DataNotice.CALLS_SENT, DataNotice.CALLS_SEEN, "Allow call log"))
+            compose.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    /** The caller ID card of the version for Google Play (24 Dec 2026): every word fits a small phone too. */
+    @Test fun callerIdCardAt200PercentText() {
+        RuntimeEnvironment.setFontScale(2.0f)
+        shot("big-200-caller-id-card") { CallerIdCard(onTurnOn = {}) }
+        for (text in listOf("Who has the numbers that call you?", DataNotice.CALLER_SENT, DataNotice.CALLS_SEEN, "Turn on caller ID", CALLER_ID_NEXT))
             compose.onNodeWithText(text).assertIsDisplayed()
     }
 

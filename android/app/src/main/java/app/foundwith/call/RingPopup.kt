@@ -22,7 +22,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
-import app.foundwith.BuildConfig
+import app.foundwith.Features
 import app.foundwith.core.Naming
 import app.foundwith.core.PhoneNumbers
 import app.foundwith.core.RingWords
@@ -54,13 +54,17 @@ object RingPopup {
 
     /** WhoHas holds the caller ID role (Android 10+). */
     fun isCallerId(context: Context): Boolean =
-        BuildConfig.CALL_LOG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        Features.calls && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
 
     fun canOverlay(context: Context): Boolean = Settings.canDrawOverlays(context)
 
-    /** Caller ID is fully on: the role (or Phone), and the card over the ringing screen. */
-    fun isReady(context: Context): Boolean = (isCallerId(context) || context.graph.book.hasPhonePermission()) && canOverlay(context)
+    /**
+     * Caller ID is fully on: the role (or Phone, where the call log permission makes Android give the number
+     * with "ringing"), and the card over the ringing screen.
+     */
+    fun isReady(context: Context): Boolean =
+        (isCallerId(context) || (Features.callLog && context.graph.book.hasPhonePermission())) && canOverlay(context)
 
     /**
      * The phone started ringing with [raw]: look up who has it and show the card. Twice for one call is once.
@@ -71,6 +75,8 @@ object RingPopup {
         val graph = app.graph
         val e164 = PhoneNumbers.normalise(raw) ?: return null
         if (!graph.auth.isSignedIn || !graph.store.ringCard) { Log.i(TAG, "ringing: off or signed out"); return null }
+        // Without the call log version's permission question, the caller ID card is where the person agrees.
+        if (!Features.callLog && !graph.book.seesCalls()) { Log.i(TAG, "ringing: not agreed yet"); return null }
         when (call.signal(e164, System.currentTimeMillis(), fromAndroid = alreadyRinging)) {
             RingingCall.Signal.SAME -> return null
             RingingCall.Signal.LATE -> { Log.i(TAG, "ringing: late word of the call before, ignored"); return null }

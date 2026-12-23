@@ -14,4 +14,8 @@ object DataNotice {
     const val CALLS_SENT = "WhoHas sends the numbers of your calls to its server to show who called, " +
         "also when the app is closed. It never hears your calls."
     const val CALLS_SEEN = "Only you see this. Your calls never count for other people."
+
+    /** The same for the version that is the caller ID app instead of reading the call log (24 Dec 2026). */
+    const val CALLER_SENT = "WhoHas sends the number of each call to its server to show who has it, " +
+        "also when the app is closed. It never hears your calls."
 }

@@ -48,7 +48,7 @@ fun CallKindIcon(call: CallEvent, size: Dp = 40.dp) {
         CallType.MISSED -> CallIcons.Missed to MaterialTheme.colorScheme.error
         CallType.REJECTED -> CallIcons.Rejected to MaterialTheme.colorScheme.error
         CallType.ANSWERED -> CallIcons.Received to MaterialTheme.colorScheme.tertiary
-        CallType.OUTGOING -> CallIcons.Called to if (call.duration > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        CallType.OUTGOING -> CallIcons.Called to if (call.notAnswered) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
         CallType.BLOCKED -> CallIcons.Rejected to MaterialTheme.colorScheme.onSurfaceVariant
         CallType.VOICEMAIL -> CallIcons.Missed to MaterialTheme.colorScheme.error
         CallType.ELSEWHERE -> CallIcons.Received to MaterialTheme.colorScheme.onSurfaceVariant

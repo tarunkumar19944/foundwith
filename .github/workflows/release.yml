@@ -1,6 +1,7 @@
-# The Google Play build: both versions as signed app bundles (.aab), with the upload key from
-# Secret Manager (infra/terraform/android_ci.tf), keylessly. A release APK of the full version is
-# started on a Test Lab phone first (Robo), so a build that crashes on start is never published.
+# The Google Play build: every version as a signed app bundle (.aab), with the upload key from
+# Secret Manager (infra/terraform/android_ci.tf), keylessly. whohas-caller-id.aab is the one for Google
+# Play (24 Dec 2026): no call log permission. Its release APK is started on a Test Lab phone first
+# (Robo), so a build that crashes on start is never published.
 # The bundles go to the GitHub release "play-build", for whoever uploads them to Play Console.
 name: Release
 
@@ -73,7 +74,7 @@ jobs:
 
       - name: Build the bundles and a release APK
         run: >
-          ./gradlew --no-daemon bundleFullRelease bundleContactsOnlyRelease assembleFullRelease
+          ./gradlew --no-daemon bundleCallerIdRelease bundleFullRelease bundleContactsOnlyRelease assembleCallerIdRelease assembleFullRelease
           -Pfoundwith.versionCode=$VC
           -Pfoundwith.versionName=1.0.$VC
           -Pfoundwith.apiUrl=$API_URL
@@ -88,7 +89,7 @@ jobs:
       - name: The release build starts on a phone (Test Lab, Robo)
         run: |
           set -uo pipefail
-          apk="$(find app/build/outputs/apk/full/release -name '*.apk' | head -1)"
+          apk="$(find app/build/outputs/apk/callerId/release -name '*.apk' | head -1)"
           gcloud firebase test android run --project=$PROJECT --type=robo --app="$apk" \
             --device model=MediumPhone.arm,version=34,locale=en,orientation=portrait \
             --timeout=3m --results-bucket=$PROJECT-test-lab --results-dir="release-$GITHUB_RUN_ID" \
@@ -104,6 +105,15 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/play"; mkdir -p "$out"
+          cp app/build/outputs/bundle/callerIdRelease/*.aab "$out/whohas-caller-id.aab"
+          cp app/build/outputs/mapping/callerIdRelease/mapping.txt "$out/mapping-caller-id.txt"
+          cp "$(find app/build/outputs/apk/callerId/release -name '*.apk' | head -1)" "$out/whohas-caller-id-release.apk"
+          # The version for Google Play must never ask for the call log: Play would want its declaration again.
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
+          "$aapt2" dump permissions "$out/whohas-caller-id-release.apk" | sort
+          if "$aapt2" dump permissions "$out/whohas-caller-id-release.apk" | grep -qE "CALL_LOG|PROCESS_OUTGOING_CALLS|_SMS"; then
+            echo "::error::whohas-caller-id asks for a call log or SMS permission"; exit 1
+          fi
           cp app/build/outputs/bundle/fullRelease/*.aab "$out/whohas-full.aab"
           cp app/build/outputs/bundle/contactsOnlyRelease/*.aab "$out/whohas-contacts-only.aab"
           cp app/build/outputs/mapping/fullRelease/mapping.txt "$out/mapping-full.txt"
@@ -113,7 +123,7 @@ jobs:
           gh release delete play-build --yes 2>/dev/null || true
           gh release create play-build "$out"/* --prerelease --target main \
             --title "Play build 1.0.$VC (${GITHUB_SHA::7})" \
-            --notes "For Play Console. Upload whohas-full.aab (or whohas-contacts-only.aab), version code $VC (package com.foundinn.paladres). The mapping file of the same version goes in App bundle explorer › Downloads, so crash reports are readable. whohas-full-release.apk is the same build for a quick check on a phone."
+            --notes "For Play Console: upload whohas-caller-id.aab, version code $VC (package com.foundinn.paladres). It has no call log permission, so Play asks for no call log form. Its mapping file is mapping-caller-id.txt (App bundle explorer › Downloads), and whohas-caller-id-release.apk is the same build for a quick check on a phone. whohas-full.aab reads the call log: only after Google has approved that. whohas-contacts-only.aab has no calls at all."
           if [ "$(gh release view play-build --json isDraft --jq .isDraft)" = "true" ]; then
             gh release edit play-build --draft=false
           fi

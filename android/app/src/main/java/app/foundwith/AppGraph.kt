@@ -24,7 +24,7 @@ class AppGraph(val context: Context) {
     val store = LocalStore(context)
     val auth = AuthManager(context, store)
     val api = ApiClient(BuildConfig.API_BASE_URL, auth) { BuildConfig.DEBUG && store.testRun }
-    val book = DeviceBook(context)
+    val book = DeviceBook(context, store)
     val sync = SyncEngine(api, book, store, auth)
     val notifier = Notifier(context)
     val model = AppModel(this)
@@ -38,7 +38,7 @@ class AppGraph(val context: Context) {
 
     /** Set by a notification's "Open Updates": Home opens on the Updates tab instead of Call log. */
     val openUpdates = kotlinx.coroutines.flow.MutableStateFlow(false)
-    /** Contacts or Call log tapped in Settings while off (23 Dec 2026): Home shows its Allow card, with what is sent. */
+    /** Contacts or calls tapped in Settings while off (23 Dec 2026): Home shows its card, with what is sent. */
     val askFor = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     /** Set just before the app goes back to the start after deleting the account. */

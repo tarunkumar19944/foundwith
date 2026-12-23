@@ -13,6 +13,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.foundwith.BuildConfig
+import app.foundwith.Features
 import app.foundwith.core.AfterCallRules
 import app.foundwith.core.Alert
 import app.foundwith.core.Brands
@@ -34,8 +35,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * After a call: who knows the caller. WhoHas is never the phone's caller ID app, so it learns
- * about a call from the call log, four ways (whichever comes first handles the call, once):
+ * After a call: who knows the caller. WhoHas learns that a call ended from the phone's state
+ * ([CallEndedReceiver]) and, where it may read the call log, from that too, in these ways
+ * (whichever comes first handles the call, once):
  *  1. While WhoHas is running, it watches the call log itself and checks at once (23 Nov 2026).
  *  2. Otherwise Android wakes it when the call log changes (a content trigger, no extra permission).
  *  3. Every time the app opens.
@@ -67,7 +69,7 @@ object AfterCall {
 
     /** Check now (app opened, or a wake-up from the server). */
     fun runNow(context: Context) {
-        if (!BuildConfig.CALL_LOG) return
+        if (!Features.calls) return
         WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<AfterCallWorker>().build())
     }
@@ -87,6 +89,7 @@ object AfterCall {
 
     fun cancelAll(context: Context) {
         CallLogWatcher.stop(context)
+        CallEndWorker.cancel(context)
         val wm = WorkManager.getInstance(context)
         wm.cancelUniqueWork(WATCH)
         wm.cancelUniqueWork(NOW)
@@ -107,7 +110,7 @@ object AfterCall {
 
     suspend fun hasUnhandled(context: Context): Boolean {
         val graph = context.graph
-        if (!graph.book.hasCallLogPermission()) return false
+        if (!graph.book.seesCalls()) return false
         val now = System.currentTimeMillis()
         val handled = graph.store.callState().first
         return graph.book.calls(sinceMs = now - CallCatchUp.NOTIFY_WITHIN_MS, limit = 20)
@@ -119,7 +122,7 @@ object AfterCall {
         val graph = context.graph
         // Only after the person agreed on the Allow card (Play's disclosure rule), even if the call
         // log permission was granted some other way.
-        if (!graph.auth.isSignedIn || !graph.store.syncEnabledHint || !graph.book.hasCallLogPermission()) return@withLock true
+        if (!graph.auth.isSignedIn || !graph.store.syncEnabledHint || !graph.book.seesCalls()) return@withLock true
         // The sign-in token is refreshed (when it's old) while the call log is read, not after.
         graph.scope.launch { runCatching { graph.auth.idToken(forceRefresh = false) } }
         val now = System.currentTimeMillis()

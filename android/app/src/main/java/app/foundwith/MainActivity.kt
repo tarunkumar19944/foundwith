@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
         // Repairs background work if Android or an update cleared it. Cheap and idempotent.
         if (graph.store.syncEnabledHint) Scheduling.scheduleAll(this)
         // Contacts and call log both turned off since last time: clear them from the server now.
-        if (graph.store.syncEnabledHint && !graph.book.hasContactsPermission() && !graph.book.hasCallLogPermission()) {
+        if (graph.store.syncEnabledHint && !graph.book.hasContactsPermission() && !graph.book.seesCalls()) {
             Scheduling.syncNow(this)
         }
         // Catch up on calls the phone didn't let WhoHas check, and on anything new.

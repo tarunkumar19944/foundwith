@@ -15,7 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import app.foundwith.BuildConfig
+import app.foundwith.Features
 import app.foundwith.call.RingPopup
 
 /**
@@ -27,7 +27,7 @@ class CallerIdSetup(val ready: Boolean, val available: Boolean, val start: () ->
 @Composable
 fun rememberCallerIdSetup(): CallerIdSetup {
     val context = LocalContext.current
-    val available = BuildConfig.CALL_LOG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    val available = Features.calls && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     var ready by remember { mutableStateOf(RingPopup.isReady(context)) }
     LifecycleResumeEffect(Unit) {
         ready = RingPopup.isReady(context)
@@ -39,14 +39,22 @@ fun rememberCallerIdSetup(): CallerIdSetup {
         askOverlay()
     }
     return CallerIdSetup(ready, available) {
-        if (available && !RingPopup.isCallerId(context)) {
-            val roles = context.getSystemService(RoleManager::class.java)
-            if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
-                runCatching { askRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)) }
-                    .onFailure { askOverlay() }
-            } else askOverlay()
-        } else askOverlay()
+        val question = if (available && !RingPopup.isCallerId(context)) callerIdQuestion(context) else null
+        if (question == null) askOverlay() else runCatching { askRole.launch(question) }.onFailure { askOverlay() }
     }
+}
+
+/** Android's own question, "Set WhoHas as your default caller ID & spam app?"; null on a phone that has no such setting. */
+internal fun callerIdQuestion(context: Context): Intent? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+    val roles = context.getSystemService(RoleManager::class.java) ?: return null
+    return if (roles.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) roles.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING) else null
+}
+
+/** Android's "Default apps", where the caller ID app is chosen by hand. */
+internal fun Context.openDefaultApps() {
+    runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { openAppSettings() }
 }
 
 private fun Context.openOverlaySettings() {

@@ -43,6 +43,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import app.foundwith.core.DataNotice
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
@@ -195,18 +196,40 @@ class PhoneJourneyTest {
 
     @Test
     fun step05_callsTabShowsRecentCalls() {
-        assumeTrue("contactsOnly build has no call log", BuildConfig.CALL_LOG)
+        assumeTrue("this version doesn't read the call log", BuildConfig.CALL_LOG)
         waitFor("Call log", 60_000)
         tap("Call log")
         scrollToAny(listOf("90000 00072", "FW Test Plumber"))
         shot("12-calls")
     }
 
+    /**
+     * The version for Google Play (24 Dec 2026): the first tab asks to be the caller ID app, with what is sent
+     * on the card itself, and nowhere on it a word about the call log. Before Android 10 no app can be that,
+     * so there is no Calls tab. Real calls: OwnCallsTest, on an emulator that can ring.
+     */
+    @Test
+    fun step05b_callsTabAsksForCallerId() {
+        assumeTrue("only the version with calls and without the call log", BuildConfig.CALLS && !BuildConfig.CALL_LOG)
+        waitFor("Contacts", 60_000)
+        if (!Features.calls) {
+            assertTrue("Android ${Build.VERSION.SDK_INT} has no caller ID apps, so no Calls tab", !exists("Turn on caller ID"))
+            shot("12-no-calls-tab")
+            return
+        }
+        compose.onNode(hasText("Calls") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("Turn on caller ID", 30_000)
+        assertTrue("The card says what is sent", exists(DataNotice.CALLER_SENT))
+        assertTrue("The card says who sees it", exists(DataNotice.CALLS_SEEN))
+        assertFalse("No word about the call log", exists("call log") || exists("Call log"))
+        shot("12-caller-id-card")
+    }
+
     @Test
     fun step06_aMissedCallFromANumberSomeoneHasIsNotified() {
         // Since 22 Nov 2026 a call is told only when someone on WhoHas has the number, so the
         // caller is a number "Test Caller" has; a name alone (with nobody having it) stays silent.
-        assumeTrue("contactsOnly build has no call log", BuildConfig.CALL_LOG)
+        assumeTrue("this version doesn't read the call log", BuildConfig.CALL_LOG)
         val caller = args.getString("fwCaller") ?: "+919000000077"
         // WhoHas in the background, as when a call comes in: opening WhoHas takes notes already shown
         // away (4 Dec 2026), so it only comes back if no note came by itself.

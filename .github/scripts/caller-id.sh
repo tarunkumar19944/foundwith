@@ -6,8 +6,9 @@ set -u
 PKG=com.foundinn.paladres
 RUN=com.foundinn.paladres.test/androidx.test.runner.AndroidJUnitRunner
 OUT=caller-id-out; mkdir -p "$OUT"
-APK=android/app/build/outputs/apk/full/debug/app-full-debug.apk
-TEST=android/app/build/outputs/apk/androidTest/full/debug/app-full-debug-androidTest.apk
+F=${FLAVOUR:-full}          # "callerId": the version for Google Play, without the call log permission
+APK=android/app/build/outputs/apk/$F/debug/app-$F-debug.apk
+TEST=android/app/build/outputs/apk/androidTest/$F/debug/app-$F-debug-androidTest.apk
 
 adb install -r -g "$APK" && adb install -r -g "$TEST" || exit 1
 adb logcat -c

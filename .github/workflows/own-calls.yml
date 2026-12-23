@@ -1,0 +1,104 @@
+# The version for Google Play (24 Dec 2026): calls without the call log permission. Set up like a person would, then
+# real incoming, answered and dialled calls on emulators, also with WhoHas closed. See .github/scripts/own-calls.sh.
+name: Own calls
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android/app/src/main/java/app/foundwith/call/**"
+      - "android/app/src/main/java/app/foundwith/core/OwnCalls.kt"
+      - "android/app/src/callerId/**"
+      - "android/app/src/androidTest/java/app/foundwith/OwnCallsTest.kt"
+      - ".github/workflows/own-calls.yml"
+      - ".github/scripts/own-calls.sh"
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT: whohas-prod-515506
+  API_URL: https://found-with-api-lg62ek6lma-el.a.run.app
+
+# Uses the Test Caller (+91 90000 00009) and 03 to 06, like the other emulator runs.
+concurrency:
+  group: caller-id
+  cancel-in-progress: false
+
+jobs:
+  emulator:
+    if: github.repository == 'tarunkumar19944/foundwith'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1          # one account: one phone at a time
+      matrix:
+        api: [34, 30, 36]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/462748736171/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: found-with-android-ci@whohas-prod-515506.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Config, signing key and test account
+        run: |
+          set -euo pipefail
+          umask 077
+          gcloud secrets versions access latest --project=$PROJECT --secret=found-with-android-google-services > android/app/google-services.json
+          gcloud secrets versions access latest --project=$PROJECT --secret=found-with-android-debug-keystore | base64 -d > "$RUNNER_TEMP/debug.keystore"
+          gcloud secrets versions access latest --project=$PROJECT --secret=found-with-test-accounts > "$RUNNER_TEMP/live.json"
+          code=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['test_numbers']['+919000000009'])" "$RUNNER_TEMP/live.json")
+          echo "::add-mask::$code"
+          echo "FW_CODE=$code" >> "$GITHUB_ENV"
+
+      - name: Build the app and its tests
+        working-directory: android
+        run: >-
+          ./gradlew --no-daemon assembleCallerIdDebug assembleCallerIdDebugAndroidTest
+          -Pfoundwith.apiUrl=$API_URL -Pfoundwith.debugKeystore=$RUNNER_TEMP/debug.keystore -Pfoundwith.publicUrl=https://whohas-app.web.app
+          -Pfoundwith.versionCode=${{ github.run_number }}
+
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Set it up and make real calls
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/own-calls.sh
+
+      - name: Pictures to the Test Lab bucket
+        if: always()
+        run: gcloud storage cp -r own-calls-out "gs://$PROJECT-test-lab/own-calls-${{ github.run_id }}-api${{ matrix.api }}/" || true
+
+      - name: Pictures and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: own-calls-api${{ matrix.api }}
+          path: own-calls-out/
+
+      - name: The test caller back as the phone tests expect
+        if: always()
+        run: cd tests/live && python3 phone_fixture.py "$RUNNER_TEMP/live.json" --keep-phones-account

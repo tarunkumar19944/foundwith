@@ -1,25 +1,31 @@
 package app.foundwith.core
 
 /**
- * The words for deleting an account (docs/WHOHAS_COPY.md, Play's account deletion rule). The
- * contacts-only version never reads the call log, so it never mentions it.
+ * The words for deleting an account (docs/WHOHAS_COPY.md, Play's account deletion rule). Each version
+ * names only what it sends: call log numbers, the numbers of your calls, or only contacts.
  */
 object AccountText {
-    fun deleteList(callLog: Boolean): List<String> = listOf(
+    fun deleteList(calls: CallsFrom): List<String> = listOf(
         "Your number and name",
-        if (callLog) "Your contacts and call log numbers" else "Your contact numbers",
+        when (calls) {
+            CallsFrom.CALL_LOG -> "Your contacts and call log numbers"
+            CallsFrom.CALLER_ID -> "Your contacts and the numbers of your calls"
+            CallsFrom.NOWHERE -> "Your contact numbers"
+        },
         "Your blocked list and settings",
     )
 
-    fun deleteFoot(callLog: Boolean): String =
+    fun deleteFoot(calls: CallsFrom): String =
         "Other people’s counts go down by one. Your phone’s own " +
-            (if (callLog) "contacts and call log are" else "contacts are") + " not touched. You can’t undo this."
+            (if (calls == CallsFrom.NOWHERE) "contacts are" else "contacts and call log are") + " not touched. You can’t undo this."
 
     /** The whole dialog text: what goes, as a list, then what doesn't change. */
-    fun deleteDialog(callLog: Boolean): String =
-        "This removes, from WhoHas:\n" + deleteList(callLog).joinToString("\n") { "• $it" } + "\n\n" + deleteFoot(callLog)
+    fun deleteDialog(calls: CallsFrom): String =
+        "This removes, from WhoHas:\n" + deleteList(calls).joinToString("\n") { "• $it" } + "\n\n" + deleteFoot(calls)
 
-    fun deleted(callLog: Boolean): String =
-        if (callLog) "Your number, name, contacts and call log numbers are gone from WhoHas."
-        else "Your number, name and contact numbers are gone from WhoHas."
+    fun deleted(calls: CallsFrom): String = when (calls) {
+        CallsFrom.CALL_LOG -> "Your number, name, contacts and call log numbers are gone from WhoHas."
+        CallsFrom.CALLER_ID -> "Your number, name, contacts and the numbers of your calls are gone from WhoHas."
+        CallsFrom.NOWHERE -> "Your number, name and contact numbers are gone from WhoHas."
+    }
 }

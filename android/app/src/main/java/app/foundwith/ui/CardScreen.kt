@@ -364,20 +364,13 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                             } else if (change != null) Chip(HolderText.today(change.delta), Icons.Filled.KeyboardArrowUp)
                         }
                     }
-                    // Who you know: contacts first, then call log, each with Ask; then a count of the rest.
+                    // Who you know (your contacts), each with Ask; then a count of the rest.
                     if (total > 0 && people.isNotEmpty()) {
                         HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
                         val shownPeople = if (showAll) people else people.take(3)
                         for ((person, why) in shownPeople) {
-                            // Someone only in the call log: the last call helps you place them.
-                            val last = if (person.inContacts) null else person.e164?.let { state.lastCall(it) }
-                            val where = when {
-                                last == null -> why.hint
-                                last.type == CallType.OUTGOING -> "In your call log · you called ${dayText(last.at)}"
-                                else -> "In your call log · called you ${dayText(last.at)}"
-                            }
                             // Someone you know who now has it: "New" (23 Nov 2026).
-                            val line = if (person.id in newPeople) "New · $where" else where
+                            val line = if (person.id in newPeople) "New · ${why.hint}" else why.hint
                             NumberRow(
                                 leading = { if (Naming.looksLikeNumber(person.name)) IconAvatar(Icons.Filled.Call, 36.dp) else Avatar(person.id, person.name, 36.dp) },
                                 name = ShownName(person.name, NameSource.CONTACT),

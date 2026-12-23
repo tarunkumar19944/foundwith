@@ -6,6 +6,7 @@ import app.foundwith.core.CountChange
 import app.foundwith.core.KnownGain
 import app.foundwith.core.HealthDay
 import app.foundwith.core.HeldBack
+import app.foundwith.core.OwnCall
 import app.foundwith.core.Snapshot
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +67,18 @@ private data class CallsFile(
 @Serializable
 private data class HealthRow(val day: String, val seen: Int, val checked: Int, val in10: Int = 0, val in60: Int = 0)
 
+/** A call WhoHas saw itself ([OwnCall]). */
+@Serializable
+private data class OwnCallRow(
+    val id: Long,
+    val number: String? = null,
+    val out: Boolean = false,
+    val at: Long,
+    val picked: Long? = null,
+    val ended: Long? = null,
+    val unsure: Boolean = false,
+)
+
 /** What the viewer calls a number, for the cards. */
 @Serializable
 data class NumberLabel(val e164: String, val name: String? = null)
@@ -110,6 +123,8 @@ class LocalStore(context: Context) {
 
     @Volatile private var cards: CachedCards? = null
     @Volatile private var index: NumberIndex? = null
+    @Volatile private var ownCalls: List<OwnCall>? = null
+    private val ownCallsLock = Mutex()
 
     var devPhone: String?
         get() = prefs.getString("dev_phone", null)
@@ -352,6 +367,15 @@ class LocalStore(context: Context) {
         get() = prefs.getLong("calls_watched_since", 0L)
         set(value) { prefs.edit().putLong("calls_watched_since", value).apply() }
 
+    /**
+     * The person tapped the button on the caller ID card, which says what is sent (24 Dec 2026). WhoHas looks at
+     * no call before that, even when it was made the caller ID app in Android's own settings (Google Play's rule
+     * on telling first).
+     */
+    var callsAgreed: Boolean
+        get() = prefs.getBoolean("calls_agreed", false)
+        set(value) { prefs.edit().putBoolean("calls_agreed", value).apply() }
+
     /** The phone-settings banner was closed; it comes back if calls are missed again later. */
     var fixDismissedAt: Long
         get() = prefs.getLong("fix_dismissed", 0L)
@@ -427,6 +451,26 @@ class LocalStore(context: Context) {
             health = health?.let { HealthRow(it.day, it.callsSeen, it.callsChecked, it.within10s, it.within60s) },
         ))
 
+    /**
+     * The calls WhoHas saw itself, oldest first, in the version without the call log permission
+     * ([app.foundwith.core.OwnCalls]). They stay on this phone; only the numbers are sent, by the sync.
+     */
+    suspend fun ownCalls(): List<OwnCall> = ownCallsLock.withLock { readOwnCalls() }
+
+    /** One change at a time, in the order they come: a call can end while its start is still being written. */
+    suspend fun changeOwnCalls(change: (List<OwnCall>) -> List<OwnCall>) = ownCallsLock.withLock {
+        val before = readOwnCalls()
+        val after = change(before)
+        if (after == before) return@withLock
+        ownCalls = after
+        write(OWN_CALLS, ownCallList, after.map { OwnCallRow(it.id, it.raw, it.outgoing, it.startedAt, it.pickedUpAt, it.endedAt, it.unsure) })
+    }
+
+    private suspend fun readOwnCalls(): List<OwnCall> = ownCalls ?: read(OWN_CALLS, ownCallList).orEmpty()
+        .map { OwnCall(it.id, it.number, it.out, it.at, it.picked, it.ended, it.unsure) }.also { ownCalls = it }
+
+    private val ownCallList = ListSerializer(OwnCallRow.serializer())
+
     // ---------------------------------------------------------------- cards
 
     suspend fun cachedCards(): CachedCards? {
@@ -495,6 +539,7 @@ class LocalStore(context: Context) {
         const val MAX_HANDLED = 1000
         const val CALL_LOOKUPS = "call_lookups.json"
         const val SEARCHES = "searches.json"
+        const val OWN_CALLS = "own_calls.json"
         const val MAX_CALL_LOOKUPS = 50
         const val CALL_LOOKUP_KEEP_MS = 24 * 60 * 60 * 1000L
     }
@@ -503,6 +548,7 @@ class LocalStore(context: Context) {
     suspend fun clear() = lock.withLock {
         cards = null
         index = null
+        ownCalls = null
         withContext(Dispatchers.IO) {
             dir.listFiles()?.forEach { it.delete() }
             prefs.edit().clear().apply()

@@ -67,6 +67,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.foundwith.AppGraph
 import app.foundwith.BuildConfig
+import app.foundwith.Features
 import app.foundwith.core.PhoneNumbers
 import com.google.android.gms.auth.api.identity.GetPhoneNumberHintIntentRequest
 import com.google.android.gms.auth.api.identity.Identity
@@ -347,11 +348,11 @@ fun LoginScreen(graph: AppGraph, onDone: () -> Unit) {
                 Example()
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Unknown number calling?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text(if (BuildConfig.CALL_LOG) "See which of your people know it." else "Search it. See which of your people know it.",
+                    Text(if (Features.calls) "See which of your people know it." else "Search it. See which of your people know it.",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Normal)
                 }
-                if (BuildConfig.CALL_LOG) {
+                if (Features.calls) {
                     Benefit(Icons.Filled.Call, "Know your callers", "After a call, see which people you know have that number.")
                     Benefit(Icons.Filled.Search, "Check any number", "See how many people have it, and ask someone you know.")
                 } else {
@@ -531,12 +532,12 @@ private fun Benefit(icon: ImageVector, title: String, text: String, saffron: Boo
 private fun Example() {
     WhCard(Modifier.padding(horizontal = 0.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (BuildConfig.CALL_LOG) Icon(CallIcons.Missed, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+            if (Features.calls) Icon(CallIcons.Missed, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
             else Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Column {
                 Text("+91 98450 77120", fontWeight = FontWeight.Bold, maxLines = 1)
-                if (BuildConfig.CALL_LOG) Text("Missed call · 10:42 am", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                if (Features.calls) Text("Missed call · 10:42 am", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
                 else Text("You searched this number", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -571,7 +572,7 @@ fun DeletedView(onDone: () -> Unit) {
         }
         Text("Your account is deleted", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.CenterHorizontally))
-        Text(app.foundwith.core.AccountText.deleted(BuildConfig.CALL_LOG), style = MaterialTheme.typography.bodyLarge,
+        Text(app.foundwith.core.AccountText.deleted(Features.callsFrom), style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(48.dp))

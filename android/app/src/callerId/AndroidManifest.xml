@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The version for Google Play (24 Dec 2026): no READ_CALL_LOG. As the phone's caller ID app, WhoHas gets
+         each call's number from Android as the call starts, and keeps its own list. -->
+    <!-- Phone: only to know when a call is picked up and when it ends. WhoHas never listens to or records calls. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- The small card over the ringing screen. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <application>
+        <!-- Android calls this when a call starts, if WhoHas is the caller ID app. It never blocks a call. -->
+        <service
+            android:name="app.foundwith.call.WhoHasScreeningService"
+            android:permission="android.permission.BIND_SCREENING_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="app.foundwith.call.CallEndedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

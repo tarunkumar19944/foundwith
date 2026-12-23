@@ -28,7 +28,7 @@ object QuickSync {
     suspend fun sendChanges(context: Context): Boolean {
         val graph = context.graph
         if (!graph.auth.isSignedIn || !graph.store.syncEnabledHint) return false
-        if (!graph.book.hasContactsPermission() && !graph.book.hasCallLogPermission()) return false
+        if (!graph.book.hasContactsPermission() && !graph.book.seesCalls()) return false
         // The first upload is the Allow step's job; this only sends what changed after it.
         if (graph.store.snapshot() == null) return false
         return try {
@@ -84,7 +84,7 @@ object PhoneWatcher {
                 val o = observer()
                 if (runCatching { app.contentResolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, o) }.isSuccess) contacts = o
             }
-            if (calls == null && BuildConfig.CALL_LOG && graph.book.hasCallLogPermission()) {
+            if (calls == null && BuildConfig.CALL_LOG && graph.book.seesCalls()) {
                 val o = observer()
                 if (runCatching { app.contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, o) }.isSuccess) calls = o
             }

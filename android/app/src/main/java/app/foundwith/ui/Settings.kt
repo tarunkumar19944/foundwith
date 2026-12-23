@@ -62,6 +62,8 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.foundwith.AppGraph
 import app.foundwith.BuildConfig
+import app.foundwith.Features
+import app.foundwith.core.CallsFrom
 import app.foundwith.data.ApiException
 import app.foundwith.data.MyData
 import app.foundwith.data.OfflineException
@@ -115,7 +117,7 @@ fun SettingsScreen(graph: AppGraph, onBack: () -> Unit, onPage: (String) -> Unit
     }
     fun permission(p: String) = if (graph.store.denials(p) >= 2) context.openAppSettings() else ask.launch(p)
     val contactsOn = remember(tick, state) { graph.book.hasContactsPermission() }
-    val callsOn = remember(tick, state) { graph.book.hasCallLogPermission() }
+    val callsOn = remember(tick, state) { graph.book.seesCalls() }
     val notesOn = remember(tick, state) { graph.notifier.canPost() }
 
     val phoneOn = remember(tick, state) { graph.book.hasPhonePermission() }
@@ -127,29 +129,41 @@ fun SettingsScreen(graph: AppGraph, onBack: () -> Unit, onPage: (String) -> Unit
         // When off, both go to their card on Home, which says what WhoHas sends right before Android's
         // question (Google Play wants the notice every time). Call log opens its tab even when nothing
         // is allowed yet (23 Dec 2026: it used to lead back to the contacts card, and never to its question).
+        // The version without the call log permission has Caller ID in its place (24 Dec 2026).
         fun onHome(permission: String) { graph.askFor.value = permission; onBack() }
         SettingRow(Icons.Filled.Person, "Contacts", if (contactsOn) "On" else "Off", contactsOn) {
             if (contactsOn) context.openAppSettings() else onHome(Manifest.permission.READ_CONTACTS)
         }
-        if (BuildConfig.CALL_LOG) {
-            SettingRow(Icons.Filled.Call, "Call log", if (callsOn) "On" else "Off", callsOn) {
-                if (callsOn) context.openAppSettings() else onHome(Manifest.permission.READ_CALL_LOG)
+        if (Features.calls) {
+            SettingRow(Icons.Filled.Call, if (Features.callLog) "Call log" else "Caller ID", if (callsOn) "On" else "Off", callsOn) {
+                when {
+                    !callsOn -> onHome(Features.callsAccess)
+                    Features.callLog -> context.openAppSettings()
+                    else -> context.openDefaultApps()
+                }
             }
         }
         SettingRow(Icons.Filled.Notifications, "Notifications", if (notesOn) "On" else "Off", notesOn) { onPage("notifications") }
-        if (BuildConfig.CALL_LOG) {
+        if (Features.calls) {
             SettingRow(Icons.Filled.Phone, "Phone · told right after calls", if (phoneOn) "On" else "Turn on", phoneOn) {
                 if (phoneOn) context.openAppSettings() else permission(Manifest.permission.READ_PHONE_STATE)
             }
-            if (callerId.available) SettingRow(Icons.Filled.Call, "Caller ID · while it rings", if (callerId.ready) "On" else "Set up", callerId.ready) {
-                if (callerId.ready) onPage("notifications") else callerId.start()
-            }
+            // Without the call log permission this comes after Caller ID, whose card on Home says what is sent.
+            if (callerId.available && (Features.callLog || callsOn))
+                SettingRow(Icons.Filled.Call, if (Features.callLog) "Caller ID · while it rings" else "Card while it rings",
+                    if (callerId.ready) "On" else "Set up", callerId.ready) {
+                    if (callerId.ready) onPage("notifications") else callerId.start()
+                }
         }
         SettingRow(Icons.Filled.AccountCircle, "Your name", state.profile?.name ?: "Not set") { onPage("name") }
         SettingRow(Icons.Filled.Share, "Invite friends", onClick = onInvite)
         SettingRow(Icons.Filled.Lock, "Your data") { onPage("data") }
         SettingRow(Icons.Filled.Info, "Help") { onPage("help") }
-        Text("If you turn off Contacts or Call log in phone settings, WhoHas removes those numbers at the next sync.",
+        Text("If you turn off " + when (Features.callsFrom) {
+                CallsFrom.CALL_LOG -> "Contacts or Call log"
+                CallsFrom.CALLER_ID -> "Contacts or caller ID"
+                CallsFrom.NOWHERE -> "Contacts"
+            } + " in phone settings, WhoHas removes those numbers at the next sync.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(20.dp))
     }
@@ -182,7 +196,7 @@ fun NotificationsScreen(graph: AppGraph, onBack: () -> Unit, onFix: () -> Unit) 
                 } else context.openNotificationSettings()
             }
         }
-        if (BuildConfig.CALL_LOG && !phoneOn) {
+        if (Features.calls && !phoneOn) {
             // Without Phone, after-call notes wait for Android to run WhoHas: a few minutes late (24 Nov 2026).
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
                 Column(Modifier.weight(1f)) {
@@ -196,18 +210,22 @@ fun NotificationsScreen(graph: AppGraph, onBack: () -> Unit, onFix: () -> Unit) 
                 }) { Text("Allow") }
             }
         }
-        if (BuildConfig.CALL_LOG) {
-            // Caller ID (29 Nov 2026): the card while the phone rings.
+        if (Features.calls) {
+            // Caller ID (29 Nov 2026): the card while the phone rings. In the version without the call log
+            // permission it is there once caller ID is on: the card on Home, which says what is sent, comes first.
             val callerId = rememberCallerIdSetup()
             var ring by remember { mutableStateOf(graph.store.ringCard) }
-            ToggleRow("Show who knows the caller while it rings",
-                if (callerId.ready || !callerId.available) "A small card over the ringing screen, before you pick up."
-                else "Needs two Android settings: caller ID app and display over other apps.", ring) {
-                ring = it; graph.store.ringCard = it
-                if (it && !callerId.ready && callerId.available) callerId.start()
-            }
-            if (ring && callerId.available && !callerId.ready) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = callerId.start) { Text("Set up caller ID") }
+            if (Features.callLog || graph.book.seesCalls()) {
+                ToggleRow("Show who knows the caller while it rings",
+                    if (callerId.ready || !callerId.available) "A small card over the ringing screen, before you pick up."
+                    else if (Features.callLog) "Needs two Android settings: caller ID app and display over other apps."
+                    else "Needs one Android setting: display over other apps.", ring) {
+                    ring = it; graph.store.ringCard = it
+                    if (it && !callerId.ready && callerId.available) callerId.start()
+                }
+                if (ring && callerId.available && !callerId.ready) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = callerId.start) { Text(if (Features.callLog) "Set up caller ID" else "Set up") }
+                }
             }
             ToggleRow("Calls from unknown numbers", "A missed call from a number not in your contacts, when someone has it. Pops up, with sound.", unknown) {
                 unknown = it; graph.store.notifyUnknownCalls = it
@@ -230,7 +248,7 @@ fun NotificationsScreen(graph: AppGraph, onBack: () -> Unit, onFix: () -> Unit) 
         }
         Text("No sound from 9 pm to 9 am.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-        if (BuildConfig.CALL_LOG) {
+        if (Features.calls) {
             TextButton(onClick = onFix, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Not getting notifications after calls?") }
         }
     }
@@ -299,7 +317,7 @@ fun DataScreen(graph: AppGraph, onBack: () -> Unit, onBlocked: () -> Unit, onSig
         SettingRow(null, "Your number", state.profile?.phone?.let { shown(it) } ?: "")
         SettingRow(null, "Your name", state.profile?.name ?: "Not set")
         SettingRow(null, "Contacts", data?.numbers?.contacts?.toString() ?: "…")
-        if (BuildConfig.CALL_LOG) SettingRow(null, "Call log numbers", data?.numbers?.callLog?.toString() ?: "…")
+        if (Features.calls) SettingRow(null, if (Features.callLog) "Call log numbers" else "Numbers of your calls", data?.numbers?.callLog?.toString() ?: "…")
         ErrorText(error, Modifier.padding(horizontal = 20.dp))
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         SettingRow(Icons.Filled.Star, "Blocked people", onClick = onBlocked)
@@ -340,7 +358,7 @@ fun DataScreen(graph: AppGraph, onBack: () -> Unit, onBlocked: () -> Unit, onSig
                     withContext(Dispatchers.Main) { onSignedOut() }
                 }
             }, onDismiss = { confirm = null })
-        "delete" -> ConfirmDialog("Delete your account?", app.foundwith.core.AccountText.deleteDialog(BuildConfig.CALL_LOG),
+        "delete" -> ConfirmDialog("Delete your account?", app.foundwith.core.AccountText.deleteDialog(Features.callsFrom),
             "Delete my account", danger = true, cancel = "Keep my account",
             onConfirm = {
                 confirm = null
@@ -407,12 +425,20 @@ fun HelpScreen(onBack: () -> Unit, onHowItWorks: () -> Unit) {
 fun HowItWorksScreen(onBack: () -> Unit) {
     Page(onBack, "How WhoHas works") {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Explain(if (BuildConfig.CALL_LOG) "1. You allow contacts and call log." else "1. You allow contacts.",
+            Explain(when (Features.callsFrom) {
+                    CallsFrom.CALL_LOG -> "1. You allow contacts and call log."
+                    CallsFrom.CALLER_ID -> "1. You allow contacts and turn on caller ID."
+                    CallsFrom.NOWHERE -> "1. You allow contacts."
+                },
                 "WhoHas checks those numbers against other people's contacts.")
             Explain("2. You see who has any number.", "People you know are shown by name. Others are a count.")
             Explain("3. Others see you the same way.", "If someone who knows you looks up a number you have, they see your name.")
             // The shared-names feature is switched off, so its line is gone (23 Dec 2026).
-            if (BuildConfig.CALL_LOG) Explain("4. Your call log is only for you.", "It shows you who called. It never counts for other people.")
+            when (Features.callsFrom) {
+                CallsFrom.CALL_LOG -> Explain("4. Your call log is only for you.", "It shows you who called. It never counts for other people.")
+                CallsFrom.CALLER_ID -> Explain("4. Your calls are only for you.", "They show you who called. They never count for other people.")
+                CallsFrom.NOWHERE -> Unit
+            }
             Explain("Kept safe", "We never message or call anyone. Everything is stored safely, and you can delete it any time in Settings › Your data.")
         }
     }

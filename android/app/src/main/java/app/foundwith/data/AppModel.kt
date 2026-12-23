@@ -196,7 +196,7 @@ class AppModel(private val graph: AppGraph) {
             if (store.numberRules < PhoneNumbers.RULES) {
                 if (store.snapshot() == null) {
                     store.numberRules = PhoneNumbers.RULES
-                } else if (graph.book.hasContactsPermission() || graph.book.hasCallLogPermission()) {
+                } else if (graph.book.hasContactsPermission() || graph.book.seesCalls()) {
                     if (runCatching { graph.sync.fullSync() }.isSuccess) {
                         store.numberRules = PhoneNumbers.RULES
                         cards = fetchCards()
@@ -210,7 +210,7 @@ class AppModel(private val graph: AppGraph) {
                 .any { holder -> holder.contactRef != null && holder.contactRef !in index.byRef }
             val now = System.currentTimeMillis()
             if (unplaced && now - store.indexRepairedAt > 6 * 3_600_000L &&
-                (graph.book.hasContactsPermission() || graph.book.hasCallLogPermission())) {
+                (graph.book.hasContactsPermission() || graph.book.seesCalls())) {
                 store.indexRepairedAt = now
                 if (runCatching { graph.sync.fullSync() }.isSuccess) cards = fetchCards()
             }
@@ -244,7 +244,7 @@ class AppModel(private val graph: AppGraph) {
      * come back with names.
      */
     suspend fun startTakingPart() {
-        if (!graph.book.hasContactsPermission() && !graph.book.hasCallLogPermission()) return
+        if (!graph.book.hasContactsPermission() && !graph.book.seesCalls()) return
         _state.update { it.copy(setup = Setup.FINDING) }
         try {
             val profile = ensureProfile()
@@ -630,7 +630,7 @@ class AppModel(private val graph: AppGraph) {
 
     private fun setupFrom(profile: Profile?, cards: CachedCards?, current: Setup? = null): Setup = when {
         current == Setup.FINDING -> Setup.FINDING
-        agreed(profile) && (graph.book.hasContactsPermission() || graph.book.hasCallLogPermission()) -> Setup.READY
+        agreed(profile) && (graph.book.hasContactsPermission() || graph.book.seesCalls()) -> Setup.READY
         cards?.takingPart == true && store.syncEnabledHint -> Setup.READY
         else -> Setup.NOT_ALLOWED
     }
