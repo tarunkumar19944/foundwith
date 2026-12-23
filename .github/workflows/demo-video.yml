@@ -1,0 +1,101 @@
+# The video for Google Play's call log review, and the real screens for the store pictures (23 Dec 2026).
+# Started by hand. Uses the test accounts 03 to 06 and 09, so it waits for the other runs that do.
+name: Demo video
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  actions: read     # sees whether a phone-test run is going
+
+env:
+  PROJECT: whohas-prod-515506
+  API_URL: https://found-with-api-lg62ek6lma-el.a.run.app
+
+concurrency:
+  group: caller-id
+  cancel-in-progress: false
+
+jobs:
+  demo:
+    if: github.repository == 'tarunkumar19944/foundwith'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # Phone-test runs count on the Test Caller having 77 saved; this test deletes and re-creates it.
+      # Wait for them to finish first, up to 45 minutes (3 Dec 2026).
+      - name: Wait for phone-test runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 90); do
+            # Dot pictures on real phones use no test account: not waited for.
+            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/phone-tests.yml/runs?status=in_progress" \
+              -q '[.workflow_runs[] | select(.display_title != "Dot pictures on real phones")] | length' 2>/dev/null || echo 0)
+            [ "${busy:-0}" = "0" ] && break
+            echo "Waiting for phone tests to finish ($i)"; sleep 30
+          done
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/462748736171/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: found-with-android-ci@whohas-prod-515506.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Config, signing key and test account
+        run: |
+          set -euo pipefail
+          umask 077
+          gcloud secrets versions access latest --project=$PROJECT --secret=found-with-android-google-services > android/app/google-services.json
+          gcloud secrets versions access latest --project=$PROJECT --secret=found-with-android-debug-keystore | base64 -d > "$RUNNER_TEMP/debug.keystore"
+          gcloud secrets versions access latest --project=$PROJECT --secret=found-with-test-accounts > "$RUNNER_TEMP/live.json"
+          code=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['test_numbers']['+919000000009'])" "$RUNNER_TEMP/live.json")
+          echo "::add-mask::$code"
+          echo "FW_CODE=$code" >> "$GITHUB_ENV"
+
+      - name: The test caller is on WhoHas (keeps the phones' account as it is)
+        run: cd tests/live && python3 phone_fixture.py "$RUNNER_TEMP/live.json" --keep-phones-account
+
+      - name: Build the app and its tests
+        working-directory: android
+        run: >-
+          ./gradlew --no-daemon assembleFullDebug assembleFullDebugAndroidTest
+          -Pfoundwith.apiUrl=$API_URL -Pfoundwith.debugKeystore=$RUNNER_TEMP/debug.keystore -Pfoundwith.publicUrl=https://whohas-app.web.app
+          -Pfoundwith.versionCode=${{ github.run_number }}
+
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Record the video
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: LIVE_JSON=$RUNNER_TEMP/live.json bash .github/scripts/demo.sh
+
+      - name: The video and the pictures to the private Test Lab bucket
+        if: always()
+        run: gcloud storage cp -r demo-out "gs://$PROJECT-test-lab/demo-${{ github.run_id }}/"
+
+      - name: The test caller back as the phone tests expect
+        if: always()
+        run: cd tests/live && python3 phone_fixture.py "$RUNNER_TEMP/live.json" --keep-phones-account
+

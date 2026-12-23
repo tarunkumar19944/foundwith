@@ -119,6 +119,85 @@ class AllowTest {
         shot("allow-b3-goes-on")
     }
 
+    // ------------------------------------------------------------------ the video for Google's review
+
+    /**
+     * .github/scripts/demo.sh records these two: the same path, slow enough to read, as a reviewer would
+     * tap it. Each tap's place and time go to the log, so the video can show where the finger was.
+     */
+    @Test
+    fun z1_demoSignIn() {
+        assumeTrue(args.getString("fwDemo") == "1")
+        context.applicationContext.graph.store.testRun = true
+        openApp()
+        closeNumberPicker()
+        if (!wait(By.text("Your mobile number"), 5_000)) { Thread.sleep(2_500); demoTap("get-started", By.text("Get started")); closeNumberPicker() }
+        val number = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20_000)
+        assertTrue("no box for the number", number != null)
+        Thread.sleep(1_500)
+        number.text = args.getString("fwNumber") ?: "9000000009"
+        mark("number")
+        Thread.sleep(3_000)
+        demoTap("send-code", By.text("Send code"))
+        assertTrue("no box for the code", wait(By.text("Enter the code"), 90_000))
+        mark("code-page")
+        Thread.sleep(2_500)
+        mark("code-typed")          // from here to the next mark the code is on the screen: never shown
+        device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20_000).text = args.getString("fwCode")!!
+        assertTrue("no Allow contacts card", wait(By.text("Allow contacts"), 90_000))
+        mark("signed-in")
+        Thread.sleep(2_000)
+    }
+
+    @Test
+    fun z2_demoAllow() {
+        assumeTrue(args.getString("fwDemo") == "1")
+        openApp()
+        assertTrue("no Allow contacts card", wait(By.text("Allow contacts"), 90_000))
+        mark("contacts-card"); shot("demo-1-contacts-card")
+        Thread.sleep(9_000)
+        demoTap("allow-contacts", By.text("Allow contacts"))
+        assertTrue("Android didn't ask for contacts", asks("contacts"))
+        mark("asks-contacts"); shot("demo-2-asks-contacts")
+        Thread.sleep(4_000)
+        demoTap("yes-contacts", ALLOW)
+        assertTrue("no Allow call log card", wait(By.text("Allow call log"), 90_000))
+        mark("calls-card"); shot("demo-3-calls-card")
+        Thread.sleep(9_000)
+        demoTap("allow-calls", By.text("Allow call log"))
+        assertTrue("Android didn't ask for the call log", asks("call log"))
+        mark("asks-calls"); shot("demo-4-asks-calls")
+        Thread.sleep(6_000)
+        demoTap("yes-calls", ALLOW)
+        assertTrue("the calls don't show who knows them", wait(By.textContains("Known to"), 90_000))
+        mark("calls"); Thread.sleep(2_500); shot("demo-5-calls")
+        Thread.sleep(6_000)
+        demoTap("open-call", By.textContains("90000 00066"))
+        assertTrue("the number's page didn't open", wait(By.textContains("this number"), 30_000))
+        mark("page"); Thread.sleep(2_500); shot("demo-6-page")
+        Thread.sleep(6_000)
+        device.pressBack()
+        Thread.sleep(1_500)
+        for ((name, tab) in listOf("demo-7-contacts" to "Contacts", "demo-8-updates" to "Updates")) {
+            tap(By.text(tab)); Thread.sleep(3_000); shot(name)
+        }
+        mark("end")
+    }
+
+    private fun openApp() = context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+
+    private fun demoTap(name: String, what: BySelector) {
+        val found = device.wait(Until.findObject(what), 20_000)
+        assertTrue("nothing to tap: $what", found != null)
+        val at = found.visibleCenter
+        mark("tap:$name", "${at.x} ${at.y}")
+        found.click()
+        device.waitForIdle()
+    }
+
+    private fun mark(name: String, more: String = "") { Log.i("FoundWithDemo", "$name $more".trim()) }
+
     // ------------------------------------------------------------------ helpers
 
     private fun signIn() {
