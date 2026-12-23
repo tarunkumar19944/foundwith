@@ -32,8 +32,8 @@ call() {   # number, type (1 received, 2 dialled, 3 missed), minutes ago, second
     --bind date:l:$(( $(date +%s) * 1000 - $3 * 60000 )) --bind duration:i:"$4" --bind new:i:0
 }
 python3 .github/scripts/demo.py "$LIVE_JSON" prep || exit 1
-contact "Kiran Sharma" +919000000003
-contact "Meena Rao" +919000000004
+contact "Kiran Sir" +919000000003
+contact "Meena" +919000000004
 contact "Raju Plumber" +919000000067
 call +919000000067 2 190 42
 call +919000000072 1 96 65
@@ -65,7 +65,7 @@ adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; 
 adb shell input keyevent KEYCODE_HOME; sleep 2
 snap() { adb exec-out screencap -p > "$OUT/$1.png"; }
 record part-3
-adb emu gsm call 9000000066; sleep 9; snap ring-1-unknown; adb emu gsm cancel 9000000066; sleep 5; snap ring-2-after; sleep 5
+adb emu gsm call 9000000068; sleep 9; snap ring-1-unknown; adb emu gsm cancel 9000000068; sleep 5; snap ring-2-after; sleep 5
 adb emu gsm call 9000000005; sleep 9; snap ring-3-named; adb emu gsm cancel 9000000005; sleep 5; snap ring-4-after; sleep 5
 adb shell cmd statusbar expand-notifications; sleep 4; snap ring-5-panel; adb shell cmd statusbar collapse; sleep 2
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 7; snap ring-6-calls

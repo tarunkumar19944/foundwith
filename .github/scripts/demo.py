@@ -3,9 +3,10 @@ seen by nobody but other test accounts (X-Test-Run, tests/live/e2e.py).
 
     python3 demo.py live.json prep|clean
 
-prep: 03 to 06 are on WhoHas. All four have 66 (the unknown caller) and the phone's own number; three
-have 67 (Raju Plumber); 03 and 04, who are Kiran and Meena in the phone's contacts, have 05, who calls
-at the end and named himself Ravi Kumar. The phone's own account (09) starts afresh.
+prep: 03 to 06 are on WhoHas. All four have 66 (an unknown number that called), 68 (one that calls
+during the recording) and the phone's own number; three have 67 (Raju Plumber); 03 and 04, who are
+Kiran Sir and Meena in the phone's contacts, have 05, who calls at the end and named himself Ravi
+Kumar. The phone's own account (09) starts afresh.
 """
 import json
 import sys
@@ -13,8 +14,9 @@ import sys
 sys.path.insert(0, "tests/live")
 import e2e  # noqa: E402
 
-PHONE, CALLER, PLUMBER, RAVI = "+919000000009", "+919000000066", "+919000000067", "+919000000005"
-HAS = {3: [CALLER, PLUMBER, RAVI, PHONE], 4: [CALLER, PLUMBER, RAVI, PHONE], 5: [CALLER, PHONE], 6: [CALLER, PLUMBER, PHONE]}
+PHONE, PLUMBER, RAVI = "+919000000009", "+919000000067", "+919000000005"
+CALLERS = ["+919000000066", "+919000000068"]
+HAS = {3: [*CALLERS, PLUMBER, RAVI, PHONE], 4: [*CALLERS, PLUMBER, RAVI, PHONE], 5: [*CALLERS, PHONE], 6: [*CALLERS, PLUMBER, PHONE]}
 
 
 def person(config: dict, n: int) -> "e2e.User":

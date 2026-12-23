@@ -170,7 +170,7 @@ class AllowTest {
         demoTap("yes-calls", ALLOW)
         assertTrue("the calls don't show", wait(By.textContains("90000 00066"), 90_000))
         mark("calls-listed"); shot("demo-5-first")
-        assertTrue("the missed call doesn't show who knows it", wait(By.textContains("Meena Rao and 2 more"), 90_000))
+        assertTrue("the missed call doesn't show who knows it", wait(By.textContains("Meena and 2 more"), 90_000))
         mark("calls"); Thread.sleep(2_500); shot("demo-5-calls")
         Thread.sleep(6_000)
         demoTap("open-call", By.textContains("90000 00066"))
@@ -183,6 +183,13 @@ class AllowTest {
             tap(By.text(tab)); Thread.sleep(3_000); shot(name)
         }
         mark("end")
+        // For the store pictures only, after the part of the recording that is used.
+        tap(By.textContains("people have your number"))
+        Thread.sleep(3_000); shot("demo-9-your-number")
+        device.pressBack(); Thread.sleep(1_000)
+        type("9000000068")
+        wait(By.textContains("people have it"), 15_000)
+        Thread.sleep(1_500); shot("demo-10-search")
     }
 
     private fun openApp() = context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!
