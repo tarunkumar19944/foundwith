@@ -92,6 +92,11 @@ class OwnCallsTest {
         call("contact")
         check("o8 a call from a contact shows under their name", wait(By.text(any("Raju Plumber")), 60_000))
         shot("own-8-contact")
+        // Android may leave out a call you make to someone in your contacts: said, not judged.
+        call("dialled-contact")
+        Thread.sleep(3_000)
+        note("o8 a call made to a contact shows too: ${if (callsWith("Kiran Sir") > 0) "yes" else "no, Android doesn't tell of it"}")
+        shot("own-8-dialled-contact")
 
         tap(By.text(any("90000 00066")))
         check("o9 the number's page has the call and who has the number",
@@ -104,8 +109,12 @@ class OwnCallsTest {
         check("o10 Settings: Caller ID is on, and no Call log row", wait(By.text("What WhoHas can use"), 10_000) &&
             has(By.text("Caller ID")) && !has(By.text(any("call log"))))
         shot("own-10-settings")
+        // Android lets the caller ID app show over the ringing screen by itself (seen on Android 14 and 15).
+        val overlay = RingPopup.canOverlay(context)
+        note("o10 Android allowed the card over the ringing screen together with caller ID: $overlay")
         tap(By.text("Notifications"))
-        check("o10 the card while it rings needs one more setting", wait(By.text("Needs one Android setting: display over other apps."), 10_000))
+        check("o10 the card while it rings is on, or asks for its one setting", wait(By.text("Show who knows the caller while it rings"), 10_000) &&
+            has(By.text("Needs one Android setting: display over other apps.")) != overlay)
         shot("own-10-notifications")
         device.pressBack(); Thread.sleep(700)
         tap(By.text("Help"))
@@ -171,6 +180,18 @@ class OwnCallsTest {
         found.click()
         device.waitForIdle()
         Thread.sleep(700)
+    }
+
+    /** How many finished calls WhoHas has with this contact. */
+    private fun callsWith(name: String): Int = kotlinx.coroutines.runBlocking {
+        val graph = context.applicationContext.graph
+        val numbers = graph.book.contacts().filter { it.name == name }.mapNotNull { app.foundwith.core.PhoneNumbers.normalise(it.raw) }.toSet()
+        graph.book.calls().count { it.e164 in numbers }
+    }
+
+    private fun note(line: String) {
+        Log.i("FoundWithFeatures", "note $line")
+        File(context.getExternalFilesDir(null), "features.txt").appendText("note $line\n")
     }
 
     private fun check(name: String, ok: Boolean) {

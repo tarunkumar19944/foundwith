@@ -5,9 +5,11 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -47,6 +49,8 @@ import kotlinx.coroutines.withTimeout
  */
 object RingPopup {
     private const val TAG = "FoundWithRing"
+    /** A phone rings 30 seconds for a mobile caller in India (TRAI), a little more elsewhere. */
+    private const val RINGS_MS = 45_000L
     private val main = Handler(Looper.getMainLooper())
     private var shown: View? = null
     /** Which call the card is for (22 Dec 2026: never the one before, however late Android tells of it). */
@@ -126,6 +130,7 @@ object RingPopup {
     private var stateWatch: Any? = null
 
     private fun watchCallState(context: Context) {
+        if (!context.graph.book.hasPhonePermission()) { watchSound(context); return }
         if (stateWatch != null) return
         val tm = context.getSystemService(android.telephony.TelephonyManager::class.java) ?: return
         runCatching {
@@ -150,6 +155,28 @@ object RingPopup {
     }
 
     /**
+     * Without the Phone permission Android doesn't tell when a call is picked up or ends, and the card stayed on
+     * the screen for two minutes (24 Dec 2026, the emulator test). The sound tells, and needs no permission: the
+     * phone rings, then it doesn't. On silent, or during another call, the sound says nothing: then the card
+     * stays only as long as a phone rings.
+     */
+    private fun watchSound(context: Context) {
+        val audio = context.getSystemService(AudioManager::class.java) ?: return
+        (stateWatch as? Runnable)?.let { main.removeCallbacks(it) }          // another call: its own time
+        val since = SystemClock.elapsedRealtime()
+        val look = object : Runnable {
+            override fun run() {
+                if (stateWatch !== this) return
+                if (audio.mode == AudioManager.MODE_RINGTONE) call.rung()
+                else if (call.hasRung || SystemClock.elapsedRealtime() - since > RINGS_MS) { gone(context); return }
+                main.postDelayed(this, 500)
+            }
+        }
+        stateWatch = look
+        main.post(look)
+    }
+
+    /**
      * Caller ID can start before the phone rings (Android asks WhoHas first), so "not ringing" counts
      * only after it has rung: answered or ended.
      */
@@ -161,6 +188,7 @@ object RingPopup {
     private fun stopWatching(context: Context) {
         val watch = stateWatch ?: return
         stateWatch = null
+        if (watch is Runnable) { main.removeCallbacks(watch); return }
         val tm = context.getSystemService(android.telephony.TelephonyManager::class.java) ?: return
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && watch is android.telephony.TelephonyCallback) tm.unregisterTelephonyCallback(watch)
