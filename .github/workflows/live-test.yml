@@ -14,6 +14,10 @@ on:
   schedule:
     - cron: "40 20 * * *"   # 2:10 am IST, before the nightly job works out popular names
   workflow_dispatch:
+    inputs:
+      reviewer:
+        description: "yes: first sign in once as Google Play's reviewer, so the sample people are there. Never while Google is looking"
+        default: ""
 
 permissions:
   contents: read
@@ -46,6 +50,7 @@ jobs:
           umask 077
           gcloud secrets versions access latest --project=whohas-prod-515506 --secret=found-with-test-accounts > "$RUNNER_TEMP/live.json"
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+          if [ "${{ inputs.reviewer }}" = yes ]; then python3 tests/live/review_account.py "$RUNNER_TEMP/live.json"; fi
           python3 tests/live/e2e.py "$RUNNER_TEMP/live.json"
 
       - name: Public pages on whohas-app.web.app
