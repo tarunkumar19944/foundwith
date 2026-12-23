@@ -67,11 +67,14 @@ class Holder:
     name: str | None   # their WhoHas name; None until they choose one
     known: bool
     contact_ref: str | None = None  # set when the viewer has this person saved, so the app can show its own label
+    saved: bool | None = None       # they have the number in their contacts; None when not worked out
 
     def as_json(self) -> dict[str, Any]:
         out: dict[str, Any] = {"id": self.id, "name": self.name, "known": self.known}
         if self.contact_ref:
             out["contact_ref"] = self.contact_ref
+        if self.saved is not None:
+            out["saved"] = self.saved
         return out
 
 
@@ -659,7 +662,7 @@ class Service:
         present = [bytes(r["number_hmac"]) for r in totals]
         known: dict[bytes, list[tuple[int, Holder]]] = {}
         for r in await repo.known_holders(conn, viewer_id, present, excluded, self.settings.consent_version):
-            holder = Holder(r["public_id"], r["display_name"], True, to_ref(bytes(r["phone_hmac"])))
+            holder = Holder(r["public_id"], r["display_name"], True, to_ref(bytes(r["phone_hmac"])), bool(r["saved"]))
             known.setdefault(bytes(r["number_hmac"]), []).append((r["id"], holder))
         out: dict[bytes, Match] = {}
         for r in totals:

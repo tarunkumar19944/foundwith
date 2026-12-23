@@ -340,14 +340,15 @@ async def known_holders(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], excl
                         consent_version: str) -> Sequence[Row]:
     """For each number, the holders the viewer knows: people whose own number is in the viewer's
     contacts or call log. Only people who accepted the current terms are named; anyone else
-    still counts, but as a number.
+    still counts, but as a number. `saved`: they have the number in their contacts, not only in
+    their call log, so the Ask photo can say "Known to you" to them and be right (23 Dec 2026).
 
     The LATERAL ... LIMIT 1 makes Postgres look each of the viewer's contacts up in the users
     index one by one. Left to itself the planner prefers a hash join that reads the whole users
     table, which is cheap at a few thousand users and grows with every sign-up; this plan grows
     only with the size of the viewer's own address book."""
     return await conn.fetch(
-        """SELECT un.number_hmac, u.id, u.public_id, u.display_name, u.phone_hmac
+        """SELECT un.number_hmac, u.id, u.public_id, u.display_name, u.phone_hmac, un.in_contacts AS saved
            FROM user_numbers vc
            CROSS JOIN LATERAL (
                SELECT x.id, x.public_id::text AS public_id, x.display_name, x.phone_hmac

@@ -191,7 +191,7 @@ A **ref** is an opaque 43-character handle for a hashed number. The sync respons
 {
   "ref": "Hq2...", "in_contacts": true, "in_call_log": false,
   "total": 122, "total_is_lower_bound": false,
-  "known":  [{"id": "6f1c…", "name": "Ravi Kumar", "known": true, "contact_ref": "Zk9..."}],
+  "known":  [{"id": "6f1c…", "name": "Ravi Kumar", "known": true, "contact_ref": "Zk9...", "saved": true}],
   "others": [],
   "more": 121,
   "name": "Kiran Gowda", "popular_name": "Kiran Electricals",
@@ -199,7 +199,7 @@ A **ref** is an opaque 43-character handle for a hashed number. The sync respons
 }
 ```
 
-`known` lists every holder the viewer knows (their number is in the viewer's contacts or call log); the phone shows each under its own saved name via `contact_ref`. `others` stays empty with visibility `known` (with `everyone` it is a short sample of the rest). `more` is how many are only a count. `name` is the owner's own WhoHas name ("name they gave"), `popular_name` what at least 3 established people saved ("popular name"); both on cards, search and calls alike. `on_found_with` and `owner_id` say whether the owner takes part (no Invite; Block possible). Labels are worked out on the phone from `total`: Popular number 10 to 49, Highly popular number 50 and up.
+`known` lists every holder the viewer knows (their number is in the viewer's contacts or call log); the phone shows each under its own saved name via `contact_ref`. `saved` (23 Dec 2026): they have the number in their contacts, not only in their call log; only the Ask photo uses it, to say "Known to you" to them. `others` stays empty with visibility `known` (with `everyone` it is a short sample of the rest). `more` is how many are only a count. `name` is the owner's own WhoHas name ("name they gave"), `popular_name` what at least 3 established people saved ("popular name"); both on cards, search and calls alike. `on_found_with` and `owner_id` say whether the owner takes part (no Invite; Block possible). Labels are worked out on the phone from `total`: Popular number 10 to 49, Highly popular number 50 and up.
 
 **Errors** always look like `{"error": {"code": "...", "message": "...", "details": {...}}}`. The message can be shown to users.
 
@@ -265,7 +265,7 @@ A **ref** is an opaque 43-character handle for a hashed number. The sync respons
 
 - Home starts with the viewer's own number (`mine` in the cards response), then circle progress until 20 people they know are on WhoHas.
 - Invite links (`/i/{code}` to the Play Store with an install referrer), redemption once per number in a new account's first 7 days, and 20 more searches a day for both sides (inviter capped at 100). Search limits include the bonus.
-- Invite screen on the phone: contacts not on WhoHas, ranked by calls, then favourites, then name; one tap opens WhatsApp or SMS with the invite typed in. Nothing is ever sent automatically.
+- Invite screen on the phone: contacts not on WhoHas, ranked by calls, then favourites, then name; one tap opens WhatsApp with a photo of how many people have that person's number (or SMS) and the invite typed in. Nothing is ever sent automatically.
 - Share a number from its card: saved name, number, counts and the invite link.
 
 ### v0.2 (12 Nov 2026), from v0.1

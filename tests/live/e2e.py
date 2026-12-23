@@ -236,6 +236,8 @@ def run(config: dict) -> Report:
         report.check("Asha: Bala and Chitra are named (she knows them)",
                      known_names(seen) == ["Bala Test", "Chitra Test"], seen)
         report.check("Asha: Deepak is a count, not a name", seen["more"] == 1, seen)
+        # For the Ask photo (23 Dec 2026): "Known to you" goes only to someone who saved the number.
+        report.check("Asha: Bala and Chitra have the plumber saved", [h.get("saved") for h in seen["known"]] == [True, True], seen)
         seen = e.lookup(PLUMBER)
         report.check("Esha knows nobody who has it: all four are a count",
                      seen["total"] == 4 and known_names(seen) == [] and seen["more"] == 4, seen)
@@ -259,6 +261,7 @@ def run(config: dict) -> Report:
                      # People testing by hand may have these test numbers too (2 Dec 2026: account 01 had
                      # called 04), so others beyond Bala are allowed; Bala must be the one Asha knows.
                      seen["context"] == "call" and seen["total"] >= 1 and known_names(seen) == ["Bala Test"], seen)
+        report.check("and that he hasn't saved it", [h.get("saved") for h in seen["known"]] == [False], seen)
         seen = b.lookup(a.phone)
         report.check("people in your call log are people you know: Bala sees Chitra has Asha",
                      known_names(seen) == ["Chitra Test"], seen)

@@ -155,6 +155,22 @@ async def test_sample_skips_people_you_know_and_holders_page(people, service):
                                                "known": True, "contact_ref": sync["refs"][RAVI]}]
 
 
+async def test_a_card_says_which_known_people_have_the_number_saved(people, service):
+    """The Ask photo says "Known to you" only to someone who saved the number (23 Dec 2026): a
+    caller who rang both of you is in both call logs, and nobody knows them."""
+    arjun, _, sync = await people.add(ARJUN, "Arjun Rao", contacts=[RAVI, PRIYA], call_log=[UNKNOWN])
+    await people.add(RAVI, "Ravi Kumar", contacts=[UNKNOWN])
+    await people.add(PRIYA, "Priya Sharma", call_log=[UNKNOWN])
+    await people.add(MEENA, "Meena Iyer", contacts=[UNKNOWN])                    # not known to Arjun
+
+    card = card_for(await service.cards(arjun, None, None), sync["refs"]["+917619155380"])
+    assert {h["name"]: h["saved"] for h in card["known"]} == {"Ravi Kumar": True, "Priya Sharma": False}
+    assert names(card["others"]) == ["Meena Iyer"] and "saved" not in card["others"][0]
+
+    looked = await service.lookup(arjun, "+917619155380", "search")
+    assert {h["name"]: h["saved"] for h in looked["known"]} == {"Ravi Kumar": True, "Priya Sharma": False}
+
+
 async def test_cards_page_in_a_stable_order(db, identity):
     service = service_with(db, identity, cards_page_default=2)
     people = People(service)

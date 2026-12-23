@@ -345,7 +345,7 @@ async def delete_page(request: Request) -> HTMLResponse:
 # Plain words, true to what the server and app actually do (checked against the code on 22 Nov 2026):
 # numbers are stored as keyed hashes, everything in Mumbai (asia-south1). Saved contact names are not sent.
 
-PRIVACY_UPDATED = "23 November 2026"
+PRIVACY_UPDATED = "23 December 2026"
 
 
 def privacy_body(settings) -> str:
@@ -402,6 +402,8 @@ or call log (so they already know you). Everyone else sees you only as part of t
 chose in WhoHas ("Their own name"), if you added one. You can change or remove it in Settings.</li>
 <li><b>That you have their number.</b> People whose number you have can see that you have it, if your number is in their
 contacts or call log.</li>
+<li><b>That you saved a number, when they ask you about it.</b> The picture WhoHas makes for someone who asks you says
+"Known to you" only when that number is in your contacts. They send you the picture, so they see it too.</li>
 </ul>
 <p>You can block someone so you don't see each other, and anyone can remove their own number from WhoHas.</p>
 
