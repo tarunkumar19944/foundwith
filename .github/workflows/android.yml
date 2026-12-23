@@ -152,6 +152,7 @@ jobs:
           path: |
             android/app/build/reports/
             android/app/build/test-results/
+            android/app/build/screens/
           retention-days: 14
           if-no-files-found: ignore
 

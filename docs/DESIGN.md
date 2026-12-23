@@ -6,9 +6,9 @@ What the Android app shows and says, screen by screen. Agreed with Y over the de
 
 ## What it is
 
-For any phone number, WhoHas shows who on WhoHas has it in their contacts or call log. People you know are named; everyone else is a count. English only. Android only for now.
+For any phone number, WhoHas shows who on WhoHas has it in their contacts. People you know are named; everyone else is a count. English only. Android only for now.
 
-WhoHas is **never** the phone's caller ID or phone app. It never draws over other apps and never asks for the Phone permission. It tells you about a caller **after** the call, from the call log, the way Truecaller works on phones where it isn't the default app.
+WhoHas tells you about a caller **after** the call, from your call log, and **while the phone rings** when you set it as your caller ID app (since 29 Nov 2026: a small card over the ringing screen, which needs Android's "display over other apps"). Phone is asked only so the note after a call comes at once. Your call log is only for you: it never counts or shows for anyone else (23 Dec 2026).
 
 ## One rule for every number
 
@@ -27,7 +27,7 @@ Every number looks the same wherever it appears (Home tabs, search, after a call
 
 **Sign-in.** Welcome ("Never messages or calls your contacts.", an example card), then Android's own number picker (both SIMs). If the picker shows the wrong number or none: "Type your number". The SMS code fills in by itself. Separate screens for a wrong code, a code that didn't arrive (resend timer), too many tries and no internet. A person who came from an invite sees "X invited you". Sign-in creates the account with no name; the name is asked for later, on Home, and can be skipped.
 
-**Home.** "Whose number is this?" search at the top. The first time: your own number's card and the **Allow** card (contacts, and in the full build the call log), shown before Android's questions. Then three tabs at the bottom:
+**Home.** "Whose number is this?" search at the top. The first time: your own number's card and the **Allow contacts** card, shown before Android's question. Then three tabs at the bottom, also when contacts are refused; the Call log tab has its own **Allow call log** card:
 
 - **Updates**: your number, calls from numbers you haven't saved, and contacts whose count went up ("Now found with 12 · 3 more"). Green dots clear by themselves once seen.
 - **Calls** (full build only): recent calls, each with its line.
@@ -37,7 +37,7 @@ Banners: offline, notifications off, and the phone fix (only after calls keep be
 
 **Search.** Typing a name filters contacts; a full mobile number shows its card; an incomplete or non-mobile number says so.
 
-**A number's card.** The name, line, label and today's line. Then the people you know who have it, in this order: people you talk to often (3+ calls), favourites, contacts A–Z, then call-log-only. Buttons, each only when it applies:
+**A number's card.** The name, line, label and today's line. Then the people you know who have it, in this order: favourites, contacts A–Z, then people only in your call log. Never by how often you talk (23 Dec 2026). Buttons, each only when it applies:
 
 - **Ask** next to a person: only on numbers you haven't saved. Opens WhatsApp with a photo of the number and the message typed in (23 Dec 2026; see [WHOHAS_COPY.md](WHOHAS_COPY.md), "Messages people send").
 - **Invite**: only on saved mobiles whose owner isn't on WhoHas.
@@ -46,7 +46,7 @@ Banners: offline, notifications off, and the phone fix (only after calls keep be
 
 Blocked and taken-out numbers have their own states.
 
-**Invite friends.** Share your link, then the people you call most who aren't on WhoHas, each with Invite. No reward.
+**Invite friends.** Share your link, then your contacts who aren't on WhoHas, favourites first and then A to Z, each with Tell. Never sorted by calls (23 Dec 2026). No reward.
 
 **Settings.** Permissions, Notifications (the evening note on or off, Android's channel settings), Your name, Your data (download, blocked people, sign out, delete account), Help (email), How it works, Phone fix.
 
@@ -84,4 +84,4 @@ Repeat calls update one notification ("2 missed calls: …"). Calls found more t
 
 ## Release order
 
-The **contactsOnly** build goes to Google Play first (no call log, no Calls tab, no after-call notifications). The **full** build follows once Play approves the call-log declaration.
+The **full** build goes to Google Play with the call log declaration. If Play refuses the call log, the **contactsOnly** build goes instead (no Call log tab, no caller ID, no after-call notifications).

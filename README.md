@@ -1,6 +1,6 @@
 # WhoHas
 
-For any phone number, see who on WhoHas has it in their contacts or call log: by name for people you know, as a count for the rest. On your Home tabs, when you search a number, and in a notification after a call.
+For any phone number, see who on WhoHas has it in their contacts: by name for people you know, as a count for the rest. On your Home tabs, when you search a number, while the phone rings, and in a notification after a call. Your own call log is only for you: it shows you who called and never counts for anyone else.
 
 | Folder | What's in it |
 |---|---|
@@ -51,7 +51,7 @@ The tests start a throwaway Postgres if the server binaries are installed (`apt 
 TEST_DATABASE_URL="host=localhost user=postgres password=postgres" python -m pytest
 ```
 
-The suite (279 tests, run on every push by `.github/workflows/backend.yml` against a real Postgres) covers the matching rules, contacts and call logs both counting, hidden numbers, opt-out (with and without deleting the account), blocks, name rules, contact names and popular names, the evening note, wake-ups, health by brand, the app-version gate, the invite and opt-out pages, moderation by number, sync on/off, quotas and allowances, stored holder counts staying exact through every kind of change, the changes endpoint, recycled numbers, account deletion and inactivity, the v0.1 → current database upgrade, token verification and the HTTP layer. `test_asyncpg_driver.py` runs the main flow through the production driver and is skipped where asyncpg isn't installed. Cloud Build installs it, so every deploy runs it.
+The suite (283 tests, run on every push by `.github/workflows/backend.yml` against a real Postgres) covers the matching rules, only contacts counting and call logs staying private, hidden numbers, opt-out (with and without deleting the account), blocks, name rules, contact names and popular names, the evening note, wake-ups, health by brand, the app-version gate, the invite and opt-out pages, moderation by number, sync on/off, quotas and allowances, stored holder counts staying exact through every kind of change, the changes endpoint, recycled numbers, account deletion and inactivity, the v0.1 → current database upgrade, token verification and the HTTP layer. `test_asyncpg_driver.py` runs the main flow through the production driver and is skipped where asyncpg isn't installed. Cloud Build installs it, so every deploy runs it.
 
 ### Automated testing on GitHub
 
@@ -182,7 +182,7 @@ The output is in the job's logs. `backend/foundwith/admin.py` lists every comman
 - Get a legal review of the visibility rule, the consent text and the privacy notice under the DPDP Act (see `docs/SPEC.md`, section 9).
 - Host a privacy policy and set `foundwith.privacyUrl` for the Android release build. The account-deletion page Play asks for is `/delete` on the API (the app's Help screen links to it).
 - Keep one `test_phone_numbers` entry for Play's reviewers and nothing else; its code lets anyone sign in as that number.
-- Ship the `contactsOnly` Android build first; submit `full` only after Play approves the call-log declaration (`android/README.md`, section 4).
+- The `full` Android build needs Play's approval of the call log declaration; `contactsOnly` is the way out if Play refuses it (`android/README.md`, section 4).
 - Popular names come from what people saved, unfiltered. Watch the help inbox from day one and use `hold-name` quickly; a name like "Fraud" on a business's number is a legal risk (see `docs/SPEC.md`, section 9).
 - Invite links (`/i/{code}`) show a page whose Play button goes to `PLAY_STORE_URL`, by default `https://play.google.com/store/apps/details?id=app.foundwith`. Check it matches the Play listing. Test an invite end to end through Play's internal testing track (`android/README.md`, section 6).
 

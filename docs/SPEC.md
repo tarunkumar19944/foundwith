@@ -1,8 +1,10 @@
-# WhoHas — product and API spec (v0.4)
+# WhoHas — product and API spec (v0.5)
 
-**WhoHas** is a contact discovery platform. For any phone number, it shows who on WhoHas has it: people who have it in their contacts or their call log. People the viewer knows are named; everyone else is a count.
+**WhoHas** is a contact discovery platform. For any phone number, it shows who on WhoHas has it: people who have it in their contacts. People the viewer knows are named; everyone else is a count. A person's call log is only for that person.
 
-v0.4 (16 Nov 2026) follows the final design (90 screens): call logs count, contact names are stored encrypted for the popular name, every number looks the same everywhere, sign-in comes before a name, WhoHas is never the caller ID app (it tells people after a call, from the call log), the evening note and wake-ups come by push, phone health is reported by brand, and the invite and opt-out web pages are served by the API. Section 10 lists the changes; sections below describe v0.4. **The design that the app follows is in `docs/DESIGN.md` (project doc `claude/found-with-design.md`).**
+**v0.5 (23 Dec 2026): a call log never counts for other people** (Google Play's rule; section 10). WhoHas is also a caller ID app since 29 Nov 2026.
+
+v0.4 (16 Nov 2026) follows the final design (90 screens): contact names are stored encrypted for the popular name, every number looks the same everywhere, sign-in comes before a name, WhoHas is never the caller ID app (it tells people after a call, from the call log), the evening note and wake-ups come by push, phone health is reported by brand, and the invite and opt-out web pages are served by the API. Section 10 lists the changes; sections below describe v0.4. **The design that the app follows is in `docs/DESIGN.md` (project doc `claude/found-with-design.md`).**
 
 ## 1. Features
 
@@ -10,23 +12,23 @@ v0.4 (16 Nov 2026) follows the final design (90 screens): call logs count, conta
 |---|---|
 | **Sign-in** | One tap: Android's own sheet offers the phone's numbers, the SMS code is read by itself, and Home opens. The name comes later, once. |
 | **Your number** | First thing on Home, before anything is allowed: "Your number · 23 people have it" (shown only when someone has it). |
-| **Allow** | One card explains it; Android then asks for contacts, call log and notifications. Each can be refused on its own; Home works with whatever is allowed. |
+| **Allow** | A card says what is sent and who sees it, then Android asks: contacts after sign-in, the call log on the Call log tab. Each can be refused on its own: after refusing contacts the tabs open anyway, with the Allow call log card first. Notifications, Phone and caller ID are asked when they are needed. |
 | **Updates, Calls, Contacts** | Three tabs at the bottom. Updates: your number, calls from numbers you haven't saved, and contacts whose count went up, with green dots for what's new. Calls: every call. Contacts: every contact, and "Only you have these" with Invite. |
 | **Search** | "Whose number is this?": a mobile number searches everyone; letters search your own contacts. |
 | **A number's card** | Who it is, "12 people have this number · You know 3 of them", the label, "+3 today", one main action (Ask someone in your contacts first; Invite for saved contacts not on WhoHas), Call back (after a call), the people you know (contacts first, then call log), "+9 more people you don't know", "What does this mean?". ⋮: Share number, Save to contacts, Block (people on WhoHas). |
 | **After a call** | A notification: who knows the caller. Sound only for missed calls from unsaved numbers someone has. |
 | **Evening note** | Once a day, only if something changed, counts only. |
-| **Invite friends** | Share your link, or invite the people you call most. No reward. |
+| **Invite friends** | Share your link, or tell your contacts, favourites first, then A to Z. Never sorted by calls. No reward. |
 | **Settings** | Permissions, notifications, your name, your data and account (blocked people, download, sign out, delete), Help with How it works. |
 | **Phone fix** | When calls keep being reached late, a one-tap link to the brand's Autostart or battery setting. |
 | **Opt-out page** | `/out`: anyone can take their number out after an SMS code; a number with an account loses the account too, after a warning. |
 
-**Wording** (all of it in [WHOHAS_COPY.md](WHOHAS_COPY.md)). The number comes first and "has" means contacts or call log, never "saved": "12 people have this number · You know 3 of them" on a card, "5 people have it · You know Priya and Meena" on a contact row, "Known to Priya, Meena and 10 more" on a call row and after a call. With nobody: "No one else on WhoHas has it yet" for a number on your phone, "No one on WhoHas has this number" otherwise. Counts never include the viewer and are never padded.
+**Wording** (all of it in [WHOHAS_COPY.md](WHOHAS_COPY.md)). The number comes first and "has" means their contacts: "12 people have this number · You know 3 of them" on a card, "5 people have it · You know Priya and Meena" on a contact row, "Known to Priya, Meena and 10 more" on a call row and after a call. With nobody: "No one else on WhoHas has it yet" for a number on your phone, "No one on WhoHas has this number" otherwise. Counts never include the viewer and are never padded.
 
 ## 2. Matching rules
 
 1. A user takes part (their numbers count for others) only after they allow it and accept the current consent text. Before that they see their own number's count and can search, by count. When the consent version changes, syncing stops until they accept again.
-2. A user is a *holder* of a number when it is in their **contacts or call log** (v0.4; before, contacts only).
+2. A user is a *holder* of a number when it is in their **contacts** (v0.5). A number that is only in their call log gives them their own card for it and nothing else: it never counts, names or notifies anyone else. (v0.4 counted call logs too; v0.1 to v0.3 didn't.)
 3. **Only people you know are named** (`HOLDER_VISIBILITY = known`). A holder is named only if their own number is in the viewer's contacts or call log. Everyone else is a count.
 4. **Every number looks the same everywhere.** Its name, in order: the viewer's contact name (on the phone), the owner's own WhoHas name ("name they gave"), the popular name, the number. Left out of the owner name: blocked people, opted-out numbers, suspended people and people not taking part.
 5. **Popular name**: the name at least 3 people saved for a number in their contacts, counted nightly from established accounts (7 days old, used in the last 30 days, syncing, not suspended). Names are compared loosely (case, spacing, dots). No word filter (decided 16 Nov 2026).
@@ -81,9 +83,9 @@ A phone rings for about 30 seconds, and the panel is only useful in the first tw
 
 ### What the Android app must do
 
-1. **After a call, from the call log.** WhoHas is never the caller ID or phone app. Android wakes it when the call log changes (a content trigger, no extra permission); it also checks when the app opens, and when the server's wake-up push arrives. Each call is handled once, and only notified about within the hour. `POST /v1/lookup` with `context: "call"`.
+1. **After a call, from the call log.** Android wakes it when the call log changes (a content trigger, no extra permission); it also checks when the app opens, and when the server's wake-up push arrives. Each call is handled once, and only notified about within the hour. `POST /v1/lookup` with `context: "call"`.
 2. **Notify sparingly.** Sound only for a missed call from an unsaved number that someone has (or that has a name); silent for answered calls and contacts whose list grew; nothing for calls made, hidden numbers, blocked people, unchanged contacts and unsaved numbers nobody has. Silent from 9 pm to 9 am. One notification per number.
-3. **Send changes as they happen.** Watch contacts and the call log and send `POST /v1/me/numbers/changes`; contacts go with the name they're saved under. The whole address book goes on first setup and then once a week (the daily run sends only changes).
+3. **Send changes as they happen.** Watch contacts and the call log and send `POST /v1/me/numbers/changes`; only the numbers go, never the names they're saved under. The whole address book goes on first setup and then once a week (the daily run sends only changes).
 4. **Keep everything on the phone.** Cards, the last counts seen (for "3 more" in Updates) and blocked people are cached, so Home opens instantly and works offline.
 5. **Report health.** Once a day: calls the phone saw and how many were checked in time, by brand (`POST /v1/me/health`). Offer the brand's phone-settings fix when calls keep being reached late.
 6. **Respect `Retry-After`** on 429 and 503, and send `X-App-Version` (versionCode) on every request.
@@ -95,7 +97,7 @@ The app in `android/` does all six; `android/README.md` says how. It runs on And
 | Data | Stored? | How long |
 |---|---|---|
 | The user's own phone number | Keyed hash only: `HMAC-SHA256(pepper, E.164)` | Until the account is deleted |
-| Numbers from contacts and call log | Keyed hash only, with two flags: in contacts, in call log | Until removed from the phone, sync is turned off, or the account is deleted or inactive for 90 days |
+| Numbers from contacts and call log | Keyed hash only, with two flags: in contacts, in call log. Rows with only the second flag are for that person's own cards | Until removed from the phone, sync is turned off, or the account is deleted or inactive for 90 days |
 | Contact names (how the user saved a number) | Encrypted (AES-GCM, key derived from `NAME_KEY` in Secret Manager, bound to the number) plus a keyed hash of the tidied name for counting | Like the number they belong to |
 | Popular names | The encrypted name at least 3 established people saved for a number, and how many | Recomputed nightly; removed at once on opt-out |
 | Holder count at the start of the day | One number per hashed number | Reset nightly; for the evening note |
@@ -199,7 +201,7 @@ A **ref** is an opaque 43-character handle for a hashed number. The sync respons
 }
 ```
 
-`known` lists every holder the viewer knows (their number is in the viewer's contacts or call log); the phone shows each under its own saved name via `contact_ref`. `saved` (23 Dec 2026): they have the number in their contacts, not only in their call log; only the Ask photo uses it, to say "Known to you" to them. `others` stays empty with visibility `known` (with `everyone` it is a short sample of the rest). `more` is how many are only a count. `name` is the owner's own WhoHas name ("name they gave"), `popular_name` what at least 3 established people saved ("popular name"); both on cards, search and calls alike. `on_found_with` and `owner_id` say whether the owner takes part (no Invite; Block possible). Labels are worked out on the phone from `total`: Popular number 10 to 49, Highly popular number 50 and up.
+`known` lists every holder the viewer knows (their number is in the viewer's contacts or call log); the phone shows each under its own saved name via `contact_ref`. `saved` (23 Dec 2026): they have the number in their contacts; true for every holder since v0.5, and kept for app 1.0.249. `others` stays empty with visibility `known` (with `everyone` it is a short sample of the rest). `more` is how many are only a count. `name` is the owner's own WhoHas name ("name they gave"), `popular_name` what at least 3 established people saved ("popular name"); both on cards, search and calls alike. `on_found_with` and `owner_id` say whether the owner takes part (no Invite; Block possible). Labels are worked out on the phone from `total`: Popular number 10 to 49, Highly popular number 50 and up.
 
 **Errors** always look like `{"error": {"code": "...", "message": "...", "details": {...}}}`. The message can be shown to users.
 
@@ -234,15 +236,22 @@ A **ref** is an opaque 43-character handle for a hashed number. The sync respons
 
 ## 9. Open items before public launch
 
-1. **Legal review under the DPDP Act**, before anyone outside the test group: v0.4 stores contact names (encrypted) and counts call logs, which reverses two earlier promises; names now show on search (a reverse lookup, as Truecaller does); and anyone whose number is in your call log can see your name next to numbers you both have. The consent text, privacy notice and Play Data safety form must say all of this. The substantive obligations apply from 13 May 2027.
+1. **Legal review under the DPDP Act**, before anyone outside the test group: names now show on search (a reverse lookup, as Truecaller does); and anyone who has your number can see your name next to numbers in your contacts. The consent text, privacy notice and Play Data safety form must say all of this. The substantive obligations apply from 13 May 2027.
 2. **Unfiltered popular names can work as spam labels** ("Fraud", "Loan recovery"). TRAI's TCCCPR regulation 34A covers call apps that offer spam labels or reporting. Ask the lawyer. Today's remedy is `hold-name` after a complaint; if the lawyer asks for more, the smallest fix is a short word list checked when names are stored (the API has the name key; the nightly job doesn't need it).
-3. **Google Play.** Ship the `contactsOnly` build first (no Calls tab, no after-call notifications). Submit `full` (call log) only after Play approves the Permissions Declaration. The app targets API 36, shows the Allow card before Android's questions, and links the privacy policy in Help (`foundwith.privacyUrl`, required for release builds). Play also needs an account-deletion page (`/out` deletes accounts too) and a test sign-in for its reviewers.
+3. **Google Play.** `full` needs an approved Permissions Declaration for the call log (rejected on 23 Dec 2026: "missing user prompt for permissions access"); `contactsOnly` (no Call log tab, caller ID or after-call notes) is the way out. The app targets API 36, shows an Allow card with what is sent and who sees it right before each of Android's questions, and links the privacy policy in Help (`foundwith.privacyUrl`, required for release builds). Play also needs an account-deletion page (`/out` deletes accounts too) and a test sign-in for its reviewers.
 4. **Real phones.** The after-call trigger and the server wake-ups are untested on Xiaomi/Redmi, Vivo, Oppo/Realme/OnePlus, Tecno/Infinix, Samsung and Motorola. Test one phone per brand, Android 10 to 16, and watch `admin health`.
 5. **Demand test** with an honest consent screen and a seeded group of 30–50 people who know each other. Set `POPULAR_NAME_MIN_ACCOUNT_DAYS=0` for it, since every account is new.
 6. **Opt-out page set-up**: the Firebase Web API key in Terraform (`firebase_web_api_key`), and the page's domain added to Identity Platform's authorised domains.
 7. **One account on two phones.** Each phone's full sync replaces the server's copy with its own address book. Fine while address books are synced through Google Contacts.
 
 ## 10. Changes
+
+### v0.5 (23 Dec 2026)
+
+- **A call log is only for its owner.** Only contacts make a holder: counts, names, "your number", the paged list and pushes to others ignore numbers that are only in someone's call log (migration 0010 rebuilds the counts). Google Play allows the call log to show a person who called them, not to build a picture of who talks to whom.
+- Nobody is sorted by calls any more: Invite friends, your own number's card and the Ask list go by favourites, then A to Z.
+- Both Allow cards say what is sent, that it also happens with the app closed, and who sees it (Google Play's prominent disclosure).
+- Refusing contacts opens the tabs, with the Allow call log card first. Settings › Contacts and Call log lead to those cards. After two refusals the button opens Android's settings, and WhoHas goes on by itself once it is turned on there.
 
 ### v0.4.1 (16 Nov 2026)
 
