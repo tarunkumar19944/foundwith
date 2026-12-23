@@ -6,7 +6,9 @@ Approved by Y on 17 Nov 2026 (with the starting screens below). Replaces every s
 
 **Card order, 22 Nov (Y):** the count first, then who you know, inside the same card; no big "Ask who this is" button (Ask is on each person); a copy icon beside the number instead of a Copy number button; Truecaller and Call back in one row; the level box below them as "How popular it is".
 
-Updated the same night after talking it through: "has" instead of "saved" (call logs count too), contacts before call-log people on a card, honest label text, the **Let them know who has their number** list (Share button), a **Share in group** button on the top line, counts that are always real, sign-in with a SIM in this phone only, charcoal and gold with Atkinson Hyperlegible Next, Updates that list everything found, three tabs (Updates, Contacts, Call log) with the call log's symbols, and Indian numbers only. The screens for all of this are on the WhoHas screens design canvas.
+**Updated 23 Dec 2026 (version 250, for Google Play):** the words on both Allow cards, "has" means contacts only, a call log is only for its owner, and nobody is sorted by calls.
+
+Updated the same night after talking it through: "has" instead of "saved", contacts before call-log people on a card, honest label text, the **Let them know who has their number** list (Share button), a **Share in group** button on the top line, counts that are always real, sign-in with a SIM in this phone only, charcoal and gold with Atkinson Hyperlegible Next, Updates that list everything found, three tabs (Updates, Contacts, Call log) with the call log's symbols, and Indian numbers only. The screens for all of this are on the WhoHas screens design canvas.
 
 ## The rules
 
@@ -22,8 +24,8 @@ Updated the same night after talking it through: "has" instead of "saved" (call 
 
 | Idea | Say | Don't say |
 |---|---|---|
-| Someone has a number in their contacts or call log | **has this number** | found with, saved, holds |
-| Your number is in someone's contacts or call log | **has your number** | saved you, saved your number |
+| Someone has a number in their contacts | **has this number** | found with, saved, holds |
+| Your number is in someone's contacts | **has your number** | saved you, saved your number |
 | Someone in your contacts or call log | **someone you know** | known person, your circle |
 | Using the app | **on WhoHas** | taking part, registered |
 | Name the owner typed in | **Their own name: Raju Sharma** | name they gave |
@@ -37,7 +39,7 @@ Updated the same night after talking it through: "has" instead of "saved" (call 
 
 **No "known as" names (23 Nov 2026).** Google Play's contacts policy doesn't allow showing names other people saved for a number without that person's say-so, so "People know it as …" is off, and the names saved in contacts stay on the phone. Names shown are the person's own WhoHas name ("Their own name") and the names in your own phone.
 
-**"Has" means contacts or call log.** WhoHas counts a number when it is in someone's contacts *or* their call log, so never say "saved" for that. Use "save" only for Android's own **Save to contacts** button. Names come only from contacts (a call log entry has no name), so for names say "know it as".
+**"Has" means contacts (23 Dec 2026).** WhoHas counts a number when it is in someone's contacts. A number that is only in their call log is theirs alone: it shows them who called, and never counts or shows for anyone else (Google Play's rule for the call log; from 16 Nov to 23 Dec it counted too). Keep saying "has"; use "save" only for Android's own **Save to contacts** button.
 
 ## The look (Facebook style, approved by Y, 23 Nov)
 
@@ -88,11 +90,15 @@ Font: **Atkinson Hyperlegible Next** (made so 1, l and I, and 0 and O, never loo
 | Where | Now | New |
 |---|---|---|
 | Your number (before allowing) | Your number · Found with 23 people | Your number · **23 people have it** · Allow contacts to see who they are. · then your level (tag and its line). At 0: No one on WhoHas has your number yet · Not popular |
-| Allow card (Y's words, 17 Nov) | See who knows your contacts · Allow contacts, and each one shows who else has the number. · Allow | **See who has each number** · Allow contacts and call log. Then you can: · ✓ Find out who has your number · ✓ See who has each number on your phone · ✓ Know when something new happens or changes · ✓ After a call, get a notification if someone has the caller's number · **Allow** |
-| Data notice (23 Nov; Google Play's prominent disclosure, two lines right above the button, no box) | | (30 Nov: reassurance first, with a lock) Only phone numbers are sent, from your contacts and call log, to match them. The names you saved stay on your phone. People who have your number see your name. (Contacts-only, Y 30 Nov: just "Only phone numbers are sent, to match them.") · Button: **Allow contacts** (30 Nov: only contacts at sign-in; call log on the Call log tab, notifications and Phone after the first call WhoHas has an answer for, caller ID after three) |
+| Allow contacts card (Y, 23 Dec: approved for Google Play) | | **See who has each number** · Allow contacts. Then you can: · ✓ Find out who has your number · ✓ See who has each of your contacts · 🔒 WhoHas sends the phone numbers in your contacts to its server to match them, also when the app is closed. Saved names stay on your phone. · 👤 If someone who knows you looks up a number you have, they see your name. · **Allow contacts** · How WhoHas works |
+| Allow call log card, on the Call log tab (Y, 23 Dec: approved for Google Play) | | 📞 **Who has the numbers that called you?** · ↑ WhoHas sends the numbers of your calls to its server to show who called, also when the app is closed. It never hears your calls. · 🔒 Only you see this. Your calls never count for other people. · **Allow call log** |
+| Contacts refused (23 Dec) | (stayed on the same card) | The tabs open: Call log with its Allow card, Contacts with its own, Updates: **No updates yet** · Allow contacts or your call log first. Then changes show here. |
+| Refused twice | | **Contacts are off** · Open Settings › Permissions › Contacts › Allow. · **Open Settings** (the same for Call log). Turned on there, WhoHas goes on by itself. |
+| Allow card before 30 Nov (Y's words, 17 Nov) | See who knows your contacts · Allow contacts, and each one shows who else has the number. · Allow | **See who has each number** · Allow contacts and call log. Then you can: · ✓ Find out who has your number · ✓ See who has each number on your phone · ✓ Know when something new happens or changes · ✓ After a call, get a notification if someone has the caller's number · **Allow** |
+| Data notice before 23 Dec (Google Play's prominent disclosure, two lines right above the button, no box) | | (30 Nov: reassurance first, with a lock) Only phone numbers are sent, from your contacts and call log, to match them. The names you saved stay on your phone. People who have your number see your name. (Contacts-only, Y 30 Nov: just "Only phone numbers are sent, to match them.") · Button: **Allow contacts** (30 Nov: only contacts at sign-in; call log on the Call log tab, notifications and Phone after the first call WhoHas has an answer for, caller ID after three) |
 | Privacy line | Stored encrypted · How it works | (30 Nov: folded into the data notice above) How WhoHas works |
 | Contacts-only build | (same card) | Allow contacts. Then you can: · ✓ Find out who has your number · ✓ See who has each number on your phone · ✓ Know when something new happens or changes |
-| Checking | Finding who you know… | Checking your contacts… This takes a few seconds. |
+| Checking | Finding who you know… | Checking your contacts… This takes a few seconds. (only the call log allowed: Checking your calls…) |
 | Name card | Your name on Found With · People who haven't saved your number see this name. | **Add your name** · People who don't have you in their contacts will see this name. · Save · Later |
 | Notifications card | (banner) Notifications are off. You won't hear after calls. | **Turn on notifications** · Get told who knows a caller right after a missed call. · Turn on |
 | First empty Updates | You're all caught up | **None of your numbers are with people on WhoHas yet** · When people you know join, every number in your contacts and calls that they have shows here, with who has it. · Share in group (contacts-only: "every number in your contacts") |
@@ -159,7 +165,7 @@ Every call under its day (Today, Yesterday, Friday, 12 Nov), each with the phone
 | Hidden number | Private number · Can't check hidden numbers |
 | Another country's number | +971501234567 · checked like any number (23 Nov) |
 | A short code (121) | WhoHas can't check this number |
-| Call log off | **See who has your callers' numbers** · Allow the call log. · Allow |
+| Call log not allowed yet | The Allow call log card (First time on Home, above) |
 
 ### Contacts
 
@@ -202,13 +208,13 @@ Order on screen (22 Nov 2026): who it is, with a copy icon beside the number →
 | While looking it up | (said "No one…" until the answer came) | ⟳ **Checking…** (a card opened from a call's notification shows the notification's count straight away, with no second lookup) |
 | Couldn't look it up | | **Couldn't check this number** · under the number: No internet. Connect and try again. / Today's searches are over. Try again tomorrow. (never "No one has it") |
 | Your own number (23 Nov: what grows your count, built) | Found with … | **8 people have your number** · You know 2 of them · **+2 this week** · [Not popular] ━━━━━━░░ [Popular] · **2 more people and you're Popular** (at the top: Top level. 52 people have your number) |
-| What grows your count (a box under it; each row only when it applies) | | **Ravi and Asha joined with your link** · Both have your number: +2 (only what WhoHas shows; else Each one who has your number adds 1.) · **38 people you call aren't on WhoHas** › (opens Invite friends; with no call log: 38 of your contacts aren't on WhoHas) · They likely have your number. Each one who joins can add 1. · **What Popular shows** · At 10 people, the Popular tag shows beside your number for everyone who has it. |
+| What grows your count (a box under it; each row only when it applies) | | **Ravi and Asha joined with your link** · Both have your number: +2 (only what WhoHas shows; else Each one who has your number adds 1.) · **38 of your contacts aren't on WhoHas** › (opens Invite friends) · They likely have your number. Each one who joins can add 1. · **What Popular shows** · At 10 people, the Popular tag shows beside your number for everyone who has it. |
 | Your own number, buttons | Invite friends | **⤴ Share in group** (blue) · **Invite friends** (outlined). No separate "How popular your number is" box any more. |
 | How popular it is (section title, under the buttons) | Many people have this number | A box: This number **[Highly popular]** · You **[Not popular]** · **More popular than your number. 2 more people and you catch up.** / **Same level as your number.** / **Your number is ahead of this one.** |
 | Today | Today: 3 more people · now a Popular number | **+3 today** |
 | Asking (not a contact) | Ask (per person) | No big button: a small **Ask** on each person in the card (WhatsApp, else SMS). |
 | Main action (contact not on WhoHas) | Ravi Kumar isn't on Found With yet · Invite | **Ravi Kumar isn't on WhoHas yet** · Their number is with 7 people on WhoHas. Let them know. (With nobody: Tell them about WhoHas, so you can ask each other about unknown callers.) · **Tell Ravi Kumar on WhatsApp** → Told (whole name, never the first word: "Dr." and "Plumber" don't stand alone) |
-| People you know | People you know who have it | No title: inside the count card, under "You know 3 of them" · contacts first, then call log · first 3, then See all |
+| People you know | People you know who have it | No title: inside the count card, under "You know 3 of them" · favourites, then contacts A to Z, then people only in your call log · first 3, then See all |
 | Each person | Contact · In your call log | **In your contacts** · **In your call log · called you yesterday** / **you called on 12 Nov** (someone only in your call log shows their own WhoHas name, else their number; the last call helps you place them) |
 | Rest | Also have it. They aren't on your phone, so you see only how many. | +9 more people you don't know |
 | See all | See all 14 | See all 14 |
@@ -221,7 +227,7 @@ Order on screen (22 Nov 2026): who it is, with a copy icon beside the number →
 
 ### "What does this mean?" sheet
 
-> **12 people have this number.** It's in their contacts or call log.
+> **12 people have this number.** It's in their contacts.
 > **You know 3 of them.** They're in your contacts or call log, so you see their names.
 > **9 you don't know.** You only see how many.
 > **Not popular.** Fewer than 10 people have it.
@@ -322,9 +328,10 @@ Not shown: names other people saved for the caller (Google Play's contacts polic
 
 ### How WhoHas works
 
-> **1. You allow contacts and call log.** WhoHas checks those numbers against other users.
+> **1. You allow contacts and call log.** WhoHas checks those numbers against other people's contacts.
 > **2. You see who has any number.** People you know are shown by name. Others are a count.
 > **3. Others see you the same way.** If someone who knows you looks up a number you have, they see your name.
+> **4. Your call log is only for you.** It shows you who called. It never counts for other people.
 >
 > We never message or call anyone. Everything is stored safely, and you can delete it any time in Settings › Your data.
 
@@ -342,9 +349,9 @@ Not shown: names other people saved for the caller (Google Play's contacts polic
 
 | Where | Now | New |
 |---|---|---|
-| Title | Invite friends · When a friend joins, you see if they have your number. | **Invite friends** · a blue box: **38** people you call aren't on WhoHas · They likely have your number. Each one who joins can add 1 to your 8. · **Ravi and Asha already joined with your link.** (23 Nov) · Adds the most value: the more of your group join, the more callers you can recognise. · **Share in group** |
+| Title | Invite friends · When a friend joins, you see if they have your number. | **Invite friends** · a blue box: **38 of your contacts** aren't on WhoHas · They likely have your number. Each one who joins can add 1 to your 8. · **Ravi and Asha already joined with your link.** (23 Nov) · Adds the most value: the more of your group join, the more callers you can recognise. · **Share in group** |
 | Button | Share your link | **Share in group** |
-| List | People you call most · Invite | **Let them know who has their number** · These people you call most aren't on WhoHas yet. Let them know. · Their number is with 7 people on WhoHas · **Tell** (the people you call most in the last 60 days, at least 3 calls, mobiles only, not on WhoHas; **Told** leaves the list for 30 days) |
+| List | People you call most · Invite | **Your contacts** · Their number is with 7 people on WhoHas · **Tell** (every contact not on WhoHas, mobiles only: favourites first, then A to Z, never by calls (23 Dec 2026, Google Play's rule); **Told** leaves the list for 30 days) |
 
 ## Phone settings fix (Xiaomi, Vivo, Oppo and others)
 
