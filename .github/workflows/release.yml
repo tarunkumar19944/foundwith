@@ -110,20 +110,26 @@ jobs:
           cp "$(find app/build/outputs/apk/callerId/release -name '*.apk' | head -1)" "$out/whohas-caller-id-release.apk"
           # The version for Google Play must never ask for the call log: Play would want its declaration again.
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
-          "$aapt2" dump permissions "$out/whohas-caller-id-release.apk" | sort
-          if "$aapt2" dump permissions "$out/whohas-caller-id-release.apk" | grep -qE "CALL_LOG|PROCESS_OUTGOING_CALLS|_SMS"; then
-            echo "::error::whohas-caller-id asks for a call log or SMS permission"; exit 1
-          fi
-          cp app/build/outputs/bundle/fullRelease/*.aab "$out/whohas-full.aab"
-          cp app/build/outputs/bundle/contactsOnlyRelease/*.aab "$out/whohas-contacts-only.aab"
-          cp app/build/outputs/mapping/fullRelease/mapping.txt "$out/mapping-full.txt"
-          cp app/build/outputs/mapping/contactsOnlyRelease/mapping.txt "$out/mapping-contacts-only.txt"
-          cp "$(find app/build/outputs/apk/full/release -name '*.apk' | head -1)" "$out/whohas-full-release.apk"
-          # Keep the tag (see android.yml); the title names the commit.
-          gh release delete play-build --yes 2>/dev/null || true
-          gh release create play-build "$out"/* --prerelease --target main \
-            --title "Play build 1.0.$VC (${GITHUB_SHA::7})" \
-            --notes "For Play Console: upload whohas-caller-id.aab, version code $VC (package com.foundinn.paladres). It has no call log permission, so Play asks for no call log form. Its mapping file is mapping-caller-id.txt (App bundle explorer › Downloads), and whohas-caller-id-release.apk is the same build for a quick check on a phone. whohas-full.aab reads the call log: only after Google has approved that. whohas-contacts-only.aab has no calls at all."
-          if [ "$(gh release view play-build --json isDraft --jq .isDraft)" = "true" ]; then
-            gh release edit play-build --draft=false
-          fi
+          asks="$("$aapt2" dump permissions "$out/whohas-caller-id-release.apk" | sort)"; echo "$asks"
+          case "$asks" in *CALL_LOG*|*PROCESS_OUTGOING_CALLS*|*_SMS*)
+            echo "::error::whohas-caller-id asks for a call log or SMS permission"; exit 1 ;;
+          esac
+          publish() {   # publish <tag> <title> <notes> <files...>. Keeps the tag (see android.yml); the title names the commit.
+            local tag=$1 title=$2 notes=$3; shift 3
+            gh release delete "$tag" --yes 2>/dev/null || true
+            gh release create "$tag" "$@" --prerelease --target main --title "$title" --notes "$notes"
+            if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = "true" ]; then gh release edit "$tag" --draft=false; fi
+          }
+          publish play-build "Play build 1.0.$VC (${GITHUB_SHA::7})" \
+            "For Play Console: upload whohas-caller-id.aab, version code $VC (package com.foundinn.paladres). It has no call log permission, so Play asks for no call log form. mapping-caller-id.txt is its mapping file (App bundle explorer › Downloads). whohas-caller-id-release.apk is the same build, for a quick check on a phone." \
+            "$out"/*
+          # Apart, so nobody uploads the wrong one (24 Dec 2026).
+          other="$RUNNER_TEMP/other"; mkdir -p "$other"
+          cp app/build/outputs/bundle/fullRelease/*.aab "$other/whohas-full.aab"
+          cp app/build/outputs/bundle/contactsOnlyRelease/*.aab "$other/whohas-contacts-only.aab"
+          cp app/build/outputs/mapping/fullRelease/mapping.txt "$other/mapping-full.txt"
+          cp app/build/outputs/mapping/contactsOnlyRelease/mapping.txt "$other/mapping-contacts-only.txt"
+          cp "$(find app/build/outputs/apk/full/release -name '*.apk' | head -1)" "$other/whohas-full-release.apk"
+          publish other-builds "Not for Google Play now: other builds of 1.0.$VC (${GITHUB_SHA::7})" \
+            "Don't upload these to Google Play. whohas-full reads the call log, which Google has to approve first. whohas-contacts-only has no calls at all." \
+            "$other"/*

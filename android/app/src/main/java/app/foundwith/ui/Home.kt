@@ -791,8 +791,9 @@ internal fun CallerIdCard(onTurnOn: () -> Unit) {
     }
 }
 
-/** What to do in Android's own question about the caller ID app. */
-internal const val CALLER_ID_NEXT = "Then choose WhoHas and tap Set as default."
+/** What to do in Android's two questions that follow: which app gets caller ID, then "make and manage phone calls?". */
+internal const val CALLER_ID_NEXT = "Then choose WhoHas and tap Set as default. Android also asks about phone calls: " +
+    "allow it, so WhoHas knows when a call ends."
 
 /** The first tab: Android's call log, or the calls WhoHas saw itself. */
 internal val CALLS_TAB: String get() = if (Features.callLog) "Call log" else "Calls"

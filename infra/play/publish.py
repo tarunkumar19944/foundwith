@@ -3,7 +3,7 @@
     GOOGLE_APPLICATION_CREDENTIALS=key.json python3 infra/play/publish.py check
     ... publish.py listing   [--email help@example.in] [--website https://whohas-app.web.app]
     ... publish.py graphics
-    ... publish.py bundle    --aab whohas-full.aab --mapping mapping-full.txt --track internal [--status draft]
+    ... publish.py bundle    --aab whohas-caller-id.aab --mapping mapping-caller-id.txt --track internal [--status draft]
     ... publish.py status
 
 The service account must be invited in Play Console (Users and permissions) with access to the app.

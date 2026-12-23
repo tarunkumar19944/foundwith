@@ -2,7 +2,8 @@
 
     python3 infra/play/graphics/make.py [folder of the demo run's pictures]
 
-With a folder (demo-out of the "Demo video" run), its screens are copied to screens/ first. The November
+With a folder (demo-out of the "Demo video" run), its screens are copied to screens/ first; the caller ID
+card is own-1-card.png of an "Own calls" run, put into that folder's screens/ by hand. The November
 pictures were drawn by hand; one said "38 people you call aren't on WhoHas", which Google doesn't allow
 and the app no longer does. Needs playwright with Chromium, and Pillow.
 """
@@ -21,7 +22,7 @@ PICTURES = [
     ("screenshot-1-ringing", "Unknown number calling?", "Caller ID that shows who knows it", "ring-1-unknown.png", 0, 1150),
     ("screenshot-2-name", "See who is calling", "Callers on WhoHas show their own name", "ring-3-named.png", 0, 1150),
     ("screenshot-3-ask", "Ask someone you know", "See which of your people have the number", "screens/demo-6-page.png", 96, None),
-    ("screenshot-4-private", "Only you see your calls", "They never count for other people", "screens/demo-3-calls-card.png", 96, None),
+    ("screenshot-4-private", "Only you see your calls", "They never count for other people", "screens/own-1-card.png", 96, None),
     ("screenshot-5-your-number", "See who has your number", "And when more people get it", "screens/demo-9-your-number.png", 96, None),
 ]
 

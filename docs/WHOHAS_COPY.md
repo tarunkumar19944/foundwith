@@ -64,16 +64,16 @@ Google may refuse the call log permission, because Android gives a caller ID app
 | Where | Words |
 |---|---|
 | Tabs | **Calls · Contacts · Updates** |
-| Caller ID card, on the Calls tab | 📞 **Who has the numbers that call you?** · ↑ WhoHas sends the number of each call to its server to show who has it, also when the app is closed. It never hears your calls. · 🔒 Only you see this. Your calls never count for other people. · **Turn on caller ID** · Then choose WhoHas and tap Set as default. |
+| Caller ID card, on the Calls tab | 📞 **Who has the numbers that call you?** · ↑ WhoHas sends the number of each call to its server to show who has it, also when the app is closed. It never hears your calls. · 🔒 Only you see this. Your calls never count for other people. · **Turn on caller ID** · Then choose WhoHas and tap Set as default. Android also asks about phone calls: allow it, so WhoHas knows when a call ends. |
 | Then Android asks (Android's own words) | Set WhoHas as your default caller ID & spam app? · then: Allow WhoHas to make and manage phone calls? (so WhoHas knows when a call is picked up and ends) |
 | No calls yet | **No calls yet** · Calls from now on show here, with who has each number. |
 | Caller ID off, or refused twice | **Caller ID is off** · Open Settings › Caller ID & spam app › WhoHas. · **Open Settings** |
 | A call you made | **You called · 6:10 pm** (Android doesn't say whether it was picked up, so never "not answered", and no length) |
 | A call when Phone isn't allowed | **Call · 6:10 pm**, a little later, never "Missed call" |
 | Nothing allowed yet, Updates | **No updates yet** · Allow contacts or turn on caller ID first. Then changes show here. |
-| After three calls WhoHas had an answer for | See this on top of the ringing screen. Let WhoHas show over other apps. · **Set up** |
+| The card while it rings | Nothing to set up: Android lets the caller ID app show over other apps by itself (seen on Android 14 and 15, Samsung, Xiaomi, realme and Pixel). On a phone that doesn't, after three calls WhoHas had an answer for: See this on top of the ringing screen. Let WhoHas show over other apps. · **Set up** |
 | Settings | **Caller ID** · On / Off · If you turn off Contacts or caller ID in phone settings, WhoHas removes those numbers at the next sync. |
-| Settings › Notifications | **Card while it rings** · Needs one Android setting: display over other apps. · **Set up** |
+| Settings › Notifications | **Show who knows the caller while it rings** (only when Android didn't allow it: Needs one Android setting: display over other apps. · **Set up**) |
 | Settings › Your data | **Numbers of your calls** |
 | Delete dialog | • Your contacts and the numbers of your calls |
 | After deleting | Your number, name, contacts and the numbers of your calls are gone from WhoHas. |
