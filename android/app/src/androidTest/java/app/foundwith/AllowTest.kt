@@ -42,6 +42,7 @@ class AllowTest {
         }
 
         private const val ANDROID = "com.android.permissioncontroller:id/"
+        private const val BOX = "android.widget.EditText"
         private val ALLOW = By.res(ANDROID + "permission_allow_button")
         /** "Don't allow"; the second time the same button has another name, and Android asks no more. */
         private val REFUSE = By.res(Pattern.compile(Pattern.quote(ANDROID) + "permission_deny(_and_dont_ask_again)?_button"))
@@ -132,10 +133,8 @@ class AllowTest {
         openApp()
         closeNumberPicker()
         if (!wait(By.text("Your mobile number"), 5_000)) { Thread.sleep(2_500); demoTap("get-started", By.text("Get started")); closeNumberPicker() }
-        val number = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20_000)
-        assertTrue("no box for the number", number != null)
         Thread.sleep(1_500)
-        number.text = args.getString("fwNumber") ?: "9000000009"
+        typeNumber()
         mark("number")
         Thread.sleep(3_000)
         demoTap("send-code", By.text("Send code"))
@@ -143,7 +142,7 @@ class AllowTest {
         mark("code-page")
         Thread.sleep(2_500)
         mark("code-typed")          // from here to the next mark the code is on the screen: never shown
-        device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20_000).text = args.getString("fwCode")!!
+        type(args.getString("fwCode")!!)
         assertTrue("no Allow contacts card", wait(By.text("Allow contacts"), 90_000))
         mark("signed-in")
         Thread.sleep(2_000)
@@ -210,12 +209,24 @@ class AllowTest {
             tap(By.text("Get started"))
             closeNumberPicker()
         }
-        val number = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20_000)
-        assertTrue("no box for the number", number != null)
-        number.text = args.getString("fwNumber") ?: "9000000009"
+        typeNumber()
         tap(By.text("Send code"))
         assertTrue("no box for the code", wait(By.text("Enter the code"), 90_000))
-        device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20_000).text = args.getString("fwCode")!!
+        type(args.getString("fwCode")!!)
+    }
+
+    private fun typeNumber() {
+        val number = args.getString("fwNumber") ?: "9000000009"
+        type(number)
+        assertTrue("the number isn't in its box", wait(By.clazz(BOX).text(number), 5_000))
+    }
+
+    /** Into the box a person can type in: the "+91" beside the number is a box too, but switched off. */
+    private fun type(text: String) {
+        val box = device.wait(Until.findObject(By.clazz(BOX).enabled(true)), 20_000)
+        assertTrue("no box to type in", box != null)
+        box.text = text
+        device.waitForIdle()
     }
 
     /** Google's own "Choose a phone number" sheet can open by itself, over WhoHas: closed, the number is typed. */

@@ -14,6 +14,7 @@ adb shell settings put global hide_error_dialogs 1
 adb shell settings put global anr_show_background 0
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell cmd uimode night no >/dev/null
+adb shell cmd alarm set-timezone Asia/Kolkata >/dev/null 2>&1   # call times as in India
 # A tidy status bar: no icons of the emulator's own notifications.
 adb shell settings put global sysui_demo_allowed 1
 bar() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
@@ -47,9 +48,13 @@ stop() { adb shell pkill -INT screenrecord; wait $REC 2>/dev/null; sleep 2; adb 
 step() {
   adb shell am instrument -w -e class "app.foundwith.AllowTest#$1" -e fwAllow 1 -e fwDemo 1 -e fwCode "$FW_CODE" -e fwNumber 9000000009 "$RUN" | tee -a "$OUT/steps.log"
 }
+failed() { grep -q "FAILURES" "$OUT/steps.log"; }
 record part-1; step z1_demoSignIn; stop part-1
-record part-2; step z2_demoAllow; stop part-2
+failed || { record part-2; step z2_demoAllow; stop part-2; }
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" >/dev/null 2>&1
+if failed; then
+  python3 .github/scripts/demo.py "$LIVE_JSON" clean; echo "::error::a demo step failed"; exit 1
+fi
 
 # The card while the phone rings: WhoHas is the caller ID app and may show over other apps.
 adb shell cmd role add-role-holder android.app.role.CALL_SCREENING $PKG
@@ -68,5 +73,4 @@ stop part-3
 
 adb logcat -d -v epoch -s FoundWithDemo FoundWithRing FoundWithAfterCall | tr -d '\r' >> "$OUT/marks.txt"
 python3 .github/scripts/demo.py "$LIVE_JSON" clean
-grep -q "FAILURES" "$OUT/steps.log" && { echo "::error::a demo step failed"; exit 1; }
 ls -l "$OUT"
