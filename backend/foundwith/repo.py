@@ -150,6 +150,39 @@ async def set_test_run(conn: Conn, user_id: int, on: bool) -> Row | None:
         f"UPDATE users SET test_run = $2 WHERE id = $1 RETURNING {USER_COLUMNS}", user_id, on)
 
 
+SAMPLE_UID = "sample:"      # no sign-in account has such an id: nobody can sign in as a sample person
+
+
+async def ensure_sample_people(conn: Conn, people: Sequence[tuple[str, bytes, str, Sequence[bytes]]],
+                               consent_version: str) -> int:
+    """The people Google Play's reviewer finds. [people]: a key, their own number, their name and the
+    numbers in their contacts. They are test accounts, so only the review account and the automatic
+    tests ever see or count them. Returns how many were added. A real person who signs up with the
+    number of a sample person simply takes it over."""
+    uids = [SAMPLE_UID + key for key, *_ in people]
+    ready = await conn.fetchval(
+        "SELECT count(*) FROM users WHERE auth_uid = ANY($1::text[]) AND consent_version = $2", uids, consent_version)
+    if ready == len(people):
+        return 0
+    added = 0
+    for uid, (_, phone, name, numbers) in zip(uids, people):
+        added += _count(await conn.execute(
+            """INSERT INTO users (auth_uid, phone_hmac, display_name, sync_enabled, consent_version, consent_at, first_sync_at, test_run)
+               VALUES ($1, $2::bytea, $3, TRUE, $4, now(), now(), TRUE)
+               ON CONFLICT DO NOTHING""", uid, phone, name, consent_version))
+        await conn.execute(
+            """INSERT INTO user_numbers (user_id, number_hmac, in_contacts)
+               SELECT u.id, n.h, TRUE FROM users u CROSS JOIN unnest($2::bytea[]) AS n(h)
+               WHERE u.auth_uid = $1
+               ORDER BY n.h
+               ON CONFLICT DO NOTHING""", uid, list(numbers))
+    # New terms: the same people, brought up to date.
+    await conn.execute(
+        "UPDATE users SET consent_version = $2, consent_at = now() WHERE auth_uid = ANY($1::text[]) AND consent_version <> $2",
+        uids, consent_version)
+    return added
+
+
 async def update_display_name(conn: Conn, user_id: int, display_name: str, *, first: bool = False) -> Row:
     """`first`: the person is choosing a name for the first time, which doesn't start the wait
     before the next change."""
@@ -343,7 +376,8 @@ async def holder_totals(conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
 async def known_holders(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], excluded: Sequence[int],
                         consent_version: str) -> Sequence[Row]:
     """For each number, the holders the viewer knows: people whose own number is in the viewer's
-    contacts or call log. Only people who accepted the current terms are named; anyone else
+    contacts. Not the viewer's calls (24 Dec 2026): Google Play doesn't allow the call log for working
+    out who knows whom. Only people who accepted the current terms are named; anyone else
     still counts, but as a number. `saved`: they have the number in their contacts, so the Ask photo
     can say "Known to you" to them. Every holder has, now that call logs never count; app 1.0.249
     still reads it.
@@ -360,7 +394,7 @@ async def known_holders(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], excl
                FROM users x WHERE x.phone_hmac = vc.number_hmac AND x.consent_version = $4 LIMIT 1
            ) u
            JOIN user_numbers un ON un.user_id = u.id AND un.in_contacts AND NOT un.hidden
-           WHERE vc.user_id = $1 AND (vc.in_contacts OR vc.in_call_log) AND NOT vc.hidden
+           WHERE vc.user_id = $1 AND vc.in_contacts AND NOT vc.hidden
              AND un.number_hmac = ANY($2::bytea[])
              AND u.id <> $1 AND u.id <> ALL($3::bigint[])""",
         viewer_id, list(hmacs), list(excluded), consent_version)
@@ -498,7 +532,7 @@ async def holders_page(conn: Conn, viewer_id: int, number_hmac: bytes, after_id:
         """SELECT u.id, u.public_id::text AS public_id, u.display_name, u.phone_hmac,
                   EXISTS (SELECT 1 FROM user_numbers vc
                           WHERE vc.user_id = $1 AND vc.number_hmac = u.phone_hmac
-                            AND (vc.in_contacts OR vc.in_call_log) AND NOT vc.hidden) AS known
+                            AND vc.in_contacts AND NOT vc.hidden) AS known
            FROM user_numbers un
            JOIN users u ON u.id = un.user_id
            WHERE un.number_hmac = $2::bytea AND un.in_contacts AND NOT un.hidden
@@ -557,8 +591,8 @@ async def may_list_holders(conn: Conn, user_id: int, number_hmac: bytes) -> bool
 # ---------------------------------------------------------------- circle and invites
 
 async def circle_members(conn: Conn, user_id: int, excluded: Sequence[int], consent_version: str) -> list[tuple[bytes, Any]]:
-    """Which of the person's contacts and call-log numbers belong to people taking part in Found
-    With: sync on, current terms, not suspended, not blocked either way. One index lookup per
+    """Which of the person's contacts are taking part in WhoHas: sync on, current terms, not
+    suspended, not blocked either way. Contacts only, as in known_holders. One index lookup per
     number in their own address book."""
     rows = await conn.fetch(
         """SELECT vc.number_hmac, member.since
@@ -569,7 +603,7 @@ async def circle_members(conn: Conn, user_id: int, excluded: Sequence[int], cons
                  AND x.suspended_at IS NULL AND x.id <> $1 AND x.id <> ALL($2::bigint[])
                LIMIT 1
            ) member
-           WHERE vc.user_id = $1 AND (vc.in_contacts OR vc.in_call_log) AND NOT vc.hidden""",
+           WHERE vc.user_id = $1 AND vc.in_contacts AND NOT vc.hidden""",
         user_id, list(excluded), consent_version)
     # With when each one joined (30 Nov 2026), so "Joined WhoHas" shows that time, not when the phone noticed.
     return [(bytes(r["number_hmac"]), r["since"]) for r in rows]
@@ -1083,7 +1117,7 @@ async def queue_joined_pushes(conn: Conn, new_user_id: int, new_phone_hmac: byte
            SELECT un.user_id, 2::smallint, now()
            FROM user_numbers un
            JOIN users u ON u.id = un.user_id AND u.sync_enabled
-           WHERE un.number_hmac = $2::bytea AND (un.in_contacts OR un.in_call_log) AND NOT un.hidden AND un.user_id <> $1
+           WHERE un.number_hmac = $2::bytea AND un.in_contacts AND NOT un.hidden AND un.user_id <> $1
              AND un.user_id <> ALL($3::bigint[])
              AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = un.user_id)
              AND {MAY_BE_TOLD}

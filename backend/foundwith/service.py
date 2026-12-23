@@ -55,6 +55,13 @@ SAMPLE_KNOWN_EXCLUDE_MAX = 2000  # above this many known holders, skip them in P
 SEEN_REFRESH_S = 6 * 3600       # how often a signed-in request refreshes "last seen"
 DAY_S = 86_400
 NOT_REGISTERED = "Create your profile to start using WhoHas."
+
+# What Google Play's reviewer finds (prepare_review; the review's instructions name SAMPLE_CALLER): fictional
+# people with the review number and SAMPLE_CALLER in their contacts. The caller is on WhoHas too, so his page
+# shows his own name, and Block and Report. Nobody but test accounts ever sees them.
+SAMPLE_CALLER = "+919000000050"
+SAMPLE_PEOPLE = (("+919000000021", "Kiran Sample"), ("+919000000022", "Meena Sample"), ("+919000000023", "Arjun Sample"),
+                 ("+919000000024", "Farhan Sample"), (SAMPLE_CALLER, "Ravi Sample"))
 INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O or 1/I, so a code read aloud survives
 INVITE_CODE = re.compile(r"^[A-HJ-NP-Z2-9]{8}$")
 MAX_PUSH_NUMBERS = 2000   # numbers per sync whose holders get a live update
@@ -254,6 +261,20 @@ class Service:
         if user["suspended_at"] is not None and not allow_suspended:
             raise AccountSuspended("This account is suspended. Contact support if you think this is a mistake.")
         return user
+
+    async def prepare_review(self) -> None:
+        """Google Play's reviewer signed in. Without sample people every number says "no one has it", and
+        what WhoHas does can't be seen (24 Dec 2026)."""
+        def digest(number: str) -> bytes:
+            return self.hasher.digest(normalise(number, self.settings.country_code) or number)
+        review = digest(self.settings.review_number)
+        caller = digest(SAMPLE_CALLER)
+        people = [(name.split()[0].lower(), digest(phone), name, [review] if digest(phone) == caller else [review, caller])
+                  for phone, name in SAMPLE_PEOPLE]
+        async with self.db.acquire() as conn, conn.transaction():
+            added = await repo.ensure_sample_people(conn, people, self.settings.consent_version)
+        if added:
+            log.info("sample people added for the store review", extra={"event": "review_sample"})
 
     async def mark_test_run(self, user: Row, on: bool) -> Row:
         """The automatic tests started or stopped driving this account."""

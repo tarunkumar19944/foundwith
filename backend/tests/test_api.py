@@ -525,3 +525,65 @@ def test_only_test_numbers_can_be_marked(pushing, db):
     rows, _ = db.conn.run("SELECT 1 FROM users WHERE test_run")
     assert not rows
 
+
+# ---------------------------------------------------------------- the store reviewer's account (24 Dec 2026)
+
+REVIEWER, SAMPLE_CALLER = "+919000000001", "+919000000050"
+
+
+@pytest.fixture
+def reviewing(db, identity):
+    app = create_app(make_settings(push_mode="log", quota_exempt_numbers=(REVIEWER, AT, BALA)),
+                     db=db, verifier=DevVerifier(), identity=identity, configure_logging=False)
+    with TestClient(app) as test_client:
+        app.state.service.push_now = None
+        yield test_client
+
+
+def look(client, h, number, context="search"):
+    return client.post("/v1/lookup", json={"number": number, "context": context}, headers=h).json()
+
+
+def test_the_store_reviewer_finds_people_and_nobody_else_does(reviewing, db):
+    tarun = phone(reviewing, ARJUN, "Tarun Kumar", [REVIEWER, SAMPLE_CALLER, PLUMBER])
+    before = seen_by(reviewing, tarun)
+    # Signed in by hand in the app from the store: no header, nothing on the phone.
+    reviewer = phone(reviewing, REVIEWER, "Play Reviewer", [])
+    mine = reviewing.get("/v1/cards", headers=reviewer).json()["mine"]
+    assert mine["total"] == 5 + 1                                            # five sample people, and Tarun
+    found = look(reviewing, reviewer, SAMPLE_CALLER)
+    assert found["total"] == 4 + 1 and found["name"] == "Ravi Sample" and found["known"] == []
+    assert found["on_found_with"] and found["owner_id"]                      # so Block and Report are on his page
+    assert look(reviewing, reviewer, "+919000000051")["total"] == 0          # an ordinary answer stays one
+
+    # With a sample person in the contacts, the reviewer sees a name.
+    assert reviewing.post("/v1/me/numbers/changes", json={"contacts_added": ["+919000000021"]}, headers=reviewer).status_code == 200
+    assert [h["name"] for h in look(reviewing, reviewer, SAMPLE_CALLER)["known"]] == ["Kiran Sample"]
+
+    # A real person sees and hears nothing of any of it.
+    assert seen_by(reviewing, tarun) == before
+    assert look(reviewing, tarun, SAMPLE_CALLER)["total"] == 0
+    assert look(reviewing, tarun, REVIEWER, "call")["name"] is None
+    assert "Tarun Kumar" not in told(db)
+    # Once is enough, and deleting the account (the reviewer may try it) changes nothing for the next sign-in.
+    assert reviewing.delete("/v1/me", headers=reviewer).status_code in (200, 204)
+    rows, _ = db.conn.run("SELECT count(*) AS n FROM users WHERE auth_uid LIKE 'sample:%' AND test_run")
+    assert rows[0]["n"] == 5
+
+
+def test_a_real_person_can_sign_up_with_a_sample_number(reviewing, db):
+    phone(reviewing, REVIEWER, "Play Reviewer", [])
+    kiran = phone(reviewing, "+919000000021", "Kiran Joshi", [PLUMBER])
+    assert reviewing.get("/v1/me", headers=kiran).json()["name"] == "Kiran Joshi"
+    rows, _ = db.conn.run("SELECT display_name, test_run FROM users WHERE display_name LIKE 'Kiran%'")
+    assert [(r["display_name"], r["test_run"]) for r in rows] == [("Kiran Joshi", False)]
+    # The reviewer's next request doesn't push him out again.
+    assert reviewing.get("/v1/me", headers=as_user(REVIEWER)).status_code == 200
+    assert reviewing.get("/v1/me", headers=kiran).json()["name"] == "Kiran Joshi"
+
+
+def test_without_test_numbers_the_review_number_is_nothing_special(client, db):
+    h = phone(client, REVIEWER, "Somebody Real", [])
+    assert look(client, h, SAMPLE_CALLER)["total"] == 0
+    rows, _ = db.conn.run("SELECT count(*) AS n FROM users WHERE test_run")
+    assert rows[0]["n"] == 0

@@ -122,10 +122,14 @@ def signed_in(fn: Handler, *, needs_profile: bool = True, allow_suspended: bool 
             request.scope.setdefault("foundwith", {})["user"] = user["id"]
             # The automatic tests say so on every request (tests/live, and the app's debug build);
             # it counts only for the test numbers. People never see such an account (22 Dec 2026).
-            # The same number used by hand, without the header, is an ordinary account again.
-            testing = exempt and request.headers.get("x-test-run") == "1"
+            # The same number used by hand, without the header, is an ordinary account again. Except the
+            # number of Google Play's reviewer: always a test account, with sample people to find.
+            review = exempt and normalise(ident.phone, settings.country_code) == state.review_number
+            testing = exempt and (review or request.headers.get("x-test-run") == "1")
             if user["test_run"] != testing:
                 user = await service.mark_test_run(user, testing)
+            if review:
+                await service.prepare_review()
         return await fn(request, service, ident, user)
 
     return endpoint
@@ -447,6 +451,7 @@ def create_app(settings: Settings | None = None, *, db: Database | None = None, 
         app.state.rate_limiter = rate_limiter or RateLimiter()
         app.state.limit_exempt = frozenset(
             e164 for e164 in (normalise(n, settings.country_code) for n in settings.quota_exempt_numbers) if e164)
+        app.state.review_number = normalise(settings.review_number, settings.country_code)
         app.state.push_sender = push_sender
         app.state.push_caller = push_caller
         app.state.service = Service(database, hasher, settings, identity)

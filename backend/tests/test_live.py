@@ -281,10 +281,12 @@ def test_privacy_page_states_what_is_kept(db, settings, identity):
         assert f"{settings.inactive_days} days" in r.text and f"{settings.lookup_log_days} days" in r.text
         assert "up to 14 days" in r.text and 'href="/delete"' in r.text and 'href="/out"' in r.text
         assert "keyed hashes" in r.text and "never reads your SMS" in r.text
-        # Google Play, 23 Dec 2026: what the call log is for, and that it also works in the background.
+        # Google Play, 23 and 24 Dec 2026: what the calls are for, that it also works in the background, and
+        # that a call never makes anyone "someone you know".
         plain = " ".join(r.text.split())
-        assert "never counts for other people, and nobody else can see it" in plain
-        assert plain.count("also when the app is closed") == 2 and "contacts or call log, and which" not in plain
+        assert "they never count for other people, nobody else can see them" in plain
+        assert plain.count("also when the app is closed") == 2 and "contacts or call log" not in plain
+        assert "caller ID</b> app" in plain and "your number is in their contacts (so they already know you)" in plain
 
 
 # ---------------------------------------------------------------- live updates

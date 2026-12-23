@@ -243,7 +243,7 @@ _DELETE_BODY = """
     <input id="number" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="98450 12345" aria-label="Mobile number"></div>
   <div class="err" id="number-err" role="alert"></div>
   <button class="btn" id="send">Send code</button>
-  <p class="note"><b>What is deleted:</b> your number, name, the contact and call log numbers WhoHas holds for you, blocked list and settings.
+  <p class="note"><b>What is deleted:</b> your number, name, the numbers from your contacts and calls that WhoHas holds for you, blocked list and settings.
   Counts on other people's cards go down by one. What is kept after that, and for how long, is in the privacy policy.</p>
 </section>
 <section id="s-code" hidden>
@@ -256,7 +256,7 @@ _DELETE_BODY = """
 </section>
 <section id="s-done" hidden>
   <h1 class="done">Your account is deleted</h1>
-  <p>Your number, name, contacts and call log numbers are gone from WhoHas.</p>
+  <p>Your number, name and the numbers from your contacts and calls are gone from WhoHas.</p>
 </section>
 <section id="s-none" hidden>
   <h1>No WhoHas account uses this number</h1>
@@ -347,7 +347,7 @@ async def delete_page(request: Request) -> HTMLResponse:
 # sign-in runs only in the United States and drops a deleted user's data from its backups within 180 days
 # (https://firebase.google.com/support/privacy).
 
-PRIVACY_UPDATED = "23 December 2026"
+PRIVACY_UPDATED = "24 December 2026"
 
 
 def privacy_body(settings) -> str:
@@ -372,15 +372,15 @@ know. To do that, it compares the numbers on your phone with the contacts of oth
 <li><b>Your name</b>, if you add one.</li>
 <li><b>Your contacts</b>, after you allow it: each phone number. The names you saved stay on your phone. WhoHas sends
 changes too, also when the app is closed.</li>
-<li><b>Your call log</b> (only in the version of the app that asks for it, after you allow it): the phone numbers. Not call
-times, not call lengths and not recordings. WhoHas sends new ones too, also when the app is closed. They are used only to
-show you who called: a number that is only in your call log never counts for other people, and nobody else can see it.</li>
-<li><b>Phone</b> (only in the version of the app that asks for it, after you allow it): used only on your phone, to know
-when a call ends so the after-call notification comes at once, and to call a number when you tap Call. Nothing from it
-is sent to WhoHas. WhoHas never listens to or records calls.</li>
-<li><b>Caller ID</b> (only if you set WhoHas as your caller ID app): while a call rings, the caller's number is checked
-the same way as after a call, to show which of your people have it. WhoHas never blocks, silences or answers a call.</li>
-<li><b>Numbers you search</b> and numbers WhoHas checks after a call, with the time.</li>
+<li><b>The numbers of your calls</b>, in one of two ways, and only after you agree. If you set WhoHas as your <b>caller ID</b>
+app, Android tells it the number of each call you get or make. Some versions of the app ask for your <b>call log</b> instead.
+WhoHas sends the numbers to its server, also when the app is closed, to show you who has each one: while the phone rings,
+after the call, and later when that changes. The times and lengths of your calls stay on your phone.
+These numbers are only for you: they never count for other people, nobody else can see them, and having a call with someone
+doesn't make them "someone you know". WhoHas never blocks, silences, answers, hears or records a call.</li>
+<li><b>Phone</b> (after you allow it): used only on your phone, to know when a call is picked up and ends, and to call a
+number when you tap Call. Nothing from it is sent to WhoHas.</li>
+<li><b>Numbers you search</b> and numbers WhoHas checks when a call comes or ends, with the time of the check.</li>
 <li><b>People you block</b>, numbers you hide, and reports you make.</li>
 <li><b>Numbers you tell about WhoHas</b> (Tell), so that person sees who told them when they join, and whether
 someone joined through your invite link.</li>
@@ -400,13 +400,13 @@ encrypted connections.</p>
 <h2>What other people can see</h2>
 <ul>
 <li><b>Counts.</b> Anyone on WhoHas who looks up a number sees how many people on WhoHas have it in their contacts. You
-are counted for every number in your contacts, never for your call log.</li>
+are counted for every number in your contacts, never for your calls.</li>
 <li><b>Your name.</b> When someone looks up a number in your contacts, they see your name only if your number is in their
-contacts or call log (so they already know you). Everyone else sees you only as part of the count.</li>
+contacts (so they already know you). Everyone else sees you only as part of the count.</li>
 <li><b>Your WhoHas name, on your own number.</b> Anyone on WhoHas who looks up your number sees the name you
 chose in WhoHas ("Their own name"), if you added one. You can change or remove it in Settings.</li>
 <li><b>That you have their number.</b> People whose number is in your contacts can see that you have it, if your number is
-in their contacts or call log.</li>
+in their contacts.</li>
 <li><b>That you saved a number, when they ask you about it.</b> The picture WhoHas makes for someone who asks you says
 "Known to you", because that number is in your contacts. They send you the picture, so they see it too.</li>
 </ul>
@@ -420,7 +420,7 @@ a number or an invite, WhatsApp or the app you pick receives only what you send.
 <h2>How long we keep it</h2>
 <ul>
 <li>Your account and its data: until you delete it. Accounts not opened for {days} days are deleted automatically.</li>
-<li>When you delete your account, your number, name, contacts and call log numbers, blocks and settings are removed from
+<li>When you delete your account, your number, name, contacts, the numbers of your calls, blocks and settings are removed from
 the live database at once. Other people's counts go down by one.</li>
 <li>Database backups, which may still hold them, are kept for up to 14 days. Google Firebase takes your sign-in number out
 of its own backups within 180 days.</li>
@@ -435,7 +435,7 @@ same time. If the account had been suspended, the suspension is remembered for l
 
 <h2>Your choices</h2>
 <ul>
-<li>Contacts and call log access are your choice. Without them you can still search numbers.</li>
+<li>Contacts and your calls are your choice. Without them you can still search numbers.</li>
 <li>Download your data, or delete your account, in the app: Settings › Your data.</li>
 <li>Delete your account without the app: <a href="/delete">Delete my account</a>.</li>
 <li>Not on WhoHas but want your number out: <a href="/out">Remove your number</a>.</li>

@@ -89,9 +89,10 @@ async def test_a_call_log_never_counts_or_shows_for_anyone_else(db, identity):
         mine = (await service.cards(arjun, None, None))["mine"]
         assert mine["total"] == 0 and mine["known"] == []
 
-        # Ravi's own screens: his calls still show who has each number, and he isn't one of them.
+        # Ravi's own screens: his calls still show how many have each number, and he isn't one of them.
+        # Arjun only called him, so Arjun is counted, not named (24 Dec 2026).
         own = card_for(await service.cards(ravi, None, None), ravi_sync["refs"][PLUMBER_E164])
-        assert own["in_call_log"] and own["total"] == 2 and names(own["known"]) == ["Arjun Rao"]
+        assert own["in_call_log"] and own["total"] == 2 and own["known"] == []
 
         # Blocking someone who has the number takes one off; blocking Ravi changes nothing.
         await service.block(arjun, str(ravi["public_id"]))
@@ -297,24 +298,35 @@ async def test_known_only_visibility_names_nobody_you_have_not_saved(db, identit
     assert (await service.holders(karthik, found["ref"], None, None))["holders"] == []
 
 
-async def test_default_is_known_and_your_call_log_counts_as_knowing_someone(db, identity):
+async def test_you_know_the_people_in_your_contacts_never_your_callers(db, identity):
+    """24 Dec 2026: Google Play doesn't allow the call log for working out who knows whom."""
     from foundwith.config import Settings
     assert Settings.visibility == "known"
     service = service_with(db, identity, visibility="known")
     people = People(service)
-    # Arjun never saved Ravi, but Ravi called him once. Priya is a stranger to Arjun.
-    arjun, _, _ = await people.add(ARJUN, "Arjun Rao", contacts=[PLUMBER], call_log=[RAVI])
-    await people.add(RAVI, "Ravi Kumar", contacts=[PLUMBER])
+    # Arjun never saved Ravi, but Ravi called him once. Priya is a stranger to Arjun, Meena a contact.
+    arjun, _, sync = await people.add(ARJUN, "Arjun Rao", contacts=[PLUMBER, MEENA], call_log=[RAVI])
+    ravi, _, _ = await people.add(RAVI, "Ravi Kumar", contacts=[PLUMBER, ARJUN])
     await people.add(PRIYA, "Priya Sharma", contacts=[PLUMBER, RAVI])
+    await people.add(MEENA, "Meena Iyer", contacts=[PLUMBER])
     cards = await service.cards(arjun, None, None)
-    plumber = next(c for c in cards["cards"] if c["name"] is None)
-    assert names(plumber["known"]) == ["Ravi Kumar"] and plumber["others"] == []
-    assert plumber["total"] == 2 and plumber["more"] == 1          # Priya is only a number
+    plumber = card_for(cards, sync["refs"][PLUMBER_E164])
+    assert names(plumber["known"]) == ["Meena Iyer"] and plumber["others"] == []
+    assert plumber["total"] == 3 and plumber["more"] == 2          # Ravi and Priya are only counted
+    assert cards["mine"]["total"] == 1 and cards["mine"]["known"] == []      # Ravi has Arjun's number: a count
 
-    # Ravi's own number is on Arjun's call log and Priya has it saved: a card, titled with
-    # Ravi's Found With name because Arjun has no name saved for it. Priya stays a count.
+    # Who called: Ravi's own number has its card, with the name he chose. That is what the calls are for.
     ravi_card = next(c for c in cards["cards"] if c["name"] == "Ravi Kumar")
     assert ravi_card["total"] == 1 and ravi_card["known"] == [] and ravi_card["more"] == 1
+
+    # The same in every other place, and the other way round: Arjun's call with Ravi tells Ravi nothing.
+    looked = await service.lookup(arjun, PLUMBER, "call")
+    assert names(looked["known"]) == ["Meena Iyer"] and looked["total"] == 3
+    assert "Ravi Kumar" not in names((await service.holders(arjun, plumber["ref"], None, None))["holders"])
+    assert names((await service.lookup(ravi, PLUMBER, "search"))["known"]) == ["Arjun Rao"]
+    # Saved: now Arjun knows him.
+    await service.apply_changes(arjun, [RAVI], [], [], [])
+    assert sorted(names((await service.lookup(arjun, PLUMBER, "call"))["known"])) == ["Meena Iyer", "Ravi Kumar"]
 
 
 async def test_every_number_looks_the_same_everywhere(people, service):
@@ -367,14 +379,14 @@ async def test_people_on_old_terms_are_counted_but_not_named(db, identity):
 # ---------------------------------------------------------------- your number, circle and invites
 
 async def test_your_own_number_card_names_the_people_you_know(people, service):
-    arjun, _, _ = await people.add(ARJUN, "Arjun Rao", contacts=[RAVI], call_log=[PRIYA])
+    arjun, _, _ = await people.add(ARJUN, "Arjun Rao", contacts=[RAVI, PRIYA], call_log=[KARTHIK])
     await people.add(RAVI, "Ravi Kumar", contacts=[ARJUN])
     await people.add(PRIYA, "Priya Sharma", contacts=[ARJUN])
     await people.add(MEENA, "Meena Iyer", contacts=[ARJUN])                 # a stranger to Arjun
     cards = await service.cards(arjun, None, None)
     mine = cards["mine"]
     assert mine["total"] == 3
-    assert sorted(names(mine["known"])) == ["Priya Sharma", "Ravi Kumar"]   # contacts and call log
+    assert sorted(names(mine["known"])) == ["Priya Sharma", "Ravi Kumar"]
     listed = await service.holders(arjun, mine["ref"], None, None)          # and the list opens
     assert "Ravi Kumar" in names(listed["holders"])
     assert (await service.cards(arjun, cards["next"], None) if cards["next"] else {"mine": None})["mine"] is None
@@ -386,7 +398,7 @@ async def test_circle_counts_contacts_on_found_with(people, service):
     await people.add(PRIYA, "Priya Sharma", contacts=[], sync=False)        # not taking part
     await people.add(MEENA, "Meena Iyer", contacts=[])
     circle = await service.circle(arjun, "https://api.example/")
-    assert circle["members"] == 2 and len(circle["member_refs"]) == 2       # Ravi, and Meena from calls
+    assert circle["members"] == 1 and len(circle["member_refs"]) == 1       # Ravi; Meena only called
     assert set(circle["member_since"]) == set(circle["member_refs"])        # with when each joined
     assert circle["goal"] == 20
     code = circle["invite"]["code"]
