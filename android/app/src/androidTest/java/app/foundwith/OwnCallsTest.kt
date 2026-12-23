@@ -150,7 +150,9 @@ class OwnCallsTest {
         // Google's number sheet opens by itself, sooner or later (after more than 8 s on a phone that has just started).
         val until = System.currentTimeMillis() + 90_000
         while (!wait(By.text("Your mobile number"), 1_500)) {
-            if (has(By.pkg("com.google.android.gms"))) { device.pressBack(); device.wait(Until.gone(By.pkg("com.google.android.gms")), 5_000) }
+            // An old emulator: "Update Google Play services", from Google's own library. A person closes it too.
+            if (has(By.text("Update Google Play services"))) device.pressBack()
+            else if (has(By.pkg("com.google.android.gms"))) { device.pressBack(); device.wait(Until.gone(By.pkg("com.google.android.gms")), 5_000) }
             else if (has(By.text("Get started"))) device.findObject(By.text("Get started"))?.click()
             if (System.currentTimeMillis() > until) { shot("own-no-sign-in"); throw AssertionError("the page for the number never came") }
         }
