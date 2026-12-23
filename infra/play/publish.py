@@ -26,8 +26,8 @@ LANG = "en-IN"
 HERE = pathlib.Path(__file__).parent
 API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications"
-SCREENSHOTS = ["screenshot-1-caller.png", "screenshot-2-notification.png", "screenshot-3-updates.png",
-               "screenshot-4-search.png", "screenshot-5-your-number.png"]
+SCREENSHOTS = ["screenshot-1-ringing.png", "screenshot-2-name.png", "screenshot-3-ask.png",
+               "screenshot-4-private.png", "screenshot-5-your-number.png"]
 
 
 class Play:
