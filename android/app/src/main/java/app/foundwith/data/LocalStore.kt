@@ -243,11 +243,6 @@ class LocalStore(context: Context) {
         get() = prefs.getBoolean("name_asked", false)
         set(value) { prefs.edit().putBoolean("name_asked", value).apply() }
 
-    /** The person tapped Allow at least once (they accepted the explanation on the Allow card). */
-    var allowTapped: Boolean
-        get() = prefs.getBoolean("allow_tapped", false)
-        set(value) { prefs.edit().putBoolean("allow_tapped", value).apply() }
-
     /** How many times Android's permission question was answered "no": after two, Android stops asking. */
     fun denials(permission: String): Int = prefs.getInt("denied_$permission", 0)
     fun addDenial(permission: String) = prefs.edit().putInt("denied_$permission", denials(permission) + 1).apply()

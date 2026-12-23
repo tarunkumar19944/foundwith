@@ -38,6 +38,10 @@ class DeviceBook(private val context: Context) {
 
     fun hasContactsPermission(): Boolean = granted(Manifest.permission.READ_CONTACTS)
 
+    /** Whether Android allows [permission] now, also when it was turned on in Android's own settings. */
+    fun allowed(permission: String): Boolean =
+        if (permission == Manifest.permission.READ_CALL_LOG) hasCallLogPermission() else granted(permission)
+
     /** Always false in the contactsOnly build, which doesn't declare the permission. */
     fun hasCallLogPermission(): Boolean = BuildConfig.CALL_LOG && granted(Manifest.permission.READ_CALL_LOG)
     /** Phone: Android tells WhoHas at once when a call ends ([app.foundwith.call.CallEndedReceiver]). */
@@ -125,7 +129,7 @@ class DeviceBook(private val context: Context) {
         first.copy(multiple = numbers > 1)
     }
 
-    /** Contacts with whether each is a favourite, for ranking who to invite. */
+    /** Contacts with whether each is a favourite, for Invite friends. */
     suspend fun contactsForInvite(): List<PhoneContact> = contacts().map { PhoneContact(it.raw, it.name, it.starred) }
 
     /**
@@ -186,7 +190,4 @@ class DeviceBook(private val context: Context) {
             }
         }.getOrNull()
     }
-
-    /** One entry per call in the call log, for counting who the person talks to most. */
-    suspend fun callLogCalls(): List<String> = calls().mapNotNull { it.raw?.takeIf { raw -> raw.isNotBlank() } }
 }

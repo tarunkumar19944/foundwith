@@ -82,9 +82,6 @@ data class AppState(
         for (c in contacts) c.e164?.let { if (it !in out) out[it] = c }
         out
     }
-    val callCounts: Map<String, Int> by lazy(LazyThreadSafetyMode.NONE) {
-        calls.mapNotNull { it.e164 }.groupingBy { it }.eachCount()
-    }
     val blockedRefs: Set<String> by lazy(LazyThreadSafetyMode.NONE) { blocks.mapNotNullTo(HashSet()) { it.ref } }
 }
 
@@ -160,9 +157,9 @@ class AppModel(private val graph: AppGraph) {
         Unit
     }
 
-    /** Re-reads contacts and the call log, for when they changed while the app is open. */
-    suspend fun reloadPhone(): Unit = phoneLock.withLock {
-        if (freshlyRead()) return@withLock                    // just read by load(): don't read it again
+    /** Re-reads contacts and the call log, for when they changed while the app is open. [force]: also when just read. */
+    suspend fun reloadPhone(force: Boolean = false): Unit = phoneLock.withLock {
+        if (!force && freshlyRead()) return@withLock          // just read by load(): don't read it again
         val contacts = graph.book.contacts()
         val calls = graph.book.calls()
         _state.update { it.copy(contacts = contacts, calls = calls) }

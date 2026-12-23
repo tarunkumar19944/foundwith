@@ -361,16 +361,18 @@ def privacy_body(settings) -> str:
 <p>Last updated {PRIVACY_UPDATED}. WhoHas is run by {who}. Questions or requests: {write}.</p>
 
 <h2>What WhoHas does</h2>
-<p>For any phone number, WhoHas shows how many people on WhoHas have it in their contacts or call log, and which of them you
-know. To do that, it compares the numbers on your phone with the numbers on other WhoHas users' phones.</p>
+<p>For any phone number, WhoHas shows how many people on WhoHas have it in their contacts, and which of them you
+know. To do that, it compares the numbers on your phone with the contacts of other WhoHas users.</p>
 
 <h2>What we collect</h2>
 <ul>
 <li><b>Your mobile number</b>, checked by an SMS code sent through Google Firebase.</li>
 <li><b>Your name</b>, if you add one.</li>
-<li><b>Your contacts</b>, after you allow it: each phone number. The names you saved stay on your phone.</li>
+<li><b>Your contacts</b>, after you allow it: each phone number. The names you saved stay on your phone. WhoHas sends
+changes too, also when the app is closed.</li>
 <li><b>Your call log</b> (only in the version of the app that asks for it, after you allow it): the phone numbers. Not call
-times, not call lengths and not recordings.</li>
+times, not call lengths and not recordings. WhoHas sends new ones too, also when the app is closed. They are used only to
+show you who called: a number that is only in your call log never counts for other people, and nobody else can see it.</li>
 <li><b>Phone</b> (only in the version of the app that asks for it, after you allow it): used only on your phone, to know
 when a call ends so the after-call notification comes at once, and to call a number when you tap Call. Nothing from it
 is sent to WhoHas. WhoHas never listens to or records calls.</li>
@@ -394,16 +396,16 @@ connections.</p>
 
 <h2>What other people can see</h2>
 <ul>
-<li><b>Counts.</b> Anyone on WhoHas who looks up a number sees how many people on WhoHas have it. You are counted for every
-number in your contacts or call log.</li>
-<li><b>Your name.</b> When someone looks up a number you have, they see your name only if your number is in their contacts
-or call log (so they already know you). Everyone else sees you only as part of the count.</li>
+<li><b>Counts.</b> Anyone on WhoHas who looks up a number sees how many people on WhoHas have it in their contacts. You
+are counted for every number in your contacts, never for your call log.</li>
+<li><b>Your name.</b> When someone looks up a number in your contacts, they see your name only if your number is in their
+contacts or call log (so they already know you). Everyone else sees you only as part of the count.</li>
 <li><b>Your WhoHas name, on your own number.</b> Anyone on WhoHas who looks up your number sees the name you
 chose in WhoHas ("Their own name"), if you added one. You can change or remove it in Settings.</li>
-<li><b>That you have their number.</b> People whose number you have can see that you have it, if your number is in their
-contacts or call log.</li>
+<li><b>That you have their number.</b> People whose number is in your contacts can see that you have it, if your number is
+in their contacts or call log.</li>
 <li><b>That you saved a number, when they ask you about it.</b> The picture WhoHas makes for someone who asks you says
-"Known to you" only when that number is in your contacts. They send you the picture, so they see it too.</li>
+"Known to you", because that number is in your contacts. They send you the picture, so they see it too.</li>
 </ul>
 <p>You can block someone so you don't see each other, and anyone can remove their own number from WhoHas.</p>
 
@@ -461,7 +463,7 @@ async def home_page(request: Request) -> HTMLResponse:
     return _page("WhoHas", body)
 
 
-TERMS_UPDATED = "23 November 2026"
+TERMS_UPDATED = "23 December 2026"
 
 
 def terms_body(settings) -> str:
@@ -484,7 +486,7 @@ and to our <a href="/privacy">privacy policy</a>.</p>
 </ul>
 
 <h2>What WhoHas shows, and its limits</h2>
-<p>WhoHas shows how many people on WhoHas have a number in their contacts or call log, and which of them
+<p>WhoHas shows how many people on WhoHas have a number in their contacts, and which of them
 you know. Names come from your own contacts and from the names people give themselves on WhoHas, so they
 can be wrong or out of date. WhoHas does not confirm who anyone is. Use your own judgement before you act on
 what you see, for example before you send money or share details with a caller.</p>

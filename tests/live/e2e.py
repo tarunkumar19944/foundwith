@@ -256,12 +256,18 @@ def run(config: dict) -> Report:
                      and known_names(cards["mine"]) == ["Bala Test", "Chitra Test"], cards.get("mine"))
         plumber_card = [x for x in cards.get("cards", []) if x["ref"] == a.lookup(PLUMBER)["ref"]]
         report.check("Asha's Home has a card for the plumber", len(plumber_card) == 1, cards)
+        # Google Play's rule (23 Dec 2026): a call log is only for the person whose phone it is.
         seen = a.lookup(c.phone, "call")
-        report.check("call-log numbers count: Chitra's number is in Bala's calls only, and Asha sees him",
-                     # People testing by hand may have these test numbers too (2 Dec 2026: account 01 had
-                     # called 04), so others beyond Bala are allowed; Bala must be the one Asha knows.
-                     seen["context"] == "call" and seen["total"] >= 1 and known_names(seen) == ["Bala Test"], seen)
-        report.check("and that he hasn't saved it", [h.get("saved") for h in seen["known"]] == [False], seen)
+        report.check("call logs are private: Chitra only rang Bala, and Asha isn't told",
+                     seen["context"] == "call" and known_names(seen) == [], seen)
+        status, cards = b.call("GET", "/v1/cards")
+        chitra = [x for x in cards.get("cards", []) if x["ref"] == seen["ref"]]
+        report.check("Bala's own call log still shows who has Chitra's number",
+                     len(chitra) == 1 and chitra[0]["in_call_log"] and not chitra[0]["in_contacts"]
+                     and known_names(chitra[0]) == ["Asha Test"], cards)
+        status, cards = c.call("GET", "/v1/cards")
+        report.check("Chitra sees Asha has her number, and not that Bala only got a call",
+                     status == 200 and known_names(cards["mine"]) == ["Asha Test"], cards.get("mine"))
         seen = b.lookup(a.phone)
         report.check("people in your call log are people you know: Bala sees Chitra has Asha",
                      known_names(seen) == ["Chitra Test"], seen)

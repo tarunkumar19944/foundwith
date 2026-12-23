@@ -128,7 +128,7 @@ object HolderText {
                 "When someone who has it joins, it shows here.")
         }
         val lines = mutableListOf<Pair<String, String>>()
-        lines += ((if (mine) haveYours(total, lowerBound) else haveThis(total, lowerBound)) + ".") to "It's in their contacts or call log."
+        lines += ((if (mine) haveYours(total, lowerBound) else haveThis(total, lowerBound)) + ".") to "It's in their contacts."
         if (knownCount > 0) lines += "${youKnowCount(knownCount)}." to "They're in your contacts or call log, so you see their names."
         val unknown = total - knownCount
         if (unknown > 0) lines += "${grouped(unknown)}${if (lowerBound) "+" else ""} you don't know." to "You only see how many."

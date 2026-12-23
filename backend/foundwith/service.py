@@ -2,7 +2,8 @@
 
   1. A user takes part (their numbers count for others) only after allowing it, with consent to the
      current terms. Before that they can still see their own number's count and search, by count.
-  2. A person "has" a number when it is in their contacts or their call log.
+  2. A person "has" a number when it is in their contacts. Their call log is only for them (23 Dec
+     2026): it gives them their own cards, and never counts or shows them to anyone else.
   3. "Found with N": everyone taking part who has the number, never counting the viewer. With
      visibility "known" (the default) only people the viewer knows are named: people whose own
      number is in the viewer's contacts or call log. The rest are a count.

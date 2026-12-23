@@ -1,0 +1,178 @@
+package app.foundwith
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import app.foundwith.core.DataNotice
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.BeforeClass
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.regex.Pattern
+
+/**
+ * Android's own questions, answered like a person, with nothing allowed beforehand (23 Dec 2026).
+ * Every other test allows everything first, so nobody had seen that refusing contacts led nowhere and
+ * that Settings › Call log never reached its question; Google Play rejected WhoHas for a "missing user
+ * prompt for permissions access". Each test needs a fresh install and an account that has shared
+ * nothing yet: .github/scripts/features.sh (allow_run) sees to both.
+ */
+@RunWith(AndroidJUnit4::class)
+class AllowTest {
+
+    private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val device: UiDevice get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val args get() = InstrumentationRegistry.getArguments()
+
+    companion object {
+        /** Only with its driver script (Test Lab runs every test class). */
+        @JvmStatic
+        @BeforeClass
+        fun onlyWithTheDriver() {
+            assumeTrue("run by .github/scripts/features.sh", InstrumentationRegistry.getArguments().getString("fwAllow") == "1")
+        }
+
+        private const val ANDROID = "com.android.permissioncontroller:id/"
+        private val ALLOW = By.res(ANDROID + "permission_allow_button")
+        /** "Don't allow"; the second time the same button has another name, and Android asks no more. */
+        private val REFUSE = By.res(Pattern.compile(Pattern.quote(ANDROID) + "permission_deny(_and_dont_ask_again)?_button"))
+    }
+
+    /** What a careful person (or a reviewer) does: no to contacts, yes to the call log, then contacts after all. */
+    @Test
+    fun a_refuseContactsThenAllowCallLog() {
+        signIn()
+        val card = wait(By.text("Allow contacts"), 90_000)
+        shot("allow-a1-contacts-card")
+        check("k1 after sign-in the Allow contacts card shows", card)
+        check("k1 the card says what is sent, also with the app closed", has(By.text(DataNotice.CONTACTS_SENT)))
+        check("k1 the card says what others see", has(By.text(DataNotice.CONTACTS_SEEN)))
+
+        tap(By.text("Allow contacts"))
+        check("k2 Android asks for contacts", asks("contacts"))
+        shot("allow-a2-android-asks-contacts")
+        tap(REFUSE)
+        check("k3 after refusing contacts, the Allow call log card shows by itself", wait(By.text("Allow call log"), 20_000))
+        shot("allow-a3-call-log-card")
+        check("k3 the tabs are open", has(By.text("Contacts")) && has(By.text("Updates")))
+        check("k3 the card says what is sent, also with the app closed", has(By.text(DataNotice.CALLS_SENT)))
+        check("k3 the card says only you see it", has(By.text(DataNotice.CALLS_SEEN)))
+
+        tap(By.text("Allow call log"))
+        check("k4 Android asks for the call log", asks("call log"))
+        shot("allow-a4-android-asks-call-log")
+        tap(ALLOW)
+        check("k5 the calls show, with contacts refused", wait(By.textContains("90000 00066"), 90_000))
+        shot("allow-a5-calls")
+
+        tap(By.text("Contacts"))
+        check("k6 the Contacts tab has the same card, with what is sent",
+            wait(By.text("Allow contacts"), 10_000) && has(By.text(DataNotice.CONTACTS_SENT)))
+        shot("allow-a6-contacts-tab")
+        tap(By.text("Allow contacts"))
+        check("k6 Android asks for contacts again", asks("contacts"))
+        tap(ALLOW)
+        check("k6 the contacts show", wait(By.textContains("FWTest75"), 60_000))
+        shot("allow-a7-contacts")
+    }
+
+    /** Settings › Call log before anything is allowed; then contacts refused for good and turned on in Android's settings. */
+    @Test
+    fun b_settingsThenTurnedOnInAndroid() {
+        signIn()
+        assertTrue("no Allow contacts card", wait(By.text("Allow contacts"), 90_000))
+        tap(By.desc("Settings"))
+        assertTrue("Settings didn't open", wait(By.text("What WhoHas can use"), 10_000))
+        tap(By.text("Call log"))
+        check("k7 Settings › Call log leads to the Allow call log card", wait(By.text("Allow call log"), 10_000))
+        shot("allow-b1-from-settings")
+        tap(By.text("Allow call log"))
+        check("k7 and Android asks for the call log", asks("call log"))
+        tap(REFUSE)
+        check("k7 refused once, the card stays", wait(By.text("Allow call log"), 10_000))
+
+        tap(By.text("Contacts"))
+        repeat(2) { n ->
+            assertTrue("no Allow contacts card ($n)", wait(By.text("Allow contacts"), 10_000))
+            tap(By.text("Allow contacts"))
+            assertTrue("Android didn't ask ($n)", asks("contacts"))
+            tap(REFUSE)
+        }
+        check("k8 refused twice: the tab says contacts are off", wait(By.text("Contacts are off"), 10_000))
+        shot("allow-b2-contacts-off")
+        tap(By.text("Open Settings"))
+        check("k8 the button opens Android's settings", device.wait(Until.gone(By.pkg(context.packageName)), 15_000) == true)
+        device.executeShellCommand("pm grant ${context.packageName} ${Manifest.permission.READ_CONTACTS}")
+        Thread.sleep(1_000)
+        // Back to WhoHas from its icon, as it is (not started again).
+        context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        check("k9 turned on there: WhoHas goes on by itself and the contacts show", wait(By.textContains("FWTest75"), 90_000))
+        shot("allow-b3-goes-on")
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private fun signIn() {
+        // The account is a test's own from its first request on: nobody with its number saved hears of it.
+        context.applicationContext.graph.store.testRun = true
+        context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        closeNumberPicker()
+        if (!wait(By.text("Your mobile number"), 5_000)) {
+            tap(By.text("Get started"))
+            closeNumberPicker()
+        }
+        val number = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20_000)
+        assertTrue("no box for the number", number != null)
+        number.text = args.getString("fwNumber") ?: "9000000009"
+        tap(By.text("Send code"))
+        assertTrue("no box for the code", wait(By.text("Enter the code"), 90_000))
+        device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20_000).text = args.getString("fwCode")!!
+    }
+
+    /** Google's own "Choose a phone number" sheet can open by itself, over WhoHas: closed, the number is typed. */
+    private fun closeNumberPicker() {
+        if (device.wait(Until.hasObject(By.pkg("com.google.android.gms")), 8_000) == true) {
+            device.pressBack()
+            device.wait(Until.gone(By.pkg("com.google.android.gms")), 5_000)
+        }
+    }
+
+    /** Android's question is on the screen, and it is about this. */
+    private fun asks(about: String): Boolean =
+        wait(ALLOW, 15_000) && wait(REFUSE, 5_000) &&
+            has(By.text(Pattern.compile(".*WhoHas.*$about.*", Pattern.CASE_INSENSITIVE or Pattern.DOTALL)))
+
+    private fun has(what: BySelector) = device.hasObject(what)
+    private fun wait(what: BySelector, ms: Long) = device.wait(Until.hasObject(what), ms) == true
+    private fun tap(what: BySelector) {
+        val found = device.wait(Until.findObject(what), 15_000)
+        assertTrue("nothing to tap: $what", found != null)
+        found.click()
+        device.waitForIdle()
+        Thread.sleep(700)
+    }
+
+    private fun check(name: String, ok: Boolean) {
+        val line = "check $name: ${if (ok) "ok" else "FAIL"}"
+        Log.i("FoundWithFeatures", line)
+        File(context.getExternalFilesDir(null), "features.txt").appendText(line + "\n")
+    }
+
+    private fun shot(name: String) {
+        runCatching {
+            val dir = File(context.getExternalFilesDir(null), "screens")
+            dir.mkdirs()
+            device.takeScreenshot(File(dir, "$name.png"))
+        }
+    }
+}

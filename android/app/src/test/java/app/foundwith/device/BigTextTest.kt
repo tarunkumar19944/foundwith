@@ -17,11 +17,13 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.unit.dp
 import app.foundwith.core.CallEvent
 import app.foundwith.core.CallType
 import app.foundwith.core.ChangeLog
 import app.foundwith.core.CountChange
+import app.foundwith.core.DataNotice
 import app.foundwith.core.Level
 import app.foundwith.data.AppState
 import app.foundwith.data.CachedCards
@@ -30,6 +32,8 @@ import app.foundwith.data.Holder
 import app.foundwith.data.NumberIndex
 import app.foundwith.data.NumberLabel
 import app.foundwith.data.SavedNumber
+import app.foundwith.ui.AllowCallLogCard
+import app.foundwith.ui.AllowCard
 import app.foundwith.ui.CallBackLine
 import app.foundwith.ui.CallRow
 import app.foundwith.ui.CompareBox
@@ -118,6 +122,14 @@ class BigTextTest {
         present("Vijaya Lakshmi Narasimhamurthy", substring = true)    // in Calls, Contacts and Updates
         compose.onAllNodesWithText("Truecaller", useUnmergedTree = true).assertCountEquals(2)   // the two rows for a stranger
         present("No calls yet"); present("Call"); present("Tell me after every call"); present("Share")
+    }
+
+    /** The Allow cards say more since 23 Dec 2026: every word and both buttons still fit a small phone. */
+    @Test fun allowCardsAt200PercentText() {
+        RuntimeEnvironment.setFontScale(2.0f)
+        shot("big-200-allow-cards") { AllowCard(onAllow = {}, onHowItWorks = {}); AllowCallLogCard(onAllow = {}) }
+        for (text in listOf(DataNotice.CONTACTS_SENT, DataNotice.CONTACTS_SEEN, "Allow contacts", DataNotice.CALLS_SENT, DataNotice.CALLS_SEEN, "Allow call log"))
+            compose.onNodeWithText(text).assertIsDisplayed()
     }
 
     @Test fun busyRowsAt130PercentText() = busyRows("big-130-small-phone", 1.3f)

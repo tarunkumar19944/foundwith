@@ -37,7 +37,7 @@ class ApiException(
 
 /** The request never got an answer: no network, a timeout, or the server unreachable. */
 class OfflineException(cause: Throwable?) :
-    Exception("Found With can't be reached right now. Check your connection and try again.", cause)
+    Exception("WhoHas can't be reached right now. Check your connection and try again.", cause)
 
 /** [testRun]: the automatic tests are driving this phone, so its requests say so (the server keeps their accounts apart). */
 class ApiClient(private val baseUrl: String, private val auth: AuthManager, private val testRun: () -> Boolean = { false }) {
@@ -175,7 +175,7 @@ class ApiClient(private val baseUrl: String, private val auth: AuthManager, priv
     private inline fun <reified T> decode(text: String): T = try {
         json.decodeFromString(text)
     } catch (e: IllegalArgumentException) {
-        throw ApiException(-1, "unreadable_reply", "Found With answered in a way this version can't read. Update the app and try again.")
+        throw ApiException(-1, "unreadable_reply", "WhoHas answered in a way this version can't read. Update the app and try again.")
     }
 
     /** Sends one request and returns the body. A 401 is retried once with a fresh sign-in token. */

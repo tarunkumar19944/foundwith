@@ -54,16 +54,9 @@ object LinkJoins {
     /** In Updates, under someone who joined with your link: "1 more and you’re Popular"; null at the top. */
     fun levelLine(total: Int): String? = Levels.step(total)?.let { "${HolderText.grouped(it.left)} more and you’re ${it.next.label}" }
 
-    /**
-     * How many could add to your count: "38 people you call aren’t on WhoHas" ([called]: from the
-     * call log), or "38 of your contacts aren’t on WhoHas" when there are no calls to go by.
-     */
-    fun reach(count: Int, called: Boolean): String = when {
-        called && count == 1 -> "1 person you call isn’t on WhoHas"
-        called -> "${HolderText.grouped(count)} people you call aren’t on WhoHas"
-        count == 1 -> "1 of your contacts isn’t on WhoHas"
-        else -> "${HolderText.grouped(count)} of your contacts aren’t on WhoHas"
-    }
+    /** How many could add to your count: "38 of your contacts aren’t on WhoHas". */
+    fun reach(count: Int): String =
+        if (count == 1) "1 of your contacts isn’t on WhoHas" else "${HolderText.grouped(count)} of your contacts aren’t on WhoHas"
 
     const val REACH_LINE = "They likely have your number. Each one who joins can add 1."
 

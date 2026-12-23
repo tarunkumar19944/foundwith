@@ -28,6 +28,8 @@ object CallIcons {
     val Called = build("Called", PHONE, "M15 3h6v6M21 3l-6 6")
     val Rejected = build("Rejected", PHONE, "M3 3l18 18")
     val Phone = build("Phone", PHONE)
+    /** An arrow up: what is sent, on the Allow call log card. */
+    val Sent = build("Sent", "M12 20V5M5.5 11.5L12 5l6.5 6.5")
 
     private fun build(name: String, vararg paths: String): ImageVector {
         val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)

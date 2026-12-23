@@ -7,17 +7,16 @@ import org.junit.Test
 
 class InviteListTest {
     @Test
-    fun mostCalledFirstThenFavouritesThenName() {
+    fun favouritesFirstThenAToZ() {
         val contacts = listOf(
             PhoneContact("98450 11111", "Zoya"),
             PhoneContact("+91 98450 22222", "anil"),
             PhoneContact("09845033333", "Bala", starred = true),
             PhoneContact("98450 44444", "Chitra"),
+            PhoneContact("98450 77777", null),
         )
-        val calls = listOf("9845044444", "+919845044444", "9845011111")
-        val ranked = InviteList.rank(contacts, calls, onFoundWith = emptySet())
-        assertEquals(listOf("Chitra", "Zoya", "Bala", "anil"), ranked.map { it.name })
-        assertEquals(2, ranked.first().calls)
+        // Never by calls (23 Dec 2026): the call log isn't even an input any more.
+        assertEquals(listOf("Bala", "anil", "Chitra", "Zoya", "+91 98450 77777"), InviteList.rank(contacts, onWhoHas = emptySet()).map { it.name })
     }
 
     @Test
@@ -30,7 +29,7 @@ class InviteListTest {
             PhoneContact("12345", "Short code"),
             PhoneContact("98450 66666", "  "),
         )
-        val ranked = InviteList.rank(contacts, emptyList(), onFoundWith = setOf("+919845055555"))
+        val ranked = InviteList.rank(contacts, onWhoHas = setOf("+919845055555"))
         assertEquals(listOf("Ravi", "+91 98450 66666"), ranked.map { it.name })
         assertTrue("a favourite under either name counts", ranked.first().starred)
     }
@@ -50,32 +49,5 @@ class InviteListTest {
     fun firstNameIsOnlyAWordWithLetters() {
         assertEquals("Ravi", InviteList.firstName("Ravi Kumar"))
         assertNull(InviteList.firstName("+91 98450 66666"))
-    }
-
-    @Test
-    fun tellListTakesRegularCallersAndShowsTheBiggestRealCountFirst() {
-        val day = 24L * 3600_000
-        val now = 200 * day
-        val contacts = listOf(
-            PhoneContact("98450 11111", "Ravi Kumar"),
-            PhoneContact("98450 22222", "Amma"),
-            PhoneContact("98450 33333", "Once Only"),
-            PhoneContact("98450 44444", "Old Friend"),
-            PhoneContact("98450 55555", "On WhoHas"),
-            PhoneContact("98450 66666", "Told Last Week"),
-        )
-        fun calls(raw: String, n: Int, daysAgo: Long) = List(n) { raw to now - daysAgo * day }
-        val log = calls("9845011111", 3, 2) + calls("9845022222", 9, 1) + calls("9845033333", 1, 1) +
-            calls("9845044444", 5, 90) + calls("9845055555", 6, 1) + calls("9845066666", 4, 3)
-        val counts = mapOf("+919845011111" to (7 to false), "+919845022222" to (5 to false))
-        val picked = TellList.pick(contacts, log, onWhoHas = setOf("+919845055555"), counts = counts,
-            toldAt = mapOf("+919845066666" to now - 7 * day), now = now)
-        assertEquals(listOf("Ravi Kumar", "Amma"), picked.map { it.name })   // 7 people before 5, though Amma is called more
-        assertEquals(7, picked.first().others)
-        val toldLongAgo = TellList.pick(contacts, log, setOf("+919845055555"), counts, mapOf("+919845066666" to now - 31 * day), now)
-        assertTrue(toldLongAgo.any { it.name == "Told Last Week" })
-        assertTrue(TellList.hidden(now - 6 * day, now))
-        assertTrue(!TellList.hidden(now - 8 * day, now))
-        assertTrue(!TellList.hidden(0, now))
     }
 }

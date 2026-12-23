@@ -22,7 +22,7 @@ def assert_counts_exact(db):
         "SELECT number_hmac, holders FROM number_stats WHERE holders <> 0")[0]}
     actual = {bytes(r["number_hmac"]): r["n"] for r in db.conn.run(
         """SELECT number_hmac, count(*)::int AS n FROM user_numbers
-           WHERE (in_contacts OR in_call_log) AND NOT hidden GROUP BY number_hmac""")[0]}
+           WHERE in_contacts AND NOT hidden GROUP BY number_hmac""")[0]}
     assert stored == actual
 
 
@@ -39,10 +39,11 @@ async def test_counts_follow_every_way_a_number_can_come_and_go(people, service,
     meena, _, _ = await people.add(MEENA, "Meena Iyer", contacts=[PLUMBER, DRIVER])
     assert_counts_exact(db)
     assert holders_of(db, service, PLUMBER_E164) == 4
-    assert holders_of(db, service, DRIVER_E164) == 2           # Ravi only called the driver: still counts
+    assert holders_of(db, service, DRIVER_E164) == 1           # Ravi only called the driver: only Meena counts
+    assert holders_of(db, service, "+919986031412") == 2       # the clinic: Arjun and Ravi; Priya only had a call
 
-    await service.sync_numbers(ravi, [CLINIC], [PLUMBER])      # plumber moves to Ravi's call log: still his
-    assert holders_of(db, service, PLUMBER_E164) == 4
+    await service.sync_numbers(ravi, [CLINIC], [PLUMBER])      # plumber is only in Ravi's call log now
+    assert holders_of(db, service, PLUMBER_E164) == 3
     await service.sync_numbers(ravi, [CLINIC], [])             # and now gone from Ravi's phone
     assert holders_of(db, service, PLUMBER_E164) == 3
     await service.hide(arjun, ravi_sync["refs"][PLUMBER_E164])

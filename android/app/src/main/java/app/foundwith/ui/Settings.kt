@@ -124,23 +124,16 @@ fun SettingsScreen(graph: AppGraph, onBack: () -> Unit, onPage: (String) -> Unit
         // What WhoHas can use (30 Nov 2026): each is asked when it's needed, and all are here.
         Text("What WhoHas can use", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 2.dp))
-        // Before the person agreed on Home's Allow card (what WhoHas sends), these go back to that card
-        // instead of asking Android directly: Play wants the notice first.
-        val agreed = graph.store.syncEnabledHint
+        // When off, both go to their card on Home, which says what WhoHas sends right before Android's
+        // question (Google Play wants the notice every time). Call log opens its tab even when nothing
+        // is allowed yet (23 Dec 2026: it used to lead back to the contacts card, and never to its question).
+        fun onHome(permission: String) { graph.askFor.value = permission; onBack() }
         SettingRow(Icons.Filled.Person, "Contacts", if (contactsOn) "On" else "Off", contactsOn) {
-            when {
-                contactsOn -> context.openAppSettings()
-                !agreed -> onBack()
-                else -> permission(Manifest.permission.READ_CONTACTS)
-            }
+            if (contactsOn) context.openAppSettings() else onHome(Manifest.permission.READ_CONTACTS)
         }
         if (BuildConfig.CALL_LOG) {
             SettingRow(Icons.Filled.Call, "Call log", if (callsOn) "On" else "Off", callsOn) {
-                when {
-                    callsOn -> context.openAppSettings()
-                    !agreed -> onBack()
-                    else -> permission(Manifest.permission.READ_CALL_LOG)
-                }
+                if (callsOn) context.openAppSettings() else onHome(Manifest.permission.READ_CALL_LOG)
             }
         }
         SettingRow(Icons.Filled.Notifications, "Notifications", if (notesOn) "On" else "Off", notesOn) { onPage("notifications") }
@@ -409,16 +402,17 @@ fun HelpScreen(onBack: () -> Unit, onHowItWorks: () -> Unit) {
     }
 }
 
-/** How WhoHas works: what it uses, what you see, what others see, shared names, safety. */
+/** How WhoHas works: what it uses, what you see, what others see, your call log, safety. */
 @Composable
 fun HowItWorksScreen(onBack: () -> Unit) {
     Page(onBack, "How WhoHas works") {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Explain(if (BuildConfig.CALL_LOG) "1. You allow contacts and call log." else "1. You allow contacts.",
-                "WhoHas checks those numbers against other users.")
+                "WhoHas checks those numbers against other people's contacts.")
             Explain("2. You see who has any number.", "People you know are shown by name. Others are a count.")
             Explain("3. Others see you the same way.", "If someone who knows you looks up a number you have, they see your name.")
-            Explain("Names people know a number by", "If 3 or more people have the same name for a number in their contacts, that name can show for it.")
+            // The shared-names feature is switched off, so its line is gone (23 Dec 2026).
+            if (BuildConfig.CALL_LOG) Explain("4. Your call log is only for you.", "It shows you who called. It never counts for other people.")
             Explain("Kept safe", "We never message or call anyone. Everything is stored safely, and you can delete it any time in Settings › Your data.")
         }
     }

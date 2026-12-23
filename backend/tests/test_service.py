@@ -64,21 +64,57 @@ async def test_card_lists_everyone_who_saved_the_number(people, service):
     assert cards["cards"][0]["ref"] == plumber["ref"]           # cards with people you know come first
 
 
-async def test_call_logs_count_and_name_people(people, service):
-    """v0.4: a number in someone's call log counts the same as one in their contacts."""
-    await people.add(RAVI, "Ravi Kumar", call_log=[PLUMBER])                   # only called the plumber
-    arjun, _, sync = await people.add(ARJUN, "Arjun Rao", contacts=[PLUMBER])
-    plumber = card_for(await service.cards(arjun, None, None), sync["refs"][PLUMBER_E164])
-    assert plumber["total"] == 1 and names(plumber["others"]) == ["Ravi Kumar"]
-    priya, _, _ = await people.add(PRIYA, "Priya Sharma", contacts=[])
-    result = await service.lookup(priya, PLUMBER, "search")
-    assert sorted(names(result["others"])) == ["Arjun Rao", "Ravi Kumar"] and result["total"] == 2
+async def test_a_call_log_never_counts_or_shows_for_anyone_else(db, identity):
+    """23 Dec 2026, Google Play's rule: a call log is only for the person whose phone it is. Ravi
+    only got a call from the plumber, so nobody can learn that from WhoHas, in any place or with
+    either visibility. Ravi himself still sees who has the plumber's number."""
+    for visibility in ("known", "everyone"):
+        db.conn.run("TRUNCATE users CASCADE; TRUNCATE number_stats")
+        service = service_with(db, identity, visibility=visibility)
+        people = People(service)
+        ravi, _, ravi_sync = await people.add(RAVI, "Ravi Kumar", call_log=[PLUMBER, ARJUN])
+        arjun, _, sync = await people.add(ARJUN, "Arjun Rao", contacts=[PLUMBER, RAVI])            # knows Ravi
+        priya, _, _ = await people.add(PRIYA, "Priya Sharma", contacts=[PLUMBER])
+
+        plumber = card_for(await service.cards(arjun, None, None), sync["refs"][PLUMBER_E164])
+        assert plumber["total"] == 1 and plumber["known"] == []                                    # Priya, not Ravi
+        assert "Ravi Kumar" not in names(plumber["others"])
+        listed = await service.holders(arjun, plumber["ref"], None, None)
+        assert "Ravi Kumar" not in names(listed["holders"])
+        for kind in ("search", "call"):
+            found = await service.lookup(arjun, PLUMBER, kind)
+            assert found["total"] == 1 and "Ravi Kumar" not in names(found["known"] + found["others"])
+
+        # Arjun's own number is in Ravi's calls: Arjun isn't told that Ravi has it.
+        mine = (await service.cards(arjun, None, None))["mine"]
+        assert mine["total"] == 0 and mine["known"] == []
+
+        # Ravi's own screens: his calls still show who has each number, and he isn't one of them.
+        own = card_for(await service.cards(ravi, None, None), ravi_sync["refs"][PLUMBER_E164])
+        assert own["in_call_log"] and own["total"] == 2 and names(own["known"]) == ["Arjun Rao"]
+
+        # Blocking someone who has the number takes one off; blocking Ravi changes nothing.
+        await service.block(arjun, str(ravi["public_id"]))
+        assert (await service.lookup(arjun, PLUMBER, "call"))["total"] == 1
+        await service.block(arjun, str(priya["public_id"]))
+        assert (await service.lookup(arjun, PLUMBER, "call"))["total"] == 0
 
 
-async def test_with_visibility_known_call_log_holders_are_named_only_to_people_who_know_them(db, identity):
+async def test_saving_a_caller_makes_them_count(people, service):
+    """The call log alone says nothing to others; saving the number to contacts does."""
+    ravi, _, _ = await people.add(RAVI, "Ravi Kumar", contacts=[ARJUN], call_log=[PLUMBER])
+    arjun, _, _ = await people.add(ARJUN, "Arjun Rao", contacts=[PLUMBER, RAVI])
+    assert (await service.lookup(arjun, PLUMBER, "call"))["total"] == 0
+    await service.apply_changes(ravi, [PLUMBER], [], [], [])                   # saved, and still in the call log
+    assert names((await service.lookup(arjun, PLUMBER, "call"))["known"]) == ["Ravi Kumar"]
+    await service.apply_changes(ravi, [], [PLUMBER], [], [])                   # deleted again: only the call stays
+    assert (await service.lookup(arjun, PLUMBER, "call"))["total"] == 0
+
+
+async def test_with_visibility_known_holders_are_named_only_to_people_who_know_them(db, identity):
     service = service_with(db, identity, visibility="known")
     people = People(service)
-    await people.add(RAVI, "Ravi Kumar", contacts=[ARJUN], call_log=[PLUMBER, CLINIC])
+    await people.add(RAVI, "Ravi Kumar", contacts=[ARJUN, PLUMBER, CLINIC])
     await people.add(PRIYA, "Priya Sharma", contacts=[CLINIC])
     arjun, _, sync = await people.add(ARJUN, "Arjun Rao", contacts=[RAVI, PLUMBER, CLINIC])   # knows Ravi
     karthik, _, _ = await people.add(KARTHIK, "Karthik Reddy", contacts=[CLINIC])            # knows nobody
@@ -156,19 +192,19 @@ async def test_sample_skips_people_you_know_and_holders_page(people, service):
 
 
 async def test_a_card_says_which_known_people_have_the_number_saved(people, service):
-    """The Ask photo says "Known to you" only to someone who saved the number (23 Dec 2026): a
-    caller who rang both of you is in both call logs, and nobody knows them."""
+    """The Ask photo says "Known to you" only to someone who saved the number (23 Dec 2026).
+    Priya only got a call from it, so she isn't on the card at all."""
     arjun, _, sync = await people.add(ARJUN, "Arjun Rao", contacts=[RAVI, PRIYA], call_log=[UNKNOWN])
     await people.add(RAVI, "Ravi Kumar", contacts=[UNKNOWN])
     await people.add(PRIYA, "Priya Sharma", call_log=[UNKNOWN])
     await people.add(MEENA, "Meena Iyer", contacts=[UNKNOWN])                    # not known to Arjun
 
     card = card_for(await service.cards(arjun, None, None), sync["refs"]["+917619155380"])
-    assert {h["name"]: h["saved"] for h in card["known"]} == {"Ravi Kumar": True, "Priya Sharma": False}
+    assert {h["name"]: h["saved"] for h in card["known"]} == {"Ravi Kumar": True} and card["total"] == 2
     assert names(card["others"]) == ["Meena Iyer"] and "saved" not in card["others"][0]
 
     looked = await service.lookup(arjun, "+917619155380", "search")
-    assert {h["name"]: h["saved"] for h in looked["known"]} == {"Ravi Kumar": True, "Priya Sharma": False}
+    assert {h["name"]: h["saved"] for h in looked["known"]} == {"Ravi Kumar": True}
 
 
 async def test_cards_page_in_a_stable_order(db, identity):
@@ -476,7 +512,8 @@ async def test_before_allowing_anything_you_see_your_own_count(people, service):
     """The first Home screen: "Your number · Found with 2 people", before any contact is sent."""
     arjun, _, _ = await people.add(ARJUN, None, sync=False)
     await people.add(RAVI, "Ravi Kumar", contacts=[ARJUN])
-    await people.add(PRIYA, "Priya Sharma", call_log=[ARJUN])
+    await people.add(PRIYA, "Priya Sharma", contacts=[ARJUN])
+    await people.add(MEENA, "Meena Iyer", call_log=[ARJUN])                 # a call from Arjun: hers alone to know
     page = await service.cards(arjun, None, None)
     assert page["taking_part"] is False and page["cards"] == []
     assert page["mine"]["total"] == 2 and page["mine"]["known"] == []     # counts only: Arjun has sent nothing

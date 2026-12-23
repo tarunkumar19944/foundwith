@@ -164,6 +164,22 @@ fun HomeScreen(
     // Call log first (Y, 22 Nov 2026): the app opens on it; Contacts in the contacts-only build.
     val homeTab = if (BuildConfig.CALL_LOG) Tab.CALLS else Tab.CONTACTS
     var tab by rememberSaveable { mutableStateOf(if (graph.openUpdates.value) Tab.UPDATES else homeTab) }
+    // Contacts refused, or Call log picked in Settings before anything was allowed (23 Dec 2026): the tabs
+    // open anyway, and each asks for what it needs. Home used to stay on the Allow contacts card, so the
+    // call log question could never be reached, which is what Google Play's review complained about.
+    var tabsAnyway by rememberSaveable {
+        mutableStateOf(BuildConfig.CALL_LOG && graph.store.denials(Manifest.permission.READ_CONTACTS) > 0)
+    }
+    val tabsOpen = state.setup == Setup.READY || tabsAnyway
+    // Settings › Contacts or Call log, when off: to the card here, which says what is sent before Android asks.
+    LaunchedEffect(Unit) {
+        graph.askFor.collect { permission ->
+            if (permission == null) return@collect
+            if (permission == Manifest.permission.READ_CALL_LOG) { tabsAnyway = true; tab = Tab.CALLS }
+            else if (tabsAnyway || graph.model.state.value.setup == Setup.READY) tab = Tab.CONTACTS
+            graph.askFor.value = null
+        }
+    }
     // A notification's "Open Updates" switches to Updates, also when Home is already open.
     LaunchedEffect(Unit) {
         graph.openUpdates.collect { open -> if (open) { tab = Tab.UPDATES; graph.openUpdates.value = false } }
@@ -173,11 +189,13 @@ fun HomeScreen(
     var shownTab by rememberSaveable { mutableStateOf<Tab?>(null) }
     LaunchedEffect(tab) {
         if (tab == shownTab) return@LaunchedEffect
-        if (shownTab == Tab.UPDATES) graph.model.leftUpdates()
+        // Before anything is allowed Updates is empty: looking at it isn't the first look (its red total).
+        val ready = state.setup == Setup.READY
+        if (shownTab == Tab.UPDATES && ready) graph.model.leftUpdates()
         // Call log and Contacts: seen on opening and again on leaving, so what came in meanwhile doesn't count.
         if (shownTab == Tab.CALLS || tab == Tab.CALLS) graph.model.openedCallsTab()
         if (shownTab == Tab.CONTACTS || tab == Tab.CONTACTS) graph.model.openedContactsTab()
-        if (tab == Tab.UPDATES) graph.model.openedUpdates()
+        if (tab == Tab.UPDATES && ready) graph.model.openedUpdates()
         shownTab = tab
     }
     // Back to WhoHas with Updates showing: the new rows are in view, so their notifications (and the
@@ -187,7 +205,7 @@ fun HomeScreen(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         when (tab) {
-            Tab.UPDATES -> graph.model.leftUpdates()
+            Tab.UPDATES -> if (state.setup == Setup.READY) graph.model.leftUpdates()
             Tab.CALLS -> graph.model.openedCallsTab()
             Tab.CONTACTS -> graph.model.openedContactsTab()
             else -> {}
@@ -236,26 +254,47 @@ fun HomeScreen(
     // Allow asks only for what the reward needs. Notifications are asked once names have shown.
     // Only contacts at sign-in (Y, 30 Nov 2026): the call log is asked on the Call log tab,
     // notifications and Phone after the first call WhoHas has an answer for, caller ID after three.
-    val allowPermissions = remember { arrayOf(Manifest.permission.READ_CONTACTS) }
-    val askAll = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        results.forEach { (permission, granted) -> if (granted) graph.store.clearDenials(permission) else graph.store.addDenial(permission) }
-        scope.launch { graph.model.reloadPhone(); graph.model.startTakingPart() }
-    }
-    var asking by remember { mutableStateOf<String?>(null) }
-    val askOne = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        asking?.let { if (granted) graph.store.clearDenials(it) else graph.store.addDenial(it) }
-        asking = null
+    /**
+     * Allowed: the first time, WhoHas starts (consent, then the whole address book goes); later only what's
+     * new is sent. By whether this account has agreed, not by what Home shows: a refresh at the same moment
+     * can open the tabs first. The phone is read again even if it was read a second ago, without permission.
+     */
+    fun goOn() {
         scope.launch {
-            graph.model.reloadPhone()
-            if (granted && state.setup == Setup.NOT_ALLOWED) graph.model.startTakingPart()
-            else if (granted) app.foundwith.work.Scheduling.syncNow(context)
+            graph.model.reloadPhone(force = true)
+            if (!graph.store.syncEnabledHint) graph.model.startTakingPart()
+            else app.foundwith.work.Scheduling.syncNow(context)
         }
     }
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    var answers by remember { mutableStateOf(0) }     // goes up with every answer, so the cards are drawn again
+    val askOne = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val permission = asking
+        asking = null
+        if (permission != null) { if (granted) graph.store.clearDenials(permission) else graph.store.addDenial(permission) }
+        answers++
+        if (granted) goOn()
+        else if (permission == Manifest.permission.READ_CONTACTS && BuildConfig.CALL_LOG && !tabsOpen) {
+            tabsAnyway = true                      // on to the Call log tab, with its own card
+            tab = homeTab
+        }
+    }
+    // After two refusals Android asks no more, so the button opens Android's settings. Back with it turned
+    // on, WhoHas goes on by itself; it used to open the settings again and again (23 Dec 2026).
+    var sentToSettings by rememberSaveable { mutableStateOf<String?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val permission = sentToSettings ?: return@LifecycleEventEffect
+        sentToSettings = null
+        answers++
+        if (graph.book.allowed(permission)) { graph.store.clearDenials(permission); goOn() }
+    }
+    /** Refused twice: Android asks no more, only its settings can turn it on. */
+    fun off(permission: String) = !graph.book.allowed(permission) && graph.store.denials(permission) >= 2
     fun ask(permission: String) {
-        if (graph.store.denials(permission) >= 2) context.openAppSettings()
-        else {
-            asking = permission
-            askOne.launch(permission)
+        when {
+            graph.book.allowed(permission) -> { graph.store.clearDenials(permission); goOn() }   // already on in Android's settings
+            graph.store.denials(permission) >= 2 -> { sentToSettings = permission; context.openAppSettings() }
+            else -> { asking = permission; askOne.launch(permission) }
         }
     }
     // "Tell me after calls" (30 Nov 2026): notifications, then Phone, from one tap.
@@ -324,7 +363,7 @@ fun HomeScreen(
     androidx.compose.runtime.CompositionLocalProvider(LocalNumberMenu provides { e164: String -> menuFor = e164 }) {
     Scaffold(
         bottomBar = {
-            if (state.setup == Setup.READY && query.isBlank()) {
+            if (tabsOpen && query.isBlank()) {
                 val tabColors = NavigationBarItemDefaults.colors(
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -414,23 +453,33 @@ fun HomeScreen(
                 item { InvitedCard(profile.invitedBy, profile.invitedByCount, state.cards?.mine?.total ?: 0) }
             }
 
+            answers.let { }                        // drawn again after every answer to Android's question
+            val contactsOff = off(Manifest.permission.READ_CONTACTS)
+            val callLogOff = off(Manifest.permission.READ_CALL_LOG)
+            val allowContacts = { ask(Manifest.permission.READ_CONTACTS) }
+            val allowCallLog = { ask(Manifest.permission.READ_CALL_LOG) }
             when (state.setup) {
-                Setup.NOT_ALLOWED -> {
+                Setup.NOT_ALLOWED -> if (!tabsOpen) {
                     // Your number and your level first, even at 0: "Not popular · 10 more people and you're Popular".
                     item { HeroBefore(state, "Allow contacts to see who they are.") }
-                    item {
-                        AllowCard(onAllow = {
-                            graph.store.allowTapped = true
-                            if (allowPermissions.all { graph.store.denials(it) >= 2 }) context.openAppSettings() else askAll.launch(allowPermissions)
-                        }, onHowItWorks = onHowItWorks)
+                    item { AllowCard(allowContacts, onHowItWorks) }
+                } else when (tab) {
+                    Tab.UPDATES -> item {
+                        EmptyState(Icons.Filled.Notifications, "No updates yet", "Allow contacts or your call log first. Then changes show here.")
                     }
+                    Tab.CONTACTS -> allowContactsItem(contactsOff, allowContacts, onHowItWorks)
+                    Tab.CALLS -> allowCallLogItem(callLogOff, allowCallLog)
                 }
-                Setup.FINDING -> item { FindingCard(state, failed = false) {} }
-                Setup.FIND_FAILED -> item { FindingCard(state, failed = true) { scope.launch { graph.model.retryFinding() } } }
+                Setup.FINDING -> item { FindingCard(state, graph.book.hasContactsPermission(), failed = false) {} }
+                Setup.FIND_FAILED -> item {
+                    FindingCard(state, graph.book.hasContactsPermission(), failed = true) { scope.launch { graph.model.retryFinding() } }
+                }
                 Setup.READY -> when (tab) {
                     Tab.UPDATES -> updatesTab(graph, state, updates, onNumber, onInvite, shareGroup, turnOnNotifications)
-                    Tab.CONTACTS -> contactsTab(graph, state, marks, onNumber, onAllow = { ask(Manifest.permission.READ_CONTACTS) })
-                    Tab.CALLS -> callsTab(graph, state, marks, onNumber, onAllow = { ask(Manifest.permission.READ_CALL_LOG) })
+                    Tab.CONTACTS -> if (graph.book.hasContactsPermission()) contactsTab(state, marks, onNumber)
+                        else allowContactsItem(contactsOff, allowContacts, onHowItWorks)
+                    Tab.CALLS -> if (graph.book.hasCallLogPermission()) callsTab(state, marks, onNumber)
+                        else allowCallLogItem(callLogOff, allowCallLog)
                 }
             }
         }
@@ -661,7 +710,10 @@ private fun InvitedCard(names: List<String>, count: Int, total: Int) {
     }
 }
 
-/** The Allow card: what WhoHas will do, then Allow. Contacts and call log only. */
+/**
+ * The Allow contacts card: what you get, what is sent and who sees it, then the button that agrees to it
+ * and brings up Android's question (Google Play's prominent disclosure; words approved by Y, 23 Dec 2026).
+ */
 @Composable
 internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit) {
     WhCard(padding = 20.dp) {
@@ -671,31 +723,59 @@ internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit) {
         Text("Allow contacts. Then you can:", color = MaterialTheme.colorScheme.onSurfaceVariant)
         TickLine("Find out who has your number")
         TickLine("See who has each of your contacts")
-        // Google Play's prominent disclosure: what is sent and why, right before the Android prompts,
-        // with a button that agrees to it (User Data policy).
-        // Two short lines right above the button (Y, 23 Nov: no box).
-        // Reassurance first, with a lock, right above the button (Y, 30 Nov 2026).
-        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Top) {
-            Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.padding(top = 2.dp).size(18.dp),
-                tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(8.dp))
-            Text(DataNotice.text(false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-        }
+        NoticeLine(Icons.Filled.Lock, DataNotice.CONTACTS_SENT)
+        NoticeLine(Icons.Filled.Person, DataNotice.CONTACTS_SEEN)
         PrimaryButton("Allow contacts", onAllow)
         Text("How WhoHas works", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable(onClick = onHowItWorks).padding(vertical = 6.dp))
     }
 }
 
+/** The Allow call log card on the Call log tab, the same way: why, what is sent and who sees it, then the button. */
 @Composable
-private fun FindingCard(state: AppState, failed: Boolean, onTryNow: () -> Unit) {
+internal fun AllowCallLogCard(onAllow: () -> Unit) {
+    WhCard(padding = 20.dp) {
+        Icon(Icons.Filled.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterHorizontally).size(28.dp))
+        Text("Who has the numbers that called you?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        NoticeLine(CallIcons.Sent, DataNotice.CALLS_SENT)
+        NoticeLine(Icons.Filled.Lock, DataNotice.CALLS_SEEN)
+        PrimaryButton("Allow call log", onAllow)
+    }
+}
+
+/** One line of the notice, with its small blue symbol. */
+@Composable
+private fun NoticeLine(icon: ImageVector, text: String) {
+    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Top) {
+        Icon(icon, contentDescription = null, modifier = Modifier.padding(top = 2.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** On the Contacts tab without contacts: the card, or the way to Android's settings once Android asks no more. */
+private fun LazyListScope.allowContactsItem(off: Boolean, onAllow: () -> Unit, onHowItWorks: () -> Unit) = item(key = "allow:contacts") {
+    if (off) EmptyState(Icons.Filled.Lock, "Contacts are off", "Open Settings › Permissions › Contacts › Allow.", "Open Settings", onAllow)
+    else AllowCard(onAllow, onHowItWorks)
+}
+
+/** On the Call log tab without the call log, the same way. */
+private fun LazyListScope.allowCallLogItem(off: Boolean, onAllow: () -> Unit) = item(key = "allow:calls") {
+    if (off) EmptyState(Icons.Filled.Lock, "Call log is off", "Open Settings › Permissions › Call logs › Allow.", "Open Settings", onAllow)
+    else AllowCallLogCard(onAllow)
+}
+
+@Composable
+private fun FindingCard(state: AppState, contacts: Boolean, failed: Boolean, onTryNow: () -> Unit) {
     HeroBefore(state, null)
     WhCard {
         if (failed) {
             Text("Couldn't finish. We'll keep trying.")
             PrimaryButton("Try now", onTryNow)
         } else {
-            Text("Checking your contacts… This takes a few seconds.")
+            Text(if (contacts) "Checking your contacts… This takes a few seconds." else "Checking your calls… This takes a few seconds.")
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
     }
@@ -1059,20 +1139,7 @@ private fun NameCard(graph: AppGraph) {
 
 // ---------------------------------------------------------------- Call log
 
-private fun LazyListScope.callsTab(graph: AppGraph, state: AppState, marks: Map<String, UpdateItem>, onNumber: (String) -> Unit, onAllow: () -> Unit) {
-    if (!graph.book.hasCallLogPermission()) {
-        item {
-            if (graph.store.denials(Manifest.permission.READ_CALL_LOG) >= 2) {
-                EmptyState(Icons.Filled.Lock, "Call log is off", "Open Settings › Permissions › Call logs › Allow.", "Open Settings", onAllow)
-            } else {
-                // Step 2 (30 Nov 2026): asked here, with what's sent (Play's prominent disclosure).
-                EmptyState(Icons.Filled.Call, "Who has the numbers that called you?",
-                    "Allow your call log, and WhoHas checks your recent calls. It sends their numbers to its server to match them; " +
-                        "it never sees what was said.", "Allow call log", onAllow)
-            }
-        }
-        return
-    }
+private fun LazyListScope.callsTab(state: AppState, marks: Map<String, UpdateItem>, onNumber: (String) -> Unit) {
     if (state.calls.isEmpty()) {
         item { EmptyState(Icons.Filled.Call, "No calls yet", "Your calls show here, with who has each number.") }
         return
@@ -1157,17 +1224,7 @@ private fun Marked(marked: Boolean, content: @Composable () -> Unit) {
 
 // ---------------------------------------------------------------- Contacts: everyone in your phone, A to Z
 
-private fun LazyListScope.contactsTab(graph: AppGraph, state: AppState, marks: Map<String, UpdateItem>, onNumber: (String) -> Unit, onAllow: () -> Unit) {
-    if (!graph.book.hasContactsPermission()) {
-        item {
-            if (graph.store.denials(Manifest.permission.READ_CONTACTS) >= 2) {
-                EmptyState(Icons.Filled.Lock, "Contacts are off", "Open Settings › Permissions › Contacts › Allow.", "Open Settings", onAllow)
-            } else {
-                EmptyState(Icons.Filled.Person, "See who has your contacts' numbers", "Allow contacts.", "Allow", onAllow)
-            }
-        }
-        return
-    }
+private fun LazyListScope.contactsTab(state: AppState, marks: Map<String, UpdateItem>, onNumber: (String) -> Unit) {
     val all = state.contacts.filter { c -> c.e164?.let { !state.isMine(it) } ?: true }
         .distinctBy { it.e164 ?: ("raw:" + it.raw) }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.shownName ?: it.raw })

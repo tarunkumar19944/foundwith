@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBar
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Call
@@ -84,6 +85,7 @@ import app.foundwith.ui.LevelTag
 import app.foundwith.ui.LevelUpBanner
 import app.foundwith.core.DataNotice
 import app.foundwith.BuildConfig
+import app.foundwith.ui.AllowCallLogCard
 import app.foundwith.ui.AllowCard
 import app.foundwith.ui.CardButtons
 import app.foundwith.ui.YourNumberBar
@@ -266,7 +268,7 @@ class ScreensTest {
                 Column {
                     GrowRow(leading = { JoinFaces(joins) },
                         title = LinkJoins.title(joins.map { it.name }), line = LinkJoins.rowLine(joins.size, joins.count { it.hasYours }))
-                    GrowRow(leading = { IconAvatar(Icons.Filled.Person, accent = true) }, title = LinkJoins.reach(38, true),
+                    GrowRow(leading = { IconAvatar(Icons.Filled.Person, accent = true) }, title = LinkJoins.reach(38),
                         line = LinkJoins.REACH_LINE, onClick = {})
                     GrowRow(leading = { IconAvatar(Icons.Filled.Star, accent = true) }, title = "What Popular shows", line = Levels.tagNote(9)!!)
                 }
@@ -276,7 +278,7 @@ class ScreensTest {
         compose.onNodeWithText("1 more person and you’re Popular").assertExists()
         compose.onNodeWithText("Ravi and 1 other joined with your link").assertExists()
         compose.onNodeWithText("1 of them has your number: +1").assertExists()
-        compose.onNodeWithText("38 people you call aren’t on WhoHas").assertExists()
+        compose.onNodeWithText("38 of your contacts aren’t on WhoHas").assertExists()
         compose.onNodeWithText("Top level. 52 people have your number").assertExists()
     }
 
@@ -313,10 +315,18 @@ class ScreensTest {
     }
 
     @Test
-    fun allowCardSaysWhatIsSent() {
-        shot("10-allow-notice") { AllowCard(onAllow = {}, onHowItWorks = {}) }
-        compose.onNodeWithText(DataNotice.text(false)).assertExists()
+    fun allowCardsSayWhatIsSentAndWhoSeesIt() {
+        // Google Play's prominent disclosure, in the words Y approved (23 Dec 2026): on the card itself, above
+        // the button that brings up Android's question, for contacts and for the call log.
+        shot("10-allow-notice") {
+            AllowCard(onAllow = {}, onHowItWorks = {})
+            AllowCallLogCard(onAllow = {})
+        }
+        for (line in listOf(DataNotice.CONTACTS_SENT, DataNotice.CONTACTS_SEEN, DataNotice.CALLS_SENT, DataNotice.CALLS_SEEN))
+            compose.onNodeWithText(line).assertExists()
+        for (line in listOf(DataNotice.CONTACTS_SENT, DataNotice.CALLS_SENT)) assertTrue(line, "to its server" in line && "also when the app is closed" in line)
         compose.onNodeWithText("Allow contacts").assertExists()
+        compose.onNodeWithText("Allow call log").assertExists()
     }
 
     @Test

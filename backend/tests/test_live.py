@@ -281,6 +281,10 @@ def test_privacy_page_states_what_is_kept(db, settings, identity):
         assert f"{settings.inactive_days} days" in r.text and f"{settings.lookup_log_days} days" in r.text
         assert "up to 14 days" in r.text and 'href="/delete"' in r.text and 'href="/out"' in r.text
         assert "keyed hashes" in r.text and "never reads your SMS" in r.text
+        # Google Play, 23 Dec 2026: what the call log is for, and that it also works in the background.
+        plain = " ".join(r.text.split())
+        assert "never counts for other people, and nobody else can see it" in plain
+        assert plain.count("also when the app is closed") == 2 and "contacts or call log, and which" not in plain
 
 
 # ---------------------------------------------------------------- live updates
@@ -335,6 +339,30 @@ async def test_pushes_follow_syncs_joins_and_invites(db, identity):
     db.conn.run("UPDATE users SET last_push_at = NULL")
     await service.apply_changes(meena, [PRIYA], [], [], [])
     assert queue(db) == {"Priya Sharma": repo.PUSH_CARDS}
+
+
+async def test_a_call_wakes_nobody_else_but_its_own_card_stays_live(db, identity):
+    """A new call in someone's call log tells nobody anything (23 Dec 2026). Their own card for that
+    number still changes live when someone else saves it."""
+    service = service_with(db, identity, push_mode="log")
+    people = People(service)
+    ravi, _, _ = await people.add(RAVI, "Ravi Kumar", contacts=[PLUMBER, ARJUN])
+    arjun, _, _ = await people.add(ARJUN, "Arjun Rao", contacts=[])
+    priya, _, _ = await people.add(PRIYA, "Priya Sharma", contacts=[])
+    for user, name in ((ravi, "ravi"), (arjun, "arjun"), (priya, "priya")):
+        await service.save_device(user, token_for(name))
+    db.conn.run("DELETE FROM push_queue")
+
+    await service.apply_changes(arjun, [], [], [PLUMBER, PRIYA], [])        # the plumber and Priya rang Arjun
+    assert queue(db) == {}
+    assert (await service.cards(priya, None, None))["mine"]["total"] == 0   # Priya isn't told he has her number
+    await service.apply_changes(arjun, [], [], [], [PRIYA])                 # and clearing the call log is no news
+    assert queue(db) == {}
+
+    await service.apply_changes(priya, [PLUMBER], [], [], [])               # Priya saves the plumber
+    assert set(queue(db)) == {"Ravi Kumar", "Arjun Rao"}                    # both have him on their phone
+    card = (await service.cards(arjun, None, None))["cards"][0]
+    assert card["in_call_log"] and card["total"] == 2
 
 
 async def test_no_queue_when_pushes_are_off(db, people, service):

@@ -2,8 +2,9 @@
 under asyncpg (production) and the libpq test adapter.
 
 Vocabulary used below:
-  holder    - a user who has a number in their contacts or call log (and hasn't hidden it).
-              Holders are who other people see on a number's card.
+  holder    - a user who has a number in their contacts (and hasn't hidden it). Holders are who
+              other people see on a number's card. A number that is only in someone's call log
+              never makes them a holder (23 Dec 2026): it is for that person's own cards.
   viewer    - the signed-in user asking for cards or a lookup.
   excluded  - user ids the viewer must never be shown (blocked in either direction, and the
               automatic tests' accounts).
@@ -319,7 +320,7 @@ async def holder_totals(conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
                   s.holders - (v.user_id IS NOT NULL)::int AS total
            FROM unnest($2::bytea[]) AS t(h)
            JOIN number_stats s ON s.number_hmac = t.h
-           LEFT JOIN user_numbers v ON v.user_id = $1 AND v.number_hmac = t.h AND (v.in_contacts OR v.in_call_log) AND NOT v.hidden
+           LEFT JOIN user_numbers v ON v.user_id = $1 AND v.number_hmac = t.h AND v.in_contacts AND NOT v.hidden
            WHERE s.holders > 0
              AND NOT EXISTS (SELECT 1 FROM suppressed_numbers p WHERE p.number_hmac = t.h)""",
         viewer_id, list(hmacs))
@@ -329,7 +330,7 @@ async def holder_totals(conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
         for r in await conn.fetch(
                 """SELECT number_hmac, count(*)::int AS n FROM user_numbers
                    WHERE user_id = ANY($1::bigint[]) AND number_hmac = ANY($2::bytea[])
-                     AND (in_contacts OR in_call_log) AND NOT hidden
+                     AND in_contacts AND NOT hidden
                    GROUP BY number_hmac""",
                 list(excluded), list(totals)):
             totals[bytes(r["number_hmac"])] -= r["n"]
@@ -340,8 +341,9 @@ async def known_holders(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], excl
                         consent_version: str) -> Sequence[Row]:
     """For each number, the holders the viewer knows: people whose own number is in the viewer's
     contacts or call log. Only people who accepted the current terms are named; anyone else
-    still counts, but as a number. `saved`: they have the number in their contacts, not only in
-    their call log, so the Ask photo can say "Known to you" to them and be right (23 Dec 2026).
+    still counts, but as a number. `saved`: they have the number in their contacts, so the Ask photo
+    can say "Known to you" to them. Every holder has, now that call logs never count; app 1.0.249
+    still reads it.
 
     The LATERAL ... LIMIT 1 makes Postgres look each of the viewer's contacts up in the users
     index one by one. Left to itself the planner prefers a hash join that reads the whole users
@@ -354,7 +356,7 @@ async def known_holders(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], excl
                SELECT x.id, x.public_id::text AS public_id, x.display_name, x.phone_hmac
                FROM users x WHERE x.phone_hmac = vc.number_hmac AND x.consent_version = $4 LIMIT 1
            ) u
-           JOIN user_numbers un ON un.user_id = u.id AND (un.in_contacts OR un.in_call_log) AND NOT un.hidden
+           JOIN user_numbers un ON un.user_id = u.id AND un.in_contacts AND NOT un.hidden
            WHERE vc.user_id = $1 AND (vc.in_contacts OR vc.in_call_log) AND NOT vc.hidden
              AND un.number_hmac = ANY($2::bytea[])
              AND u.id <> $1 AND u.id <> ALL($3::bigint[])""",
@@ -455,7 +457,7 @@ async def holder_samples(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], sam
            FROM unnest($2::bytea[]) AS t(h)
            CROSS JOIN LATERAL (
                SELECT un.user_id FROM user_numbers un
-               WHERE un.number_hmac = t.h AND (un.in_contacts OR un.in_call_log) AND NOT un.hidden
+               WHERE un.number_hmac = t.h AND un.in_contacts AND NOT un.hidden
                  AND un.user_id <> $1 AND un.user_id <> ALL($4::bigint[])
                ORDER BY un.user_id
                LIMIT $3
@@ -477,7 +479,7 @@ async def holders_cutoff(conn: Conn, viewer_id: int, number_hmac: bytes, cap: in
     may be listed and whether there are more holders beyond it."""
     rows = await conn.fetch(
         """SELECT un.user_id FROM user_numbers un
-           WHERE un.number_hmac = $2::bytea AND (un.in_contacts OR un.in_call_log) AND NOT un.hidden
+           WHERE un.number_hmac = $2::bytea AND un.in_contacts AND NOT un.hidden
              AND un.user_id <> $1 AND un.user_id <> ALL($4::bigint[])
            ORDER BY un.user_id
            OFFSET $3 LIMIT 2""",
@@ -496,7 +498,7 @@ async def holders_page(conn: Conn, viewer_id: int, number_hmac: bytes, after_id:
                             AND (vc.in_contacts OR vc.in_call_log) AND NOT vc.hidden) AS known
            FROM user_numbers un
            JOIN users u ON u.id = un.user_id
-           WHERE un.number_hmac = $2::bytea AND (un.in_contacts OR un.in_call_log) AND NOT un.hidden
+           WHERE un.number_hmac = $2::bytea AND un.in_contacts AND NOT un.hidden
              AND un.user_id <> $1 AND un.user_id <> ALL($6::bigint[])
              AND un.user_id > $3 AND un.user_id <= $5
            ORDER BY un.user_id
@@ -773,7 +775,7 @@ async def recount_holders(conn: Conn) -> tuple[int, int]:
     repaired = await conn.fetchval(
         """WITH actual AS (
                SELECT number_hmac, count(*)::int AS holders
-               FROM user_numbers WHERE (in_contacts OR in_call_log) AND NOT hidden GROUP BY number_hmac
+               FROM user_numbers WHERE in_contacts AND NOT hidden GROUP BY number_hmac
            ), drift AS (
                SELECT COALESCE(a.number_hmac, s.number_hmac) AS number_hmac, COALESCE(a.holders, 0) AS holders
                FROM actual a FULL JOIN number_stats s ON s.number_hmac = a.number_hmac
@@ -1011,7 +1013,8 @@ async def purge_push_tokens(conn: Conn, days: int) -> int:
 
 async def queue_card_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes], gap_s: int,
                             limit: int = 5000) -> int:
-    """Everyone else who has one of these numbers saved gets a push, at most every gap_s.
+    """Everyone else who has one of these numbers on their phone, in contacts or call log, gets a
+    push for their own cards, at most every gap_s.
     Only people with the app installed (a push token) are queued."""
     if not numbers:
         return 0

@@ -96,7 +96,6 @@ fun AppState.knownPeople(card: Card): List<KnownPerson> = card.known.map { holde
         e164 = e164,
         inContacts = contact != null,
         starred = contact?.starred == true,
-        calls = e164?.let { callCounts[it] } ?: 0,
         ownName = holder.name,
         saved = holder.saved,
     )

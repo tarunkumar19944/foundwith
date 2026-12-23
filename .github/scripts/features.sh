@@ -166,6 +166,7 @@ if [ -n "${ONLY:-}" ]; then
       j1_*) add_bala >/dev/null; $PY change >/dev/null; feat "$t" ;;     # Bala, known, with 66 and 67 saved
       closed) closed_steps ;;
       dot) dot_steps ;;
+      allow) ;;                                                           # at the end: it installs WhoHas afresh
       r*) real "$t" ;;
       *) feat "$t" ;;
     esac
@@ -304,6 +305,30 @@ fi
 
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" >/dev/null 2>&1
 adb pull /sdcard/Android/data/$PKG/files/features.txt "$OUT/features.txt" >/dev/null 2>&1
+
+# Nothing allowed beforehand (23 Dec 2026): Android's real questions, refused and allowed like a person.
+# Last, because each run installs WhoHas afresh, with a new account and only one contact and one call.
+allow_run() {
+  echo "== $1"
+  $PY delete09 >/dev/null
+  adb shell content delete --uri content://call_log/calls >/dev/null
+  adb shell "content delete --uri 'content://com.android.contacts/raw_contacts?caller_is_syncadapter=true'" >/dev/null
+  contact FWTest75 +919000000075 >/dev/null
+  adb shell content insert --uri content://call_log/calls --bind number:s:+919000000066 --bind type:i:3 \
+    --bind date:l:$(( $(date +%s) * 1000 - 600000 )) --bind duration:i:0 --bind new:i:0
+  adb uninstall $PKG.test >/dev/null 2>&1; adb uninstall $PKG >/dev/null 2>&1
+  if ! adb install "$APK" >/dev/null || ! adb install "$TEST" >/dev/null; then note "check $1 installs without permissions: FAIL"; return; fi
+  asked=$(adb shell dumpsys package $PKG | tr -d '\r' | grep -cE "READ_(CONTACTS|CALL_LOG): granted=true")
+  note "check $1 starts with nothing allowed (${asked} allowed): $([ "$asked" -eq 0 ] && echo ok || echo FAIL)"
+  adb shell am instrument -w -e class "app.foundwith.AllowTest#$1" -e fwAllow 1 -e fwCode "$FW_CODE" -e fwNumber 9000000009 \
+    "$RUN" >> "$OUT/features.log" 2>&1
+  adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens-allow-${1%%_*}" >/dev/null 2>&1
+  adb shell cat /sdcard/Android/data/$PKG/files/features.txt 2>/dev/null | tr -d '\r' >> "$OUT/script-checks.txt"
+}
+case " ${ONLY:-allow} " in *" allow "*)
+  allow_run a_refuseContactsThenAllowCallLog
+  allow_run b_settingsThenTurnedOnInAndroid ;;
+esac
 [ -f "$OUT/script-checks.txt" ] && cat "$OUT/script-checks.txt" >> "$OUT/features.txt"
 adb logcat -d -s FoundWithFeatures FoundWith FoundWithOpen FoundWithNav FoundWithPush FoundWithSlow FoundWithQuickSync ActivityTaskManager:I AndroidRuntime > "$OUT/logcat.txt"
 $PY clean >/dev/null 2>&1

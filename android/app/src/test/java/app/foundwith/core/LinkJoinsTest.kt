@@ -39,9 +39,8 @@ class LinkJoinsTest {
 
     @Test
     fun howManyCouldAddToYourCount() {
-        assertEquals("38 people you call aren’t on WhoHas", LinkJoins.reach(38, called = true))
-        assertEquals("1 person you call isn’t on WhoHas", LinkJoins.reach(1, called = true))
-        assertEquals("120 of your contacts aren’t on WhoHas", LinkJoins.reach(120, called = false))
+        assertEquals("120 of your contacts aren’t on WhoHas", LinkJoins.reach(120))
+        assertEquals("1 of your contacts isn’t on WhoHas", LinkJoins.reach(1))
         assertEquals("They likely have your number. Each one who joins can add 1 to your 8.", LinkJoins.reachInvite(8))
         assertEquals(LinkJoins.REACH_LINE, LinkJoins.reachInvite(0))
     }

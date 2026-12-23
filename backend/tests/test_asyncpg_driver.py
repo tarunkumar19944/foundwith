@@ -61,13 +61,13 @@ async def test_main_flows_through_asyncpg(db, pg_conninfo, identity):
         assert (await service.lookup(newcomer, PLUMBER, "search"))["total"] == 3
         assert (await service.rename(newcomer, "Kiran"))["display_name"] == "Kiran"
 
-        # cards, lookups (call logs count too), the paged list, profile
+        # cards, lookups (call logs never count), the paged list, profile
         cards = await service.cards(arjun, None, 1)
         assert cards["total_cards"] == 2 and cards["next"] is not None        # numbers someone else has
         assert [h["name"] for h in cards["cards"][0]["known"]] == ["Ravi Kumar"]
         found = await service.lookup(ravi, "9845172046", "search")
         assert found["total"] == 2 and sorted(h["name"] for h in found["others"]) == ["Arjun Rao", "Priya Sharma"]
-        assert (await service.lookup(ravi, "7619155380", "call"))["total"] == 2          # contact + call log
+        assert (await service.lookup(ravi, "7619155380", "call"))["total"] == 1          # Priya saved it; Arjun only had a call
         assert (await service.lookup(ravi, "011 2345 6789", "call"))["total"] == 0
         listed = await service.holders(ravi, found["ref"], None, 1)
         assert len(listed["holders"]) == 1 and listed["next"] is not None
@@ -110,9 +110,9 @@ async def test_main_flows_through_asyncpg(db, pg_conninfo, identity):
         # an account the automatic tests drive is seen by nobody else
         marked = await service.mark_test_run(priya, True)
         assert marked["test_run"] is True
-        assert (await service.lookup(ravi, "7619155380", "call"))["total"] == 1               # was 2 with Priya
+        assert (await service.lookup(ravi, "7619155380", "call"))["total"] == 0               # was 1 with Priya
         assert (await service.mark_test_run(marked, False))["test_run"] is False
-        assert (await service.lookup(ravi, "7619155380", "call"))["total"] == 2
+        assert (await service.lookup(ravi, "7619155380", "call"))["total"] == 1
 
         # opt-out by someone with no account, then by someone with one
         plumber = Identity("uid-plumber", PLUMBER, time.time())

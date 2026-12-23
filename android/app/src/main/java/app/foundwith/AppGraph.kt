@@ -38,6 +38,8 @@ class AppGraph(val context: Context) {
 
     /** Set by a notification's "Open Updates": Home opens on the Updates tab instead of Call log. */
     val openUpdates = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Contacts or Call log tapped in Settings while off (23 Dec 2026): Home shows its Allow card, with what is sent. */
+    val askFor = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     /** Set just before the app goes back to the start after deleting the account. */
     @Volatile var justDeleted = false

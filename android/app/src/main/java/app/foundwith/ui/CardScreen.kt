@@ -173,17 +173,15 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
     }
     LaunchedEffect(e164) { graph.model.sawNumber(e164) }
 
-    // Your own card (23 Nov 2026): who joined with your link, and how many people you call aren't on
+    // Your own card (23 Nov 2026): who joined with your link, and how many of your contacts aren't on
     // WhoHas yet (they likely have your number), worked out on the phone like Invite friends.
     val joins = if (mine) state.linkJoins() else emptyList()
-    var reach by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    var reach by remember { mutableStateOf(0) }
     LaunchedEffect(mine, state.contacts, state.cards?.circle?.memberRefs) {
         if (!mine) return@LaunchedEffect
         val members = state.cards?.circle?.memberRefs.orEmpty().toSet()
         val onWhoHas = state.index.byRef.filterKeys { it in members }.values.map { it.e164 }.toSet()
-        val people = runCatching { InviteList.rank(graph.book.contactsForInvite(), graph.book.callLogCalls(), onWhoHas) }.getOrDefault(emptyList())
-        val called = people.count { it.calls > 0 }
-        reach = if (called > 0) called to true else people.size to false
+        reach = runCatching { InviteList.rank(graph.book.contactsForInvite(), onWhoHas).size }.getOrDefault(0)
     }
     val shareGroup = { context.shareImage(app.foundwith.R.drawable.share_whohas, Messages.groupShare(link), "Share WhoHas") }
 
@@ -399,9 +397,9 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                 }
 
                 // Your own number: what grows your count (23 Nov 2026), the people who joined with your
-                // link, the people you call who aren't on WhoHas, and what the next tag does.
+                // link, your contacts who aren't on WhoHas, and what the next tag does.
                 if (mine) {
-                    val count = reach?.first ?: 0
+                    val count = reach
                     val tagNote = Levels.tagNote(total)
                     if (joins.isNotEmpty() || count > 0 || tagNote != null) WhCard(padding = 0.dp) {
                         Column {
@@ -416,7 +414,7 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                                 if (joins.isNotEmpty()) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
                                 GrowRow(
                                     leading = { IconAvatar(Icons.Filled.Person, accent = true) },
-                                    title = LinkJoins.reach(count, reach?.second == true),
+                                    title = LinkJoins.reach(count),
                                     line = LinkJoins.REACH_LINE,
                                     onClick = onInviteFriends,
                                 )

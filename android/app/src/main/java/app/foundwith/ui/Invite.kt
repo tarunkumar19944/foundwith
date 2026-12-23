@@ -11,7 +11,7 @@ import app.foundwith.core.HolderText
 import app.foundwith.core.LinkJoins
 import kotlinx.coroutines.launch
 
-import app.foundwith.core.TellList
+import app.foundwith.core.TOLD_DAYS
 
 import app.foundwith.core.TellCandidate
 
@@ -48,8 +48,9 @@ import app.foundwith.core.Messages
 import app.foundwith.data.Invites
 
 /**
- * Invite friends: share your link anywhere, or tell the people you call most, one at a time, how
- * many people on WhoHas have their number (the real count). Only people not on WhoHas are listed.
+ * Invite friends: share your link anywhere, or tell your contacts, one at a time, how many people on
+ * WhoHas have their number (the real count). Favourites first, then A to Z, never by calls (23 Dec
+ * 2026, Google Play's rule for the call log). Only people not on WhoHas are listed.
  * Each Tell opens WhatsApp with a photo of that count and the message typed in, for the person to
  * send (ui/SendPhoto); without WhatsApp, Messages with the text.
  */
@@ -60,19 +61,18 @@ fun InviteScreen(graph: AppGraph, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var candidates by remember { mutableStateOf<List<TellCandidate>>(emptyList()) }
     var told by remember { mutableStateOf(setOf<String>()) }
-    // How many could add to your count (23 Nov 2026): people you call who aren't on WhoHas, else your contacts who aren't.
-    var reach by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    // How many could add to your count (23 Nov 2026): your contacts who aren't on WhoHas.
+    var reach by remember { mutableStateOf(0) }
     val link = state.cards?.circle?.invite?.link ?: Invites.PLAY_STORE
     val members = state.cards?.circle?.memberRefs.orEmpty().toSet()
 
     LaunchedEffect(state.contacts, members) {
         val onWhoHas = state.index.byRef.filterKeys { it in members }.values.map { it.e164 }.toSet()
-        val recent = graph.store.toldAt().filterValues { System.currentTimeMillis() - it < TellList.TOLD_DAYS * 24 * 3600_000L }.keys
-        val ranked = InviteList.rank(graph.book.contactsForInvite(), graph.book.callLogCalls(), onWhoHas)
-        val called = ranked.count { it.calls > 0 }
-        reach = if (called > 0) called to true else ranked.size to false
-        candidates = ranked.take(100)
-            .map { c -> val card = state.cardFor(c.e164); TellCandidate(c.e164, c.name, c.calls, card?.total ?: 0, card?.totalIsLowerBound == true) }
+        val recent = graph.store.toldAt().filterValues { System.currentTimeMillis() - it < TOLD_DAYS * 24 * 3600_000L }.keys
+        val ranked = InviteList.rank(graph.book.contactsForInvite(), onWhoHas)
+        reach = ranked.size
+        candidates = ranked
+            .map { c -> val card = state.cardFor(c.e164); TellCandidate(c.e164, c.name, card?.total ?: 0, card?.totalIsLowerBound == true) }
             .sortedBy { it.e164 in recent }   // people told lately go to the end
         told = recent
     }
@@ -82,17 +82,17 @@ fun InviteScreen(graph: AppGraph, onBack: () -> Unit) {
         item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Invite friends", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                val count = reach?.first ?: 0
+                val count = reach
                 val joins = state.linkJoins()
                 if (count > 0) {
-                    // "38 people you call aren't on WhoHas. Each one who joins can add 1 to your 8."
+                    // "38 of your contacts aren't on WhoHas. Each one who joins can add 1 to your 8."
                     Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(HolderText.grouped(count), fontSize = 40.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 Spacer(Modifier.width(10.dp))
-                                Text(LinkJoins.reach(count, reach?.second == true).substringAfter(' '), style = MaterialTheme.typography.titleMedium,
+                                Text(LinkJoins.reach(count).substringAfter(' '), style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
                             }
                             Text(LinkJoins.reachInvite(state.cards?.mine?.total ?: 0))
@@ -107,7 +107,7 @@ fun InviteScreen(graph: AppGraph, onBack: () -> Unit) {
             }
         }
         if (candidates.isNotEmpty()) {
-            item { SectionLabel("People you call most", Modifier.padding(top = 12.dp)) }
+            item { SectionLabel("Your contacts", Modifier.padding(top = 12.dp)) }
             items(candidates, key = { it.e164 }) { person ->
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     TellRow(person, told = person.e164 in told) {
@@ -118,7 +118,7 @@ fun InviteScreen(graph: AppGraph, onBack: () -> Unit) {
                 }
             }
             if (told.isNotEmpty()) item {
-                Text("People you told leave the Tell card for 30 days.", style = MaterialTheme.typography.bodySmall,
+                Text("People you told are at the end of this list for $TOLD_DAYS days.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
             }
         }
