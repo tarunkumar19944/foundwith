@@ -52,7 +52,7 @@ class OwnCallsTest {
         signIn()
         tap(By.text("Allow contacts"), 90_000)
         assertTrue("Android didn't ask for contacts", wait(ALLOW, 15_000))
-        tap(ALLOW)
+        allow()
 
         check("o1 the first tab is Calls, with the caller ID card", wait(By.text("Turn on caller ID"), 60_000) && has(By.text("Calls")))
         check("o1 the card says what is sent, also with the app closed", has(By.text(DataNotice.CALLER_SENT)))
@@ -69,7 +69,7 @@ class OwnCallsTest {
         tap(By.pkg(ANDROID).text(any("Set as default")))
         check("o3 then Android asks about Phone", wait(ALLOW, 15_000) && has(By.text(any("phone calls"))))
         shot("own-3-phone")
-        tap(ALLOW)
+        allow()
         check("o3 WhoHas is the caller ID app", RingPopup.isCallerId(context))
         check("o4 no calls yet, and it says from when they show", wait(By.text("No calls yet"), 30_000) &&
             has(By.text("Calls from now on show here, with who has each number.")))
@@ -109,7 +109,7 @@ class OwnCallsTest {
         check("o10 Settings: Caller ID is on, and no Call log row", wait(By.text("What WhoHas can use"), 10_000) &&
             has(By.text("Caller ID")) && !has(By.text(any("call log"))))
         shot("own-10-settings")
-        // Android lets the caller ID app show over the ringing screen by itself (seen on Android 14 and 15).
+        // Android lets the caller ID app show over the ringing screen by itself (seen on Android 11 to 16, not on 10).
         val overlay = RingPopup.canOverlay(context)
         note("o10 Android allowed the card over the ringing screen together with caller ID: $overlay")
         tap(By.text("Notifications"))
@@ -167,6 +167,16 @@ class OwnCallsTest {
         assertTrue("no box to type in", box != null)
         box.text = text
         device.waitForIdle()
+    }
+
+    /** Android's own question ignores a tap that comes the moment it opens (Android 16): again until it is gone. */
+    private fun allow() {
+        repeat(5) {
+            device.findObject(ALLOW)?.click()
+            if (device.wait(Until.gone(ALLOW), 3_000) == true) { Thread.sleep(700); return }
+        }
+        shot("own-allow-stays")
+        throw AssertionError("Android's question stayed open")
     }
 
     private fun has(what: BySelector) = device.hasObject(what)

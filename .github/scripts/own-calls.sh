@@ -61,6 +61,11 @@ rings() { local i; for i in $(seq 1 20); do adb shell dumpsys telephony.registry
 adb shell am instrument -w -e class "app.foundwith.OwnCallsTest#a_setUpAndCalls" -e fwOwnCalls 1 -e fwCode "$FW_CODE" -e fwNumber 9000000009 \
   "$RUN" > "$OUT/test.log" 2>&1 &
 TEST_PID=$!
+# What is on the screen meanwhile: the test's own pictures can't be fetched on Android 11.
+( for i in 20 40 60 80 100 120; do
+    sleep 20; has call-missed.ready && break
+    snap "setup-${i}s"; adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -3 >> "$OUT/setup-windows.txt"
+  done ) &
 if wait_for call-missed.ready 420; then
   adb emu gsm call 9000000066; rings; sleep 6; snap w-missed-ringing; adb emu gsm cancel 9000000066; sleep 3; done_with missed
   wait_for call-answered.ready 120 && { adb emu gsm call 9000000068; rings; sleep 3; adb emu gsm accept 9000000068; sleep 8; adb emu gsm cancel 9000000068; sleep 3; done_with answered; }

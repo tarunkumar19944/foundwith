@@ -71,7 +71,7 @@ Google may refuse the call log permission, because Android gives a caller ID app
 | A call you made | **You called · 6:10 pm** (Android doesn't say whether it was picked up, so never "not answered", and no length) |
 | A call when Phone isn't allowed | **Call · 6:10 pm**, a little later, never "Missed call" |
 | Nothing allowed yet, Updates | **No updates yet** · Allow contacts or turn on caller ID first. Then changes show here. |
-| The card while it rings | Nothing to set up: Android lets the caller ID app show over other apps by itself (seen on Android 14 and 15, Samsung, Xiaomi, realme and Pixel). On a phone that doesn't, after three calls WhoHas had an answer for: See this on top of the ringing screen. Let WhoHas show over other apps. · **Set up** |
+| The card while it rings | Nothing to set up: Android lets the caller ID app show over other apps by itself (seen on Android 11 to 16: Samsung, Xiaomi, OPPO, realme, Motorola and Pixel). Where it doesn't (Android 10), after three calls WhoHas had an answer for: See this on top of the ringing screen. Let WhoHas show over other apps. · **Set up** |
 | Settings | **Caller ID** · On / Off · If you turn off Contacts or caller ID in phone settings, WhoHas removes those numbers at the next sync. |
 | Settings › Notifications | **Show who knows the caller while it rings** (only when Android didn't allow it: Needs one Android setting: display over other apps. · **Set up**) |
 | Settings › Your data | **Numbers of your calls** |

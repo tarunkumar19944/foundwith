@@ -57,7 +57,7 @@ class AuthManager(private val context: Context, private val store: LocalStore) {
         // yet. Google Play's reviewer signs in with such a number (24 Dec 2026: also in release builds, so the
         // reviewer always gets in). Real numbers always go through the check, and for them this setting would
         // do nothing: Google sends no SMS without it.
-        auth.firebaseAuthSettings.setAppVerificationDisabledForTesting(e164.startsWith(TEST_NUMBER_PREFIX))
+        auth.firebaseAuthSettings.setAppVerificationDisabledForTesting(e164 in TEST_NUMBERS)
         val builder = PhoneAuthOptions.newBuilder(auth)
             .setPhoneNumber(e164)
             .setTimeout(60L, TimeUnit.SECONDS)
@@ -93,8 +93,8 @@ class AuthManager(private val context: Context, private val store: LocalStore) {
         /** Signing in with the code normally takes 1-3 s (3 Dec 2026). */
         const val SIGN_IN_WAIT_MS = 30_000L
 
-        /** +91 90000 0000x: the fictional numbers set up for testing. */
-        const val TEST_NUMBER_PREFIX = "+9190000000"
+        /** The fictional numbers set up for testing, +91 90000 00001 to 00010: only these, a neighbour can be someone's real number. */
+        val TEST_NUMBERS = (1..10).map { "+9190000000%02d".format(java.util.Locale.ROOT, it) }.toSet()
     }
 
 }
