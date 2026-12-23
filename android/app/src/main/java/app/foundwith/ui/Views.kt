@@ -81,6 +81,9 @@ fun AppState.callerLine(card: Card?, onYourPhone: Boolean): String {
     return HolderText.knownTo(knownOrdered(card), card.total, card.totalIsLowerBound, onYourPhone)
 }
 
+/** Just allowed, and the server hasn't answered about this number yet: nobody can say who has it (23 Dec 2026). */
+fun AppState.waitingFor(e164: String): Boolean = checkingNew && refFor(e164) == null && !isMine(e164)
+
 /** Whether a contact's number belongs to someone on WhoHas. */
 fun AppState.onWhoHas(e164: String, card: Card?): Boolean =
     card?.onFoundWith == true || refFor(e164)?.let { it in cards?.circle?.memberRefs.orEmpty() } == true

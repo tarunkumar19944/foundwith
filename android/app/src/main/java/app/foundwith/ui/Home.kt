@@ -260,11 +260,8 @@ fun HomeScreen(
      * can open the tabs first. The phone is read again even if it was read a second ago, without permission.
      */
     fun goOn() {
-        scope.launch {
-            graph.model.reloadPhone(force = true)
-            if (!graph.store.syncEnabledHint) graph.model.startTakingPart()
-            else app.foundwith.work.Scheduling.syncNow(context)
-        }
+        if (graph.store.syncEnabledHint) graph.model.checkNewlyAllowed()
+        else scope.launch { graph.model.reloadPhone(force = true); graph.model.startTakingPart() }
     }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     var answers by remember { mutableStateOf(0) }     // goes up with every answer, so the cards are drawn again
@@ -767,6 +764,16 @@ private fun LazyListScope.allowCallLogItem(off: Boolean, onAllow: () -> Unit) = 
     else AllowCallLogCard(onAllow)
 }
 
+/** The phone's calls or contacts are being read, just after they were allowed. */
+@Composable
+private fun CheckingLine(text: String) {
+    Row(Modifier.fillMaxWidth().padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        Spacer(Modifier.width(12.dp))
+        Text(text)
+    }
+}
+
 @Composable
 private fun FindingCard(state: AppState, contacts: Boolean, failed: Boolean, onTryNow: () -> Unit) {
     HeroBefore(state, null)
@@ -1141,7 +1148,7 @@ private fun NameCard(graph: AppGraph) {
 
 private fun LazyListScope.callsTab(state: AppState, marks: Map<String, UpdateItem>, onNumber: (String) -> Unit) {
     if (state.calls.isEmpty()) {
-        item { EmptyState(Icons.Filled.Call, "No calls yet", "Your calls show here, with who has each number.") }
+        item { if (state.checkingNew) CheckingLine("Checking your calls…") else EmptyState(Icons.Filled.Call, "No calls yet", "Your calls show here, with who has each number.") }
         return
     }
     val now = System.currentTimeMillis()
@@ -1197,6 +1204,7 @@ internal fun CallRow(state: AppState, call: CallEvent, mark: UpdateItem?, onNumb
             line = when {
                 blocked -> "Blocked"
                 change != null -> change.text
+                state.waitingFor(e164) -> "Checking…"
                 else -> state.callerLine(card, onYourPhone = state.isSaved(e164))
             },
             lineColor = when {
@@ -1229,7 +1237,7 @@ private fun LazyListScope.contactsTab(state: AppState, marks: Map<String, Update
         .distinctBy { it.e164 ?: ("raw:" + it.raw) }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.shownName ?: it.raw })
     if (all.isEmpty()) {
-        item { EmptyState(Icons.Filled.Person, "No contacts on this phone", "Contacts you save show here.") }
+        item { if (state.checkingNew) CheckingLine("Checking your contacts…") else EmptyState(Icons.Filled.Person, "No contacts on this phone", "Contacts you save show here.") }
         return
     }
     all.groupBy { c -> (c.shownName ?: c.raw).trim().firstOrNull()?.takeIf { it.isLetter() }?.uppercaseChar()?.toString() ?: "#" }
@@ -1267,7 +1275,7 @@ internal fun ContactRow(state: AppState, contact: SavedNumber, mark: UpdateItem?
         InfoRow(
             leading = { Avatar(e164, name.text) },
             name = name,
-            line = change?.text ?: state.lineFor(card, onYourPhone = true),
+            line = change?.text ?: if (state.waitingFor(e164)) "Checking…" else state.lineFor(card, onYourPhone = true),
             lineColor = when {
                 change?.what == UpdateWhat.JOINED -> MaterialTheme.colorScheme.tertiary
                 change != null -> MaterialTheme.colorScheme.primary

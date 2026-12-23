@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
@@ -73,6 +74,8 @@ data class AppState(
     /** When each number's card was last opened: its change is no longer marked new (23 Nov 2026). */
     val seenNumbers: Map<String, Long> = emptyMap(),
     val loaded: Boolean = false,
+    /** Contacts or the call log were allowed a moment ago and their numbers are on the way to the server (23 Dec 2026). */
+    val checkingNew: Boolean = false,
 ) {
     val cardsByRef: Map<String, Card> by lazy(LazyThreadSafetyMode.NONE) {
         cards?.cards.orEmpty().associateBy { it.ref }
@@ -268,6 +271,31 @@ class AppModel(private val graph: AppGraph) {
             Log.w(TAG, "first sync failed", e)
             _state.update { it.copy(setup = Setup.FIND_FAILED, offline = e is OfflineException) }
             Scheduling.syncNow(graph.context, delaySeconds = 30)
+        }
+    }
+
+    /**
+     * Contacts or the call log were just allowed and WhoHas had started before: the phone is read again and
+     * the new numbers go to the server at once, not through a background job. Until the answer is in, a
+     * number the server hasn't seen says "Checking…"; for 3 to 4 seconds it said "No one on WhoHas has this
+     * number", about one that 4 people had (seen in the video for Google's review, 23 Dec 2026).
+     * Runs on its own, so opening another page doesn't stop it.
+     */
+    fun checkNewlyAllowed() {
+        _state.update { it.copy(checkingNew = true) }          // now, before the next picture is drawn
+        graph.scope.launch {
+            try {
+                reloadPhone(force = true)
+                graph.sync.syncChanges()
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "checking what was just allowed failed", e)
+                Scheduling.syncNow(graph.context)
+            } finally {
+                _state.update { it.copy(checkingNew = false) }
+            }
         }
     }
 

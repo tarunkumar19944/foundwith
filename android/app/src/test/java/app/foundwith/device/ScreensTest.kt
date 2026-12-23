@@ -160,6 +160,40 @@ class ScreensTest {
         )
     }
 
+    /** Two calls and a contact; the server has answered only about the second call (nobody has it). */
+    private fun justAllowed(checking: Boolean): AppState {
+        val now = System.currentTimeMillis()
+        val answered = "+919008011223"
+        return AppState(
+            index = NumberIndex(byRef = mapOf("r1" to NumberLabel(answered)), refByE164 = mapOf(answered to "r1")),
+            contacts = listOf(SavedNumber("98450 11111", "Raju Plumber")),
+            calls = listOf(CallEvent(1, "7760934418", CallType.MISSED, at = now - 60_000L),
+                CallEvent(2, "9008011223", CallType.MISSED, at = now - 120_000L)),
+            loaded = true,
+            checkingNew = checking,
+        )
+    }
+
+    /** Right after Allow (23 Dec 2026): "Checking…" for a number not answered yet, never "No one … has this number". */
+    @Test
+    fun aNumberNotAnsweredYetSaysChecking() {
+        val state = justAllowed(checking = true)
+        shot("18-just-allowed") {
+            for (call in state.calls) CallRow(state, call, null) {}
+            for (contact in state.contacts) ContactRow(state, contact, null) {}
+        }
+        compose.onAllNodesWithText("Checking…").assertCountEquals(2)
+        compose.onAllNodesWithText("No one on WhoHas has this number").assertCountEquals(1)
+    }
+
+    @Test
+    fun afterTheAnswersNothingSaysChecking() {
+        val state = justAllowed(checking = false)
+        shot("18-just-allowed-answered") { for (call in state.calls) CallRow(state, call, null) {} }
+        compose.onAllNodesWithText("Checking…").assertCountEquals(0)
+        compose.onAllNodesWithText("No one on WhoHas has this number").assertCountEquals(2)
+    }
+
     @Test
     fun changesAreMarkedInEveryTabWithRedCounts() = changesMarked(dark = false)
 
