@@ -14,11 +14,14 @@ adb shell settings put global hide_error_dialogs 1
 adb shell settings put global anr_show_background 0
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell cmd uimode night no >/dev/null
-adb shell cmd alarm set-timezone Asia/Kolkata >/dev/null 2>&1   # call times as in India
+# India's time, as the call times in WhoHas: without auto_time_zone off, Android put UTC back in one run.
+adb shell settings put global auto_time_zone 0
+adb shell cmd alarm set-timezone Asia/Kolkata >/dev/null 2>&1
 # A tidy status bar: no icons of the emulator's own notifications.
 adb shell settings put global sysui_demo_allowed 1
 bar() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
-bar enter; bar notifications -e visible false; bar network -e wifi show -e level 4; bar battery -e level 90 -e plugged false
+bar enter; bar notifications -e visible false; bar battery -e level 90 -e plugged false
+clock() { bar clock -e hhmm "$(TZ=Asia/Kolkata date +%H%M)"; }
 
 contact() {   # name, number
   adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
@@ -49,8 +52,8 @@ step() {
   adb shell am instrument -w -e class "app.foundwith.AllowTest#$1" -e fwAllow 1 -e fwDemo 1 -e fwCode "$FW_CODE" -e fwNumber 9000000009 "$RUN" | tee -a "$OUT/steps.log"
 }
 failed() { grep -q "FAILURES" "$OUT/steps.log"; }
-record part-1; step z1_demoSignIn; stop part-1
-failed || { record part-2; step z2_demoAllow; stop part-2; }
+clock; record part-1; step z1_demoSignIn; stop part-1
+failed || { clock; record part-2; step z2_demoAllow; stop part-2; }
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" >/dev/null 2>&1
 if failed; then
   python3 .github/scripts/demo.py "$LIVE_JSON" clean; echo "::error::a demo step failed"; exit 1
@@ -64,7 +67,7 @@ adb shell pm grant $PKG android.permission.READ_PHONE_STATE
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 8
 adb shell input keyevent KEYCODE_HOME; sleep 2
 snap() { adb exec-out screencap -p > "$OUT/$1.png"; }
-record part-3
+clock; record part-3
 adb emu gsm call 9000000068; sleep 9; snap ring-1-unknown; adb emu gsm cancel 9000000068; sleep 5; snap ring-2-after; sleep 5
 adb emu gsm call 9000000005; sleep 9; snap ring-3-named; adb emu gsm cancel 9000000005; sleep 5; snap ring-4-after; sleep 5
 adb shell cmd statusbar expand-notifications; sleep 4; snap ring-5-panel; adb shell cmd statusbar collapse; sleep 2
