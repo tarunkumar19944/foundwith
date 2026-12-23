@@ -147,8 +147,13 @@ class OwnCallsTest {
         // The account is a test's own from its first request on: nobody with its number saved hears of it.
         context.applicationContext.graph.store.testRun = true
         openApp(fresh = true)
-        closeNumberPicker()
-        if (!wait(By.text("Your mobile number"), 5_000)) { tap(By.text("Get started")); closeNumberPicker() }
+        // Google's number sheet opens by itself, sooner or later (after more than 8 s on a phone that has just started).
+        val until = System.currentTimeMillis() + 90_000
+        while (!wait(By.text("Your mobile number"), 1_500)) {
+            if (has(By.pkg("com.google.android.gms"))) { device.pressBack(); device.wait(Until.gone(By.pkg("com.google.android.gms")), 5_000) }
+            else if (has(By.text("Get started"))) device.findObject(By.text("Get started"))?.click()
+            if (System.currentTimeMillis() > until) { shot("own-no-sign-in"); throw AssertionError("the page for the number never came") }
+        }
         type(args.getString("fwNumber") ?: "9000000009")
         tap(By.text("Send code"))
         assertTrue("no box for the code", wait(By.text("Enter the code"), 90_000))
@@ -162,13 +167,6 @@ class OwnCallsTest {
         assertTrue("no box to type in", box != null)
         box.text = text
         device.waitForIdle()
-    }
-
-    private fun closeNumberPicker() {
-        if (device.wait(Until.hasObject(By.pkg("com.google.android.gms")), 8_000) == true) {
-            device.pressBack()
-            device.wait(Until.gone(By.pkg("com.google.android.gms")), 5_000)
-        }
     }
 
     private fun has(what: BySelector) = device.hasObject(what)

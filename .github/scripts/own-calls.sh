@@ -36,6 +36,10 @@ contact() {   # name, number
   adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$raw \
     --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:"$2"
 }
+# A phone that has just started: its contacts and call log answer only a little later (Android 11).
+for i in $(seq 1 60); do
+  adb shell content query --uri content://call_log/calls --projection _id 2>&1 | grep -q "Error" || break; sleep 2
+done
 python3 .github/scripts/demo.py "$LIVE_JSON" prep || exit 1
 contact "Kiran Sir" +919000000003
 contact "Meena" +919000000004
@@ -66,7 +70,7 @@ if wait_for call-missed.ready 420; then
 else SETUP=failed; fi
 wait $TEST_PID
 tail -12 "$OUT/test.log"
-adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" >/dev/null 2>&1
+adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" 2>&1 | tail -1
 adb shell cat /sdcard/Android/data/$PKG/files/features.txt 2>/dev/null | tr -d '\r' | tee -a "$OUT/checks.txt"
 if [ "${SETUP:-}" = failed ]; then
   logs; python3 .github/scripts/demo.py "$LIVE_JSON" clean; echo "::error::the set-up never got to the calls"; exit 1
