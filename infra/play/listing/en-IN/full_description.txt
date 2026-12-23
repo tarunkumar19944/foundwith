@@ -4,7 +4,7 @@ WHILE THE PHONE RINGS
 Set WhoHas as your caller ID app. A small card over the ringing screen shows how many people on WhoHas have the number, and which of them you know.
 
 AFTER THE CALL
-A notification tells you the same for missed and answered calls. The Call log tab shows it for your recent calls. Copy the number or call back in one tap.
+A notification tells you the same for missed and answered calls. The Calls tab keeps the calls since you turned on caller ID, with who has each number. Copy the number or call back in one tap.
 
 MORE
 • Search any number: see how many people have it, and ask someone you know on WhatsApp.
@@ -15,7 +15,7 @@ People you know are shown by name. Everyone else is only a count.
 
 WHAT WHOHAS USES, AND WHO SEES IT
 • Contacts: WhoHas sends the phone numbers in your contacts to its server to match them, also when the app is closed. The names you saved stay on your phone. If someone who knows you looks up a number you have, they see your name.
-• Call log: WhoHas sends the numbers of your calls to its server to show who called, also when the app is closed. Only you see this. Your calls never count for other people.
+• Caller ID: WhoHas sends the number of each call to its server to show who has it, also when the app is closed. Only you see this. Your calls never count for other people.
 • Both are your choice. Without them you can still search any number.
 • WhoHas never hears or records calls, never blocks them, and never messages or calls anyone on its own.
 • Numbers from your phone are stored only as one-way codes.

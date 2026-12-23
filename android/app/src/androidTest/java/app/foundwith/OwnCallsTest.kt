@@ -40,9 +40,10 @@ class OwnCallsTest {
             assumeTrue("the version without the call log permission", Features.calls && !Features.callLog)
         }
 
-        private const val ANDROID = "com.android.permissioncontroller"
+        /** Android's own questions: "com.google.android.permissioncontroller" on phones with Google Play. */
+        private val ANDROID: Pattern = Pattern.compile("com\\.(google\\.)?android\\.permissioncontroller")
         private const val BOX = "android.widget.EditText"
-        private val ALLOW = By.res("$ANDROID:id/permission_allow_button")
+        private val ALLOW = By.res("com.android.permissioncontroller:id/permission_allow_button")
         private fun any(text: String): Pattern = Pattern.compile(".*" + Pattern.quote(text) + ".*", Pattern.CASE_INSENSITIVE or Pattern.DOTALL)
     }
 

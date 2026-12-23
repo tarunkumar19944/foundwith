@@ -11,12 +11,13 @@ Kotlin and Jetpack Compose. Runs on Android 8 and later, on phones, small phones
 | Invite friends, Settings | Your link and your contacts, favourites first; permissions, notifications, your name, your data (download, blocked people, sign out, delete), Help and How it works. |
 | Phone fix | For Xiaomi, Vivo, Oppo, Realme, OnePlus, Tecno, Infinix, Huawei and Asus: a one-tap link to the brand's Autostart or battery screen, offered only after calls keep being reached late. |
 
-In **full**, WhoHas can also be the phone's caller ID app (a small card while it rings, over other apps) and asks for Phone, so the note after a call comes at once. Both are the person's choice, asked when they are first useful.
+There are three builds of the same app (`Features.kt` says what each can do):
 
-There are two builds of the same app:
+- **callerId** (24 Dec 2026) is the one for **Google Play**. It never asks for the call log. WhoHas is the phone's caller ID app: Android hands it each call's number as the call starts (`WhoHasScreeningService`), the phone's state tells when it is picked up and ends (`CallEndedReceiver`), and WhoHas keeps its own list (`core/OwnCalls.kt`, `call/CallRecorder.kt`). So it has the Calls tab, the notes after a call and the card while it rings, from the moment the person turns caller ID on. Needs Android 10; on Android 8 and 9 it is like contactsOnly.
+- **full** reads Android's call log instead, only for the person whose phone it is: also the calls from before, and whether a dialled call was answered. Google Play has to approve that permission (see below).
+- **contactsOnly** has no calls at all: two tabs, no caller ID and no after-call notifications.
 
-- **full** also reads the call log, only for the person whose phone it is: the Call log tab, caller ID and the after-call notifications.
-- **contactsOnly** never asks for the call log: no Call log tab, no caller ID and no after-call notifications. The way out if Google Play refuses the call log declaration (see below).
+In the first two, WhoHas also asks for Phone, so the note after a call comes at once, and offers a small card over the ringing screen ("display over other apps"). Each is the person's choice, asked when it is first useful.
 
 ## 1. Try it on the emulator with your laptop's backend
 
@@ -24,7 +25,7 @@ No Firebase needed. Sign-in uses `dev:` tokens instead of SMS.
 
 1. Start the API on your laptop as in the main README, section "Run the API on your laptop" (it uses `AUTH_MODE=dev`).
 2. In `android/gradle.properties`, set `foundwith.devSignIn=true`. Leave `foundwith.apiUrl=http://10.0.2.2:8080`: that address is your laptop as seen from the emulator.
-3. Open the `android` folder in Android Studio (Meerkat or newer; the build uses Android Gradle plugin 8.9.1), pick the **fullDebug** build variant, and run it on an emulator with Android 8 or newer. Make a call to or from the emulator (the Extended controls, Phone) to see an after-call notification.
+3. Open the `android` folder in Android Studio (Meerkat or newer; the build uses Android Gradle plugin 8.9.1), pick the **callerIdDebug** build variant, and run it on an emulator with Android 10 or newer. Make a call to or from the emulator (the Extended controls, Phone) to see an after-call notification.
 4. Enter any mobile number. No SMS is sent; you're signed in as that number.
 
 To get cards, sign in as two or three numbers that have each other saved. The emulator's Contacts app is the quickest way to add them. Use different emulators, or sign out in Settings between accounts.
@@ -56,7 +57,7 @@ Without `google-services.json` the app still builds, but SMS sign-in and push ar
 
 ## 3. Build on GitHub instead
 
-`.github/workflows/android.yml` runs on every push that touches `android/`. It runs the unit tests, builds both debug APKs, and keeps them for 14 days: open the run in the **Actions** tab and download **found-with-debug-apks**.
+`.github/workflows/android.yml` runs on every push that touches `android/`. It runs the unit tests, builds the debug APKs, and keeps them for 14 days: open the run in the **Actions** tab and download **found-with-debug-apks**.
 
 Optional settings, under the repository's Settings, Secrets and variables, Actions:
 
@@ -77,19 +78,22 @@ The app targets Android 16 (API 36), which Google Play requires for new apps and
    foundwith.versionCode=1        # raise by 1 for every upload; Play rejects a repeat
    foundwith.versionName=1.0.0
    ```
-2. In Android Studio, choose Build, **Generate Signed App Bundle**, variant **contactsOnlyRelease**, and create an upload key. Keep the key and its passwords out of the repository.
+2. In Android Studio, choose Build, **Generate Signed App Bundle**, variant **callerIdRelease**, and create an upload key. Keep the key and its passwords out of the repository.
 3. Upload the bundle in Play Console. Turn on Play App Signing, then copy Play's **app signing key** SHA-1 and SHA-256 (on Play Console's App integrity page) into Firebase. Play re-signs the app, so without this SMS sign-in fails for people who install from Play.
 4. Fill in the Play Console forms:
-   - **Data safety:** collected, not shared: phone number, name (optional), contacts (numbers only; the names they're saved under stay on the phone) and call history (numbers only). Searches and numbers checked after a call are kept with their time (In-app search history). People blocked or reported, and numbers told about WhoHas, are kept too (Other actions). A push token (Device or other IDs) is kept for wake-ups, and the phone's brand and Android version are sent with daily counts of calls checked (Diagnostics; no numbers). Data is encrypted in transit and users can delete it. The privacy policy (`/privacy` on the API) says the same.
+   - **Data safety:** collected, not shared: phone number, name (optional), contacts (numbers only; the names they're saved under stay on the phone) and the numbers of calls (Google's form has no line of its own for that: Contacts covers "call history"). Searches and numbers checked after a call are kept with their time (In-app search history). People blocked or reported, and numbers told about WhoHas, are kept too (Other actions). A push token (Device or other IDs) is kept for wake-ups, and the phone's brand and Android version are sent with daily counts of calls checked (Diagnostics; no numbers). Data is encrypted in transit and users can delete it. The privacy policy (`/privacy` on the API) says the same.
    - **Privacy policy:** the same address as `foundwith.privacyUrl`.
    - **Account deletion:** Play asks for a web page where people can delete their account without the app: `https://<api>/delete`.
-   - **App access:** give Play's reviewers one of your `test_phone_numbers` and its code, so they can sign in without an SMS.
-5. **Call log.** Play lets an app read the call log only for approved uses, through the Permissions Declaration form: here "Caller ID, spam detection, and/or spam blocking". The form needs a video that shows Android's call log question, and steps that lead to it; leaving that out got 1.0.249 rejected on 23 Dec 2026. Play's list of uses that are not allowed includes a social graph, invites and sorting contacts, so the call log is never used for those. If Play refuses, submit **contactsOnly**.
+   - **App access:** give Play's reviewers the test number in `REVIEW_NUMBER` and its code, so they can sign in without an SMS. The server gives that account sample people to find; sign in with it once before you send the app to review.
+   - **Category:** Communication. In the Social category Google also wants the child safety standards declaration.
+5. **Call log: only for `full`.** `callerId` has no such permission, so Play Console shows no form for it. But every active release counts: replace the old releases with the call log on every track, also testing tracks. Play lets an app read the call log only for approved uses, through the Permissions Declaration form: here "Caller ID, spam detection, and/or spam blocking". The form needs a video that shows Android's call log question, and steps that lead to it; leaving that out got 1.0.249 rejected on 23 Dec 2026. Play's list of uses that are not allowed includes a social graph, invites and sorting contacts, so the call log is never used for those. It is an exception Google grants only when there is no other way, and Android's own guide says a caller ID app no longer needs the call log since Android 10. So expect a no, and keep **callerId** on Play.
 6. Crashes and freezes from Play installs appear in Play Console under **Android vitals**, readable because the bundle carries R8's mapping file. No crash SDK is needed for launch.
 
 ## 5. After calls
 
-WhoHas learns about calls from the call log, the way Truecaller does on phones where it isn't the default app, in three ways; whichever comes first handles a call, once (`call/AfterCall.kt`):
+**callerId** learns about a call from Android itself: the number as it starts, then "picked up" and "ended". Without the Phone permission nobody says when a call ends, so it looks 40 seconds later whether the phone is still in use (`CallEndWorker`), and says "Call from", not whether it was missed.
+
+**full** learns about calls from the call log, the way Truecaller does on phones where it isn't the default app, in three ways; whichever comes first handles a call, once (`call/AfterCall.kt`):
 
 1. **The call-log trigger.** WorkManager wakes the app a few seconds after the call log changes. No extra permission.
 2. **When the app opens.** Every time.
@@ -118,17 +122,18 @@ Three notification channels, so people can quieten any of them in Android's sett
 
 ## 7. How sync works
 
-- **Full sync**: when the person taps Allow, then once a week. It sends every contact's number, never the name it's saved under, and the call log numbers (in **full**), and replaces what the server has. Call log numbers are only for the person's own cards.
-- **Changes**: seconds after contacts or the call log change, and in the daily background run, only what changed is sent. More than 500 changes, or a server request, means a full sync instead.
+- **Full sync**: when the person taps Allow, then once a week. It sends every contact's number, never the name it's saved under, and the numbers of the calls (not in **contactsOnly**), and replaces what the server has. Those are only for the person's own cards.
+- **Changes**: seconds after contacts or calls change, and in the daily background run, only what changed is sent. More than 500 changes, or a server request, means a full sync instead.
 - The app keeps a private map from the server's references to the phone's numbers and contact names, the cards, the last counts seen (for "3 more" in Updates) and blocked people, so Home opens instantly and works offline.
 - When the server answers 429 or 503, background sync waits as long as `Retry-After` says. Every request carries `X-App-Version`; a 426 shows "Update WhoHas".
 
 ## 8. What has been tested
 
 - `app/src/test/.../core` covers every rule the screens use: number parsing (3,020 numbers checked against the server's own parser), the sync diff with names, the card wording and labels, names and tags, the Ask order, every message, the after-call rules (sound, silent, none, quiet hours, repeats, catch-up), brand fixes, search input, change tracking and Updates. Run them with `./gradlew testFullDebugUnitTest`.
-- **Every push builds the app on GitHub** (`.github/workflows/android.yml`): both builds compile, the unit tests run, and lint reports no errors. The run's Summary step prints the test count and every lint warning.
+- **Every push builds the app on GitHub** (`.github/workflows/android.yml`): all three builds compile, the unit tests run, and lint reports no errors. The run's Summary step prints the test count and every lint warning.
 - **Phone tests** (`app/src/androidTest/PhoneJourneyTest.kt`, `.github/workflows/phone-tests.yml`) use the app end to end in Firebase Test Lab: sign in with a test number, allow, the Contacts tab, a number's card and its menu, search by name and by number, the Calls tab, a missed call from someone on WhoHas and its notification, every Settings page, sign out. On every app change they run on emulators for Android 8 to 16, a small phone, a tablet and the contacts-only build; weekly (and with `[phones]` in a commit message) on 14 real phones: Samsung Galaxy A10, A14, A16, Z Flip6 and Tab A9+, Xiaomi 14, OPPO A38, OPPO A79, realme C53, OnePlus Nord CE 3 Lite, Infinix Smart 8, moto g20, moto g30 and Pixel 8a (realme C11 and Tecno Spark Go were swapped out on 24 Nov 2026: Test Lab never had one free). Screenshots from each device are attached to the `test-screens` release; videos are in the Firebase console.
 - **Android's own questions** (`app/src/androidTest/AllowTest.kt`, the end of `.github/scripts/features.sh`): a fresh install with nothing allowed, contacts refused, the call log allowed, contacts turned on in Android's settings. Every other test allows everything first.
+- **The version for Google Play with real calls** (`app/src/androidTest/OwnCallsTest.kt`, `.github/scripts/own-calls.sh`): emulators with Android 11, 14 and 16, a fresh install, everything allowed on Android's own questions, then missed, answered and dialled calls and one from a contact, a call with WhoHas closed, one without the Phone permission, and caller ID taken away again.
 - **Not yet tried on real phones**: see SPEC section 9, item 4.
 
 ## 9. Where things are
@@ -143,6 +148,8 @@ Three notification channels, so people can quieten any of them in Android's sett
 | `data/LocalStore.kt` | Cards, number labels, the sync snapshot, change log and call state, in the app's private storage (excluded from backups) |
 | `data/Invites.kt` | Reading the invite code from the Play install, and redeeming it |
 | `call/AfterCall.kt`, `call/Notifier.kt` | The after-call engine and the notifications |
+| `call/CallRecorder.kt`, `core/OwnCalls.kt` | WhoHas's own list of calls, in the version without the call log permission |
+| `Features.kt` | What each of the three builds can do |
 | `push/MessagingService.kt` | Push messages: wake-ups, refreshes, the evening note |
 | `work/SyncWork.kt` | Background sync with WorkManager |
 | `ui/` | Every screen: Login, Home (tabs and search), CardScreen, Invite, Settings pages, PhoneFix, navigation |

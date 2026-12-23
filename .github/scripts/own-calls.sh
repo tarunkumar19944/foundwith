@@ -9,12 +9,13 @@ OUT=own-calls-out; mkdir -p "$OUT"
 APK=android/app/build/outputs/apk/callerId/debug/app-callerId-debug.apk
 TEST=android/app/build/outputs/apk/androidTest/callerId/debug/app-callerId-debug-androidTest.apk
 note() { echo "$1" | tee -a "$OUT/checks.txt"; }
-ok() { [ "$1" = 1 ] && echo ok || echo FAIL; }
+ok() { [ "${1:-0}" = 1 ] && echo ok || echo FAIL; }
 snap() { adb exec-out screencap -p > "$OUT/$1.png"; }
 screen() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null; }
-shows() { local i; for i in $(seq 1 "$2"); do screen | grep -qi -- "$1" && return 0; sleep 1; done; return 1; }
+# Within so many seconds (reading the screen takes a few by itself).
+shows() { local end=$((SECONDS+$2)); while [ $SECONDS -lt $end ]; do screen | grep -qi -- "$1" && return 0; sleep 1; done; return 1; }
 notes() { adb shell dumpsys notification --noredact 2>/dev/null | grep -oE "android.(title|text)=String \([^)]*\)"; }
-told() { local i; for i in $(seq 1 "$2"); do notes | grep -q -- "$1" && return 0; sleep 1; done; return 1; }
+told() { local end=$((SECONDS+$2)); while [ $SECONDS -lt $end ]; do notes | grep -q -- "$1" && return 0; sleep 0.5; done; return 1; }
 logs() { adb logcat -d -s FoundWithCalls FoundWithRing FoundWithAfterCall FoundWith FoundWithQuickSync AndroidRuntime >> "$OUT/logcat.txt"; adb logcat -d -b crash >> "$OUT/crash.txt"; adb logcat -c; }
 open_app() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 
@@ -58,11 +59,14 @@ if wait_for call-missed.ready 420; then
   wait_for call-answered.ready 120 && { adb emu gsm call 9000000068; rings; sleep 3; adb emu gsm accept 9000000068; sleep 8; adb emu gsm cancel 9000000068; sleep 3; done_with answered; }
   wait_for call-dialled.ready 120 && { adb shell am start -a android.intent.action.CALL -d tel:9000000072 >/dev/null; sleep 9; adb shell input keyevent KEYCODE_ENDCALL; adb emu gsm cancel 9000000072 >/dev/null 2>&1; sleep 3; done_with dialled; }
   wait_for call-contact.ready 120 && { adb emu gsm call 9000000067; rings; sleep 5; adb emu gsm cancel 9000000067; sleep 3; done_with contact; }
-else echo "::error::the set-up never got to the calls"; fi
+else SETUP=failed; fi
 wait $TEST_PID
-cat "$OUT/test.log" | tail -12
+tail -12 "$OUT/test.log"
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" >/dev/null 2>&1
 adb shell cat /sdcard/Android/data/$PKG/files/features.txt 2>/dev/null | tr -d '\r' | tee -a "$OUT/checks.txt"
+if [ "${SETUP:-}" = failed ]; then
+  logs; python3 .github/scripts/demo.py "$LIVE_JSON" clean; echo "::error::the set-up never got to the calls"; exit 1
+fi
 
 # ---- WhoHas closed: the usual case. Android wakes it for the call, nothing else runs.
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- The version for Google Play (24 Dec 2026): no READ_CALL_LOG. As the phone's caller ID app, WhoHas gets
          each call's number from Android as the call starts, and keeps its own list. -->
     <!-- Phone: only to know when a call is picked up and when it ends. WhoHas never listens to or records calls. -->
@@ -12,7 +12,8 @@
         <service
             android:name="app.foundwith.call.WhoHasScreeningService"
             android:permission="android.permission.BIND_SCREENING_SERVICE"
-            android:exported="true">
+            android:exported="true"
+            tools:targetApi="q">
             <intent-filter>
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>

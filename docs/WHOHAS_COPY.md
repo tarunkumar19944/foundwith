@@ -8,6 +8,8 @@ Approved by Y on 17 Nov 2026 (with the starting screens below). Replaces every s
 
 **Updated 23 Dec 2026 (version 250, for Google Play):** the words on both Allow cards, "has" means contacts only, a call log is only for its owner, nobody is sorted by calls, and people can be reported from their number's page.
 
+**Updated 24 Dec 2026 (the version for Google Play):** no call log permission. WhoHas is the phone's caller ID app instead, with its own list of calls. The words that differ are in one table, **The version for Google Play**, right after "The look". And in every version, people you know are the people in your contacts, never people who only called you.
+
 Updated the same night after talking it through: "has" instead of "saved", contacts before call-log people on a card, honest label text, the **Let them know who has their number** list (Share button), a **Share in group** button on the top line, counts that are always real, sign-in with a SIM in this phone only, charcoal and gold with Atkinson Hyperlegible Next, Updates that list everything found, three tabs (Updates, Contacts, Call log) with the call log's symbols, and Indian numbers only. The screens for all of this are on the WhoHas screens design canvas.
 
 ## The rules
@@ -26,7 +28,7 @@ Updated the same night after talking it through: "has" instead of "saved", conta
 |---|---|---|
 | Someone has a number in their contacts | **has this number** | found with, saved, holds |
 | Your number is in someone's contacts | **has your number** | saved you, saved your number |
-| Someone in your contacts or call log | **someone you know** | known person, your circle |
+| Someone in your contacts (24 Dec: a caller isn't) | **someone you know** | known person, your circle |
 | Using the app | **on WhoHas** | taking part, registered |
 | Name the owner typed in | **Their own name: Raju Sharma** | name they gave |
 | Name 3+ people have for a number | **5 people know it as "Raju Plumber"** | popular name, saved as **Off since 23 Nov 2026** (Google Play's contacts policy): not shown, and saved names are no longer sent. |
@@ -35,7 +37,7 @@ Updated the same night after talking it through: "has" instead of "saved", conta
 | 50+ people | **Highly popular** · often a business, or someone who calls a lot of people | viral, famous |
 | Telling one person | **Tell Ravi on WhatsApp** → Told | Share (that's for a group) |
 
-**No bare numbers in one-line summaries.** Someone you know only from your call log, with no WhoHas name, still counts ("You know 1 of them") and is listed on the card with their last call, but is never named as a number in "You know …" or "Known to …".
+**Only your contacts are people you know (24 Dec 2026).** Someone who only called you is counted, never named: Google Play doesn't allow the call log for working out who knows whom. (Until 23 Dec such a caller counted as known, and showed on the card with "In your call log · called you yesterday".) When their own number calls you, you still see the name they typed into WhoHas.
 
 **No "known as" names (23 Nov 2026).** Google Play's contacts policy doesn't allow showing names other people saved for a number without that person's say-so, so "People know it as …" is off, and the names saved in contacts stay on the phone. Names shown are the person's own WhoHas name ("Their own name") and the names in your own phone.
 
@@ -54,6 +56,31 @@ Font: **Atkinson Hyperlegible Next** (made so 1, l and I, and 0 and O, never loo
 **Every kind of number (Y, 23 Nov).** WhoHas matches every number in contacts and call logs: Indian mobiles and landlines, toll-free (1800, 1860), short and service numbers (121, 198, 56161), landlines saved without their STD code, and other countries' numbers written with + or 00 (+971 50 123 4567). Shown as "+91 98450 31207", "1800 425 1234", "121", "+971501234567". The first full number in a field counts ("tel:", "(home)", ",204" and a second number are ignored), and two numbers are never joined into one; a short number counts only when it is the field's one number, and USSD codes (*121#) never. Sign-in, Share, Tell and Let them know stay mobile-only (an SMS or WhatsApp must reach the number). (Was: Indian numbers only.)
 
 ---
+
+## The version for Google Play (24 Dec 2026)
+
+Google may refuse the call log permission, because Android gives a caller ID app each call's number without it. So this version (`callerId` in android/README.md) never asks for the call log, and the words "call log" are nowhere in it except in the delete dialog ("Your phone's own contacts and call log are not touched"). Everything not in this table is the same as below.
+
+| Where | Words |
+|---|---|
+| Tabs | **Calls · Contacts · Updates** |
+| Caller ID card, on the Calls tab | 📞 **Who has the numbers that call you?** · ↑ WhoHas sends the number of each call to its server to show who has it, also when the app is closed. It never hears your calls. · 🔒 Only you see this. Your calls never count for other people. · **Turn on caller ID** · Then choose WhoHas and tap Set as default. |
+| Then Android asks (Android's own words) | Set WhoHas as your default caller ID & spam app? · then: Allow WhoHas to make and manage phone calls? (so WhoHas knows when a call is picked up and ends) |
+| No calls yet | **No calls yet** · Calls from now on show here, with who has each number. |
+| Caller ID off, or refused twice | **Caller ID is off** · Open Settings › Caller ID & spam app › WhoHas. · **Open Settings** |
+| A call you made | **You called · 6:10 pm** (Android doesn't say whether it was picked up, so never "not answered", and no length) |
+| A call when Phone isn't allowed | **Call · 6:10 pm**, a little later, never "Missed call" |
+| Nothing allowed yet, Updates | **No updates yet** · Allow contacts or turn on caller ID first. Then changes show here. |
+| After three calls WhoHas had an answer for | See this on top of the ringing screen. Let WhoHas show over other apps. · **Set up** |
+| Settings | **Caller ID** · On / Off · If you turn off Contacts or caller ID in phone settings, WhoHas removes those numbers at the next sync. |
+| Settings › Notifications | **Card while it rings** · Needs one Android setting: display over other apps. · **Set up** |
+| Settings › Your data | **Numbers of your calls** |
+| Delete dialog | • Your contacts and the numbers of your calls |
+| After deleting | Your number, name, contacts and the numbers of your calls are gone from WhoHas. |
+| How WhoHas works | **1. You allow contacts and turn on caller ID.** WhoHas checks those numbers against other people's contacts. · **4. Your calls are only for you.** They show you who called. They never count for other people. |
+| Android 8 and 9 | No app can be the caller ID app there, so there is no Calls tab: the words of the contacts-only version |
+
+**For Google's reviewer.** The test account in Play Console finds five made-up people on the live server: Kiran, Meena, Arjun, Farhan and Ravi Sample. So it shows "5 people have your number", and searching 90000 00050 shows Ravi Sample's page with 4 people, Block and Report. Real people never see or count them.
 
 ## Starting screens and sign-in
 
@@ -214,8 +241,8 @@ Order on screen (22 Nov 2026): who it is, with a copy icon beside the number →
 | Today | Today: 3 more people · now a Popular number | **+3 today** |
 | Asking (not a contact) | Ask (per person) | No big button: a small **Ask** on each person in the card (WhatsApp, else SMS). |
 | Main action (contact not on WhoHas) | Ravi Kumar isn't on Found With yet · Invite | **Ravi Kumar isn't on WhoHas yet** · Their number is with 7 people on WhoHas. Let them know. (With nobody: Tell them about WhoHas, so you can ask each other about unknown callers.) · **Tell Ravi Kumar on WhatsApp** → Told (whole name, never the first word: "Dr." and "Plumber" don't stand alone) |
-| People you know | People you know who have it | No title: inside the count card, under "You know 3 of them" · favourites, then contacts A to Z, then people only in your call log · first 3, then See all |
-| Each person | Contact · In your call log | **In your contacts** · **In your call log · called you yesterday** / **you called on 12 Nov** (someone only in your call log shows their own WhoHas name, else their number; the last call helps you place them) |
+| People you know | People you know who have it | No title: inside the count card, under "You know 3 of them" · favourites, then contacts A to Z · first 3, then See all |
+| Each person | Contact · In your call log | **In your contacts** (until 23 Dec also people from your call log: **In your call log · called you yesterday**) |
 | Rest | Also have it. They aren't on your phone, so you see only how many. | +9 more people you don't know |
 | See all | See all 14 | See all 14 |
 | Menu | Share this number · Save to contacts · Block Ravi | Share number · Save to contacts (not in contacts) · **Block Ravi** · **Report Ravi** (both red, only for people on WhoHas) |
@@ -229,7 +256,7 @@ Order on screen (22 Nov 2026): who it is, with a copy icon beside the number →
 ### "What does this mean?" sheet
 
 > **12 people have this number.** It's in their contacts.
-> **You know 3 of them.** They're in your contacts or call log, so you see their names.
+> **You know 3 of them.** They're in your contacts, so you see their names.
 > **9 you don't know.** You only see how many.
 > **Not popular.** Fewer than 10 people have it.
 > **Popular.** 10 to 49 people have it. Often a business, or someone who calls a lot of people.
@@ -245,7 +272,7 @@ Opened in WhatsApp with the text typed in; the person sends it themselves.
 
 | Photo | Headline | Under the number | Text under the photo |
 |---|---|---|---|
-| Ask, any number not in your contacts | **Whose number is this?** | **Known to you and 4 more** (only you: Known to you). When they have it only in their call log: **You and 4 more have it** (only you: You have it too) | as below |
+| Ask, any number not in your contacts | **Whose number is this?** | **Known to you and 4 more** (only you: Known to you). **You and 4 more have it** (only you: You have it too) when WhoHas can't tell that it's in their contacts | as below |
 | Ask, the owner gave a name | **Do you know Raju Sharma?** | the same | as below |
 | Tell | **65 people have your number** (64 others and the sender) | **Known to Tarun and 64 more**; when the sender has no name: Known to 65 people | 65 people have your number. One is me. See which ones you know:<br>{link} (two people: 2 people have your number. One is me. See if you know the other:) |
 | Tell, nobody else has it | the picture from Share in group | | the "no one else" text below |
@@ -379,7 +406,7 @@ Not shown: names other people saved for the caller (Google Play's contacts polic
 | Terms of use (whohas-app.web.app/terms, 23 Nov) | Who can use WhoHas (18+, your own Indian number, one account) · What WhoHas shows, and its limits (names can be wrong; it doesn't confirm who anyone is) · What you agree not to do (others' contacts, harassment, stalking, spam, bulk lookups or bots, pretending, unlawful names or reports) · Names and reports · Your account · The service ("as is") · Responsibility · Law and courts (India; Bengaluru) · **Grievance officer** (IT Rules 2021): name, email, acknowledged within 24 hours, resolved within 15 days. Linked from the home page, the privacy page, Help and the welcome screen. |
 | Home page (whohas-app.web.app) | **WhoHas** · Unknown number calling? See which of your people have that number, so you can ask them who it is. People you know are shown by name; everyone else is a count. On Android. · Get it on Google Play · Privacy policy · Delete your account |
 | Invite page (whohas-app.web.app/i/CODE) | **Priya invited you to WhoHas** · See who has any number, even when someone unknown calls. · Get it on Google Play · (iPhone) WhoHas is on Android for now. · WhoHas never messages or calls anyone. |
-| Delete my account (whohas-app.web.app/delete) | **Delete your WhoHas account** · You don't need the app. Enter the mobile number you signed up with. We send a code to confirm it is yours. · Send code · **What is deleted:** your number, name, the contact and call log numbers WhoHas holds for you, blocked list and settings. Counts on other people's cards go down by one. What is kept after that, and for how long, is in the privacy policy. → **Enter the code** · **Delete my account** · This can't be undone. You can sign up again later with a fresh start. → **Your account is deleted** (or: No WhoHas account uses this number · use Remove your number). It deletes the account only; the number is not put on the remove list. |
+| Delete my account (whohas-app.web.app/delete) | **Delete your WhoHas account** · You don't need the app. Enter the mobile number you signed up with. We send a code to confirm it is yours. · Send code · **What is deleted:** your number, name, the numbers from your contacts and calls that WhoHas holds for you, blocked list and settings. Counts on other people's cards go down by one. What is kept after that, and for how long, is in the privacy policy. → **Enter the code** · **Delete my account** · This can't be undone. You can sign up again later with a fresh start. → **Your account is deleted** (or: No WhoHas account uses this number · use Remove your number). It deletes the account only; the number is not put on the remove list. |
 | Remove-my-number page | **Remove your number from WhoHas** · Works even if you don't use the app. People on WhoHas won't see who has your number. · Send code · … · **Done. Your number is removed.** · People on WhoHas won't see who has it. |
 
 ## Still to decide

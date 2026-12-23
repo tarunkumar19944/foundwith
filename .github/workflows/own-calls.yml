@@ -4,6 +4,10 @@ name: Own calls
 
 on:
   workflow_dispatch:
+    inputs:
+      api:
+        description: "Only these Android versions, like 34 or 30, 36 (empty for all)"
+        default: ""
   push:
     branches: [main]
     paths:
@@ -36,7 +40,7 @@ jobs:
       fail-fast: false
       max-parallel: 1          # one account: one phone at a time
       matrix:
-        api: [34, 30, 36]
+        api: ${{ fromJSON(inputs.api && format('[{0}]', inputs.api) || '[34, 30, 36]') }}
     steps:
       - uses: actions/checkout@v5
 
