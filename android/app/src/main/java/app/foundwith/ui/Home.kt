@@ -1218,7 +1218,7 @@ internal fun CallRow(state: AppState, call: CallEvent, mark: UpdateItem?, onNumb
             trailing = if (!state.isSaved(e164) && !blocked) { { TruecallerPill(e164) } } else null,
             onClick = { onNumber(e164) },
             e164 = e164,
-            tag = rowTag(state.cardFor(e164)?.total ?: if (state.isSaved(e164)) 0 else null, state.cardFor(e164)?.totalIsLowerBound == true),
+            tag = if (state.waitingFor(e164)) null else rowTag(state.cardFor(e164)?.total ?: if (state.isSaved(e164)) 0 else null, state.cardFor(e164)?.totalIsLowerBound == true),
         )
     }
 }
@@ -1284,7 +1284,7 @@ internal fun ContactRow(state: AppState, contact: SavedNumber, mark: UpdateItem?
             isNew = mark != null,
             onClick = { onNumber(e164) },
             e164 = e164,
-            tag = rowTag(state.cardFor(e164)?.total ?: if (state.isSaved(e164)) 0 else null, state.cardFor(e164)?.totalIsLowerBound == true),
+            tag = if (state.waitingFor(e164)) null else rowTag(state.cardFor(e164)?.total ?: if (state.isSaved(e164)) 0 else null, state.cardFor(e164)?.totalIsLowerBound == true),
         )
     }
 }

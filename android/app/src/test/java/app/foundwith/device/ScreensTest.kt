@@ -183,6 +183,7 @@ class ScreensTest {
             for (contact in state.contacts) ContactRow(state, contact, null) {}
         }
         compose.onAllNodesWithText("Checking…").assertCountEquals(2)
+        compose.onAllNodesWithText("Not popular").assertCountEquals(0)           // nothing is known yet
         compose.onAllNodesWithText("No one on WhoHas has this number").assertCountEquals(1)
     }
 
