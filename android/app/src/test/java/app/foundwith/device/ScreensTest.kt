@@ -394,7 +394,7 @@ class ScreensTest {
             )),
             index = NumberIndex(byRef = refs.entries.associate { it.value to NumberLabel(it.key) }, refByE164 = refs),
             contacts = listOf(SavedNumber("98450 11111", "Raju Plumber")),
-            calls = listOf(CallEvent(1, "7760934418", CallType.MISSED, at), CallEvent(2, "7760934418", CallType.ANSWERED, at, 754),
+            calls = listOf(CallEvent(1, "7760934418", CallType.MISSED, at), CallEvent(2, "7760934418", CallType.ANSWERED, at, duration = 754),
                 CallEvent(3, "7760934418", CallType.OUTGOING, at), CallEvent(4, "9845011111", CallType.MISSED, at)),
             loaded = true,
         )
