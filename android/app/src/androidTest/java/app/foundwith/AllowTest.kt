@@ -77,7 +77,8 @@ class AllowTest {
 
         tap(By.text("Contacts"))
         check("k6 the Contacts tab has the same card, with what is sent",
-            wait(By.text("Allow contacts"), 10_000) && has(By.text(DataNotice.CONTACTS_SENT)))
+            // Waited for too: right after the tab opened, the button was there a moment before the words (24 Dec 2026).
+            wait(By.text("Allow contacts"), 10_000) && wait(By.text(DataNotice.CONTACTS_SENT), 5_000))
         shot("allow-a6-contacts-tab")
         tap(By.text("Allow contacts"))
         check("k6 Android asks for contacts again", asks("contacts"))
