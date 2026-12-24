@@ -384,7 +384,7 @@ class ScreensTest {
      */
     @Test
     fun theTimeOfACallIsNeverCut() {
-        val at = java.time.LocalDateTime.now().withHour(10).withMinute(42).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val at = java.time.LocalDate.now(app.foundwith.ui.IST).atTime(10, 42).atZone(app.foundwith.ui.IST).toInstant().toEpochMilli()
         val stranger = "+917760934418"; val contact = "+919845011111"
         val refs = mapOf(stranger to "r1", contact to "r2")
         val state = AppState(
