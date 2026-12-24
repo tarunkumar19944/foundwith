@@ -124,16 +124,17 @@ jobs:
           # notification check fails (Android 8, 3 Dec 2026). Wait for it to finish, up to 45 minutes.
           # A feature run still at its own "Wait for phone-test runs" step isn't using the caller yet and
           # waits for this run: don't wait for it, or each waits for the other (3 Dec 2026).
+          # The calls test (own-calls) does the same with that account since 24 Dec 2026.
           for i in $(seq 1 90); do
             busy=0
-            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/features.yml/runs?status=in_progress" \
-                -q ".workflow_runs[].id" 2>/dev/null); do
+            for id in $(for w in features own-calls; do gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$w.yml/runs?status=in_progress" \
+                -q ".workflow_runs[].id" 2>/dev/null; done); do
               waiting=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
                 -q '[.jobs[].steps[] | select(.name == "Wait for phone-test runs" and .status == "in_progress")] | length' 2>/dev/null || echo 0)
               [ "${waiting:-0}" = "0" ] && busy=$((busy + 1))
             done
             [ "$busy" = "0" ] && break
-            echo "Waiting for the feature test to finish ($i)"; sleep 30
+            echo "Waiting for the feature test or the calls test to finish ($i)"; sleep 30
           done
           # Runs go side by side: the phones' shared account starts afresh only when no other
           # phone-test run is using it, or that run's phones would fail (23 Nov 2026).
