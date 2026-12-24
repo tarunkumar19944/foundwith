@@ -4,6 +4,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.filled.Star
 import app.foundwith.data.InviteInfo
@@ -398,15 +400,20 @@ class ScreensTest {
                 CallEvent(3, "7760934418", CallType.OUTGOING, at), CallEvent(4, "9845011111", CallType.MISSED, at)),
             loaded = true,
         )
-        shot("20-call-rows") { for (call in state.calls) CallRow(state, call, null) {} }
-        val lines = compose.onAllNodesWithText("10:42 am", substring = true, useUnmergedTree = true).fetchSemanticsNodes()
-        assertEquals(4, lines.size)
-        for (line in lines) {
+        shot("20-call-rows") {
+            for (call in state.calls) CallRow(state, call, null) {}
+            // Cut on purpose, so the check below is known to see a cut line.
+            Text("A line that is cut on purpose", Modifier.width(80.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        /** Whether each line with [part] in it is drawn with nothing left out. */
+        fun whole(part: String): List<Boolean> = compose.onAllNodesWithText(part, substring = true, useUnmergedTree = true).fetchSemanticsNodes().map { line ->
             val drawn = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             line.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(drawn)
-            val text = drawn.single()
-            assertTrue("cut: ${text.layoutInput.text}", !text.hasVisualOverflow && (0 until text.lineCount).none { text.isLineEllipsized(it) })
+            drawn.single().let { text -> !text.multiParagraph.didExceedMaxLines && (0 until text.lineCount).none { text.isLineEllipsized(it) } }
         }
+        assertEquals(listOf(false), whole("cut on purpose"))
+        assertEquals(List(4) { true }, whole("10:42\u00A0am"))
+        assertEquals(List(1) { true }, whole("12\u00A0min"))
         // The level is there on each of them, whole too.
         compose.onAllNodesWithText("Not popular", useUnmergedTree = true).assertCountEquals(3)
         compose.onAllNodesWithText("Popular", useUnmergedTree = true).assertCountEquals(1)

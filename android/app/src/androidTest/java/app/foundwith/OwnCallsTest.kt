@@ -85,7 +85,7 @@ class OwnCallsTest {
         shot("own-5-missed")
 
         call("answered")
-        check("o6 an answered call shows with its length", wait(By.text(Pattern.compile("(?s)Received · .* · \\d+ sec")), 60_000) && has(By.text(any("90000 00068"))))
+        check("o6 an answered call shows with its length", wait(By.text(Pattern.compile("(?s)Received · .* · \\d+[ \u00A0]sec")), 60_000) && has(By.text(any("90000 00068"))))
         shot("own-6-answered")
 
         call("dialled")

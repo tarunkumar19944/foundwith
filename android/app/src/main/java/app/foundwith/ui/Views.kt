@@ -153,6 +153,11 @@ fun callLine(call: CallEvent, now: Long = System.currentTimeMillis(), withDay: B
     return "${callKind(call)} · $at" + (talked?.let { " · ${durationText(it)}" } ?: "")
 }
 
+private val UNIT_AFTER_NUMBER = Regex("(?<=\\d) (?=(am|pm|sec|min|hr)\\b)")
+
+/** "10:42 am" and "12 min" stay together where a line breaks: the space in them becomes one that doesn't break. */
+fun timesTogether(line: String): String = line.replace(UNIT_AFTER_NUMBER, "\u00A0")
+
 /** The heading over a day of calls: "Today", "Yesterday", "Fri", "12 Nov". */
 fun dayHeading(at: Long, now: Long = System.currentTimeMillis()): String {
     val day = Instant.ofEpochMilli(at).atZone(IST).toLocalDate()

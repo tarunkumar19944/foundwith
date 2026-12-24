@@ -437,19 +437,20 @@ fun InfoRow(
         LevelRing(tag) { leading() }
         Spacer(Modifier.width(12.dp))
         val big = bigText()
+        val small = sub?.let(::timesTogether)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             NameText(name)
             if (big) {
                 // Large text: the small line, the tag, the line and the button each get the full width.
-                if (sub != null) Text(sub, style = MaterialTheme.typography.labelMedium, color = subColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (small != null) Text(small, style = MaterialTheme.typography.labelMedium, color = subColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (tag != null) LevelWord(tag)
                 if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = lineColor, fontWeight = FontWeight.SemiBold,
                     maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (trailing != null) Box(Modifier.padding(top = 4.dp)) { trailing() }
             }
             // The small line under the name, with the Popular / Highly popular tag after it (as designed).
-            if (!big && sub != null && tag != null) SubAndTag(sub, subColor, tag)
-            else if (!big && sub != null) Text(sub, style = MaterialTheme.typography.labelMedium, color = subColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!big && small != null && tag != null) SubAndTag(small, subColor, tag)
+            else if (!big && small != null) Text(small, style = MaterialTheme.typography.labelMedium, color = subColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
             else if (!big && tag != null) LevelWord(tag)
             if (!big && line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = lineColor, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
