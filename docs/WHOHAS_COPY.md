@@ -80,7 +80,7 @@ Google may refuse the call log permission, because Android gives a caller ID app
 | How WhoHas works | **1. You allow contacts and turn on caller ID.** WhoHas checks those numbers against other people's contacts. · **4. Your calls are only for you.** They show you who called. They never count for other people. |
 | Android 8 and 9 | No app can be the caller ID app there, so there is no Calls tab: the words of the contacts-only version |
 
-**For Google's reviewer.** The test account in Play Console finds five made-up people on the live server: Kiran, Meena, Arjun, Farhan and Ravi Sample. So it shows "5 people have your number", and searching 90000 00050 shows Ravi Sample's page with 4 people, Block and Report. Real people never see or count them.
+**For Google's reviewer.** The test account in Play Console finds five made-up people on the live server: Kiran, Meena, Arjun, Farhan and Ravi Sample. So at least 5 people have its number (other test accounts can add a few), and searching 90000 00050 shows Ravi Sample's page with 4 people, Block and Report. Real people never see or count them.
 
 ## Starting screens and sign-in
 
@@ -188,6 +188,7 @@ Every call under its day (Today, Yesterday, Friday, 12 Nov), each with the phone
 | Phone with arrow out, grey | You called · not answered · 7:30 pm |
 | Phone with a slash, red | Rejected · 8:02 am |
 | Second line | Known to Priya and 2 more · 3 people have it · No one on WhoHas has this number |
+| A line that doesn't fit beside the Truecaller button (Y, 24 Dec) | The level goes under it, so the time is never cut: Missed call · 10:42 am, and under it **Not popular** |
 | Truecaller (Y, 24 Nov) | A small grey **⌕ Truecaller** button on the right of rows whose number isn't in your contacts (Call log and Updates): copies the number and opens Truecaller on it. Not on contacts or blocked numbers. |
 | Hidden number | Private number · Can't check hidden numbers |
 | Another country's number | +971501234567 · checked like any number (23 Nov) |

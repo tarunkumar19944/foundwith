@@ -6,6 +6,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import app.foundwith.ui.Wordmark
 import androidx.compose.ui.unit.sp
+import androidx.core.view.SoftwareKeyboardControllerCompat
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
@@ -27,7 +28,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,6 +95,17 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
         }
     }
 
+    // When the code is right at once, the code page's keyboard can still be on its way: it came up over Home and hid
+    // the Allow contacts button (24 Dec 2026, Android 13). Left alone once the person taps the search box.
+    val view = LocalView.current
+    var signedIn by remember { mutableIntStateOf(0) }
+    LaunchedEffect(signedIn) {
+        if (signedIn > 0) repeat(8) {
+            if (!view.onCheckIsTextEditor()) SoftwareKeyboardControllerCompat(view).hide()
+            delay(250)
+        }
+    }
+
     // From the signed-out and suspended screens, sign-in opens only once the app's screens are back:
     // while those screens cover everything the navigation isn't there, and the move got lost, leaving
     // Home with no account (30 Nov 2026 emulator test).
@@ -117,7 +131,7 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
     ) {
         NavHost(navController = nav, startDestination = start, modifier = Modifier.widthIn(max = 640.dp).fillMaxSize()) {
             composable(Routes.LOGIN) {
-                LoginScreen(graph, onDone = { nav.startOver(Routes.HOME) })
+                LoginScreen(graph, onDone = { signedIn++; nav.startOver(Routes.HOME) })
             }
             composable(Routes.HOME) {
                 // Until the saved data is read: never a first-time Home that then changes, and never an

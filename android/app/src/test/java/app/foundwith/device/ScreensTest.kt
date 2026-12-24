@@ -1,5 +1,7 @@
 package app.foundwith.device
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -374,6 +376,40 @@ class ScreensTest {
         for (line in listOf(DataNotice.CONTACTS_SENT, DataNotice.CALLS_SENT)) assertTrue(line, "to its server" in line && "also when the app is closed" in line)
         compose.onNodeWithText("Allow contacts").assertExists()
         compose.onNodeWithText("Allow call log").assertExists()
+    }
+
+    /**
+     * A call's time is never cut (Y, 24 Dec 2026). Beside the Truecaller button "Missed call · 10:42 am · Not popular"
+     * doesn't fit on one line of an ordinary phone: the level goes under it, and nothing is left out.
+     */
+    @Test
+    fun theTimeOfACallIsNeverCut() {
+        val at = java.time.LocalDateTime.now().withHour(10).withMinute(42).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val stranger = "+917760934418"; val contact = "+919845011111"
+        val refs = mapOf(stranger to "r1", contact to "r2")
+        val state = AppState(
+            cards = CachedCards(savedAt = at, totalCards = 2, mine = Card("me", total = 4), cards = listOf(
+                Card("r1", inCallLog = true, total = 4, known = listOf(Holder("h1", "Kiran Sir", known = true), Holder("h2", "Meena", known = true)), knownCount = 2),
+                Card("r2", inContacts = true, total = 14, known = listOf(Holder("h1", "Kiran Sir", known = true)), knownCount = 1),
+            )),
+            index = NumberIndex(byRef = refs.entries.associate { it.value to NumberLabel(it.key) }, refByE164 = refs),
+            contacts = listOf(SavedNumber("98450 11111", "Raju Plumber")),
+            calls = listOf(CallEvent(1, "7760934418", CallType.MISSED, at), CallEvent(2, "7760934418", CallType.ANSWERED, at, 754),
+                CallEvent(3, "7760934418", CallType.OUTGOING, at), CallEvent(4, "9845011111", CallType.MISSED, at)),
+            loaded = true,
+        )
+        shot("20-call-rows") { for (call in state.calls) CallRow(state, call, null) {} }
+        val lines = compose.onAllNodesWithText("10:42 am", substring = true, useUnmergedTree = true).fetchSemanticsNodes()
+        assertEquals(4, lines.size)
+        for (line in lines) {
+            val drawn = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            line.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(drawn)
+            val text = drawn.single()
+            assertTrue("cut: ${text.layoutInput.text}", !text.hasVisualOverflow && (0 until text.lineCount).none { text.isLineEllipsized(it) })
+        }
+        // The level is there on each of them, whole too.
+        compose.onAllNodesWithText("Not popular", useUnmergedTree = true).assertCountEquals(3)
+        compose.onAllNodesWithText("Popular", useUnmergedTree = true).assertCountEquals(1)
     }
 
     /**

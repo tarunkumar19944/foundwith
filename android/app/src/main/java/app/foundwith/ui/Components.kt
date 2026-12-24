@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -446,12 +448,9 @@ fun InfoRow(
                 if (trailing != null) Box(Modifier.padding(top = 4.dp)) { trailing() }
             }
             // The small line under the name, with the Popular / Highly popular tag after it (as designed).
-            if (!big && (sub != null || tag != null)) Row(verticalAlignment = Alignment.CenterVertically) {
-                if (sub != null) Text(sub, style = MaterialTheme.typography.labelMedium, color = subColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false))
-                if (sub != null && tag != null) Text(" · ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (tag != null) LevelWord(tag)
-            }
+            if (!big && sub != null && tag != null) SubAndTag(sub, subColor, tag)
+            else if (!big && sub != null) Text(sub, style = MaterialTheme.typography.labelMedium, color = subColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            else if (!big && tag != null) LevelWord(tag)
             if (!big && line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = lineColor, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -462,6 +461,35 @@ fun InfoRow(
         if (!big && trailing != null) {
             Spacer(Modifier.width(8.dp))
             trailing()
+        }
+    }
+}
+
+/**
+ * "Missed call · 10:42 am · Not popular" on one line; where that doesn't fit, beside the Truecaller button, the tag
+ * goes under it, and a longer line ("You called · not answered · 10:42 am") takes a second one. The call's time used
+ * to be cut there: "Missed call · 10:4… · Not popular" (Y, 24 Dec 2026).
+ */
+@Composable
+private fun SubAndTag(sub: String, subColor: Color, tag: app.foundwith.core.Level) {
+    val small = MaterialTheme.typography.labelMedium
+    Layout(content = {
+        Text(sub, style = small, color = subColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(" · ", style = small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LevelWord(tag)
+    }) { parts, constraints ->
+        val oneLine = parts.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } <= constraints.maxWidth
+        val (line, dot, word) = parts.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        if (oneLine) {
+            val height = maxOf(line.height, dot.height, word.height)
+            layout(line.width + dot.width + word.width, height) {
+                line.placeRelative(0, (height - line.height) / 2)
+                dot.placeRelative(line.width, (height - dot.height) / 2)
+                word.placeRelative(line.width + dot.width, (height - word.height) / 2)
+            }
+        } else layout(maxOf(line.width, word.width), line.height + word.height) {
+            line.placeRelative(0, 0)
+            word.placeRelative(0, line.height)
         }
     }
 }

@@ -50,6 +50,10 @@ class OwnCallsTest {
     @Test
     fun a_setUpAndCalls() {
         signIn()
+        // The code page's keyboard came up over Home once and stayed (24 Dec 2026, Android 13).
+        Thread.sleep(3_000)
+        check("o0 after signing in no keyboard covers the page", !keyboardOpen())
+        shot("own-0-signed-in")
         tap(By.text("Allow contacts"), 90_000)
         assertTrue("Android didn't ask for contacts", wait(ALLOW, 15_000))
         allow()
@@ -160,7 +164,7 @@ class OwnCallsTest {
         tap(By.text("Send code"))
         assertTrue("no box for the code", wait(By.text("Enter the code"), 90_000))
         type(args.getString("fwCode")!!)
-        assertTrue("no Allow contacts card", wait(By.text("Allow contacts"), 90_000))
+        assertTrue("no Allow contacts card", wait(By.text("See who has each number"), 90_000))
     }
 
     /** Into the box a person can type in: the "+91" beside the number is a box too, but switched off. */
@@ -191,6 +195,8 @@ class OwnCallsTest {
         device.waitForIdle()
         Thread.sleep(700)
     }
+
+    private fun keyboardOpen() = "mInputShown=true" in device.executeShellCommand("dumpsys input_method")
 
     /** How many finished calls WhoHas has with this contact. */
     private fun callsWith(name: String): Int = kotlinx.coroutines.runBlocking {

@@ -76,7 +76,8 @@ else SETUP=failed; fi
 wait $TEST_PID
 tail -12 "$OUT/test.log"
 adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens" 2>&1 | tail -1
-adb shell cat /sdcard/Android/data/$PKG/files/features.txt 2>/dev/null | tr -d '\r' | tee -a "$OUT/checks.txt"
+# From the log: on Android 11 the test's own file can't be read from here.
+adb logcat -d -s FoundWithFeatures:I | sed -n 's/.*FoundWithFeatures: //p' | tr -d '\r' | tee -a "$OUT/checks.txt"
 if [ "${SETUP:-}" = failed ]; then
   logs; python3 .github/scripts/demo.py "$LIVE_JSON" clean; echo "::error::the set-up never got to the calls"; exit 1
 fi
