@@ -4,6 +4,8 @@ Version 1.0.258 · package com.foundinn.paladres · 28 December 2026
 
 ### [Download the app file: whohas-caller-id.aab](https://github.com/tarunkumar19944/foundwith/releases/download/play-build/whohas-caller-id.aab)
 
+### [Download everything as one zip: WhoHas-for-Google-Play.zip](https://github.com/tarunkumar19944/foundwith/releases/download/play-build/WhoHas-for-Google-Play.zip)
+
 It doesn't ask for the call log, so there is no call log form and no video. On 23 December 2026 Google rejected the version that reads the call log. The mapping file is already inside the app file.
 
 You don't need to send anything back to us. Fill the forms from this page, upload the file and send it for review. The live server is ready for Google's reviewer.

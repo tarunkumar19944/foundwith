@@ -1,0 +1,17 @@
+WhoHas 1.0.258 for Google Play, package com.foundinn.paladres. 28 December 2026.
+
+Start with "WhoHas Google Play upload guide.pdf". It has every step, text and form answer.
+The same as a web page, easier to copy from:
+https://github.com/tarunkumar19944/foundwith/blob/main/infra/play/README.md
+
+whohas-caller-id.aab    The file for Google Play. It does not ask for the call log.
+                        Its mapping file is already inside it.
+pictures/               Icon, feature graphic and five screenshots, in their order.
+
+It takes the place of the old app, Foundinn, on the same listing.
+
+The app file is signed with the WhoHas upload key you already have. If Play Console refuses
+it, ask for an upload key reset (App integrity), or build it with your own upload key:
+the web page says how, under "Build it yourself".
+
+Do not upload the "full" version. It reads the call log, and Google rejected that on 23 December.
