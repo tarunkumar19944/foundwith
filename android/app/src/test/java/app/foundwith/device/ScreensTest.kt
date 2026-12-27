@@ -369,15 +369,27 @@ class ScreensTest {
     fun allowCardsSayWhatIsSentAndWhoSeesIt() {
         // Google Play's prominent disclosure, in the words Y approved (23 Dec 2026): on the card itself, above
         // the button that brings up Android's question, for contacts and for the call log.
+        var later = 0
         shot("10-allow-notice") {
-            AllowCard(onAllow = {}, onHowItWorks = {})
+            AllowCard(onAllow = {}, onHowItWorks = {}, onNotNow = { later++ })
             AllowCallLogCard(onAllow = {})
         }
+        // A way to say no, beside the way to say yes (Google's advice, 28 Dec 2026).
+        compose.onNodeWithText("Not now").performClick()
+        assertEquals(1, later)
         for (line in listOf(DataNotice.CONTACTS_SENT, DataNotice.CONTACTS_SEEN, DataNotice.CALLS_SENT, DataNotice.CALLS_SEEN))
             compose.onNodeWithText(line).assertExists()
         for (line in listOf(DataNotice.CONTACTS_SENT, DataNotice.CALLS_SENT)) assertTrue(line, "to its server" in line && "also when the app is closed" in line)
         compose.onNodeWithText("Allow contacts").assertExists()
         compose.onNodeWithText("Allow call log").assertExists()
+    }
+
+    /** On the Contacts tab the same card has no "Not now": the other tabs are open beside it. */
+    @Test
+    fun theCardOnTheContactsTabHasOnlyAllow() {
+        shot("10-allow-contacts-tab") { AllowCard(onAllow = {}, onHowItWorks = {}) }
+        compose.onNodeWithText("Allow contacts").assertExists()
+        compose.onAllNodesWithText("Not now").assertCountEquals(0)
     }
 
     /**

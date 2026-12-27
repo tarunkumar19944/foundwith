@@ -258,6 +258,11 @@ class LocalStore(context: Context) {
         get() = prefs.getBoolean("name_asked", false)
         set(value) { prefs.edit().putBoolean("name_asked", value).apply() }
 
+    /** "Not now" on the first Allow contacts card (28 Dec 2026): the tabs open, and the card waits on the Contacts tab. */
+    var contactsLater: Boolean
+        get() = prefs.getBoolean("contacts_later", false)
+        set(value) { prefs.edit().putBoolean("contacts_later", value).apply() }
+
     /** How many times Android's permission question was answered "no": after two, Android stops asking. */
     fun denials(permission: String): Int = prefs.getInt("denied_$permission", 0)
     fun addDenial(permission: String) = prefs.edit().putInt("denied_$permission", denials(permission) + 1).apply()

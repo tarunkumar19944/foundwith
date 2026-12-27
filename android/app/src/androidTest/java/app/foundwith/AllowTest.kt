@@ -57,6 +57,7 @@ class AllowTest {
         check("k1 after sign-in the Allow contacts card shows", card)
         check("k1 the card says what is sent, also with the app closed", has(By.text(DataNotice.CONTACTS_SENT)))
         check("k1 the card says what others see", has(By.text(DataNotice.CONTACTS_SEEN)))
+        check("k1 the card has a way to say no", has(By.text("Not now")))
 
         tap(By.text("Allow contacts"))
         check("k2 Android asks for contacts", asks("contacts"))
@@ -119,6 +120,27 @@ class AllowTest {
         context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         check("k9 turned on there: WhoHas goes on by itself and the contacts show", wait(By.textContains("FWTest75"), 90_000))
         shot("allow-b3-goes-on")
+    }
+
+    /** "Not now" (28 Dec 2026): the tabs open without Android asking anything, also after a restart; contacts can still be allowed. */
+    @Test
+    fun c_notNow() {
+        signIn()
+        assertTrue("no Allow contacts card", wait(By.text("Allow contacts"), 90_000))
+        tap(By.text("Not now"))
+        check("l1 after Not now the tabs open, with the call log card", wait(By.text("Allow call log"), 15_000) && has(By.text("Updates")))
+        check("l1 and Android asked nothing", !has(By.pkg("com.android.permissioncontroller")) && !has(By.pkg("com.google.android.permissioncontroller")))
+        shot("allow-c1-not-now")
+        openApp()
+        check("l2 started again, the tabs are open", wait(By.text("Allow call log"), 30_000) && !has(By.text("Not now")))
+        tap(By.text("Contacts"))
+        check("l3 the Contacts tab has the card, without Not now",
+            wait(By.text("Allow contacts"), 10_000) && wait(By.text(DataNotice.CONTACTS_SENT), 5_000) && !has(By.text("Not now")))
+        shot("allow-c2-contacts-tab")
+        tap(By.text("Allow contacts"))
+        check("l3 Android asks for contacts", asks("contacts"))
+        tap(ALLOW)
+        check("l3 the contacts show", wait(By.textContains("FWTest75"), 60_000))
     }
 
     // ------------------------------------------------------------------ the video for Google's review

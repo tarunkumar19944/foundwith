@@ -168,8 +168,9 @@ fun HomeScreen(
     // Contacts refused, or Call log picked in Settings before anything was allowed (23 Dec 2026): the tabs
     // open anyway, and each asks for what it needs. Home used to stay on the Allow contacts card, so the
     // call log question could never be reached, which is what Google Play's review complained about.
+    // "Not now" on that card (28 Dec 2026) opens them too, and stays answered: it doesn't come back at every start.
     var tabsAnyway by rememberSaveable {
-        mutableStateOf(Features.calls && graph.store.denials(Manifest.permission.READ_CONTACTS) > 0)
+        mutableStateOf(graph.store.contactsLater || Features.calls && graph.store.denials(Manifest.permission.READ_CONTACTS) > 0)
     }
     val tabsOpen = state.setup == Setup.READY || tabsAnyway
     // Settings › Contacts or Call log, when off: to the card here, which says what is sent before Android asks.
@@ -486,11 +487,20 @@ fun HomeScreen(
                 Setup.NOT_ALLOWED -> if (!tabsOpen) {
                     // Your number and your level first, even at 0: "Not popular · 10 more people and you're Popular".
                     item { HeroBefore(state, "Allow contacts to see who they are.") }
-                    item { AllowCard(allowContacts, onHowItWorks) }
+                    item {
+                        AllowCard(allowContacts, onHowItWorks, onNotNow = {
+                            graph.store.contactsLater = true
+                            tabsAnyway = true
+                            tab = if (Features.calls) homeTab else Tab.UPDATES      // not to the same card again
+                        })
+                    }
                 } else when (tab) {
                     Tab.UPDATES -> item {
-                        EmptyState(Icons.Filled.Notifications, "No updates yet", if (Features.callLog) "Allow contacts or your call log first. Then changes show here."
-                            else "Allow contacts or turn on caller ID first. Then changes show here.")
+                        EmptyState(Icons.Filled.Notifications, "No updates yet", when {
+                            Features.callLog -> "Allow contacts or your call log first. Then changes show here."
+                            Features.calls -> "Allow contacts or turn on caller ID first. Then changes show here."
+                            else -> "Allow contacts first. Then changes show here."
+                        })
                     }
                     Tab.CONTACTS -> allowContactsItem(contactsOff, allowContacts, onHowItWorks)
                     Tab.CALLS -> allowCallsItem(callsOff, allowCalls)
@@ -739,9 +749,11 @@ private fun InvitedCard(names: List<String>, count: Int, total: Int) {
 /**
  * The Allow contacts card: what you get, what is sent and who sees it, then the button that agrees to it
  * and brings up Android's question (Google Play's prominent disclosure; words approved by Y, 23 Dec 2026).
+ * [onNotNow]: the first screen, where nothing else is open yet, also offers a way to say no there (Google's
+ * advice for such cards, 28 Dec 2026). On the Contacts tab the other tabs are that way.
  */
 @Composable
-internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit) {
+internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit, onNotNow: (() -> Unit)? = null) {
     WhCard(padding = 20.dp) {
         Text("See who has each number", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         // Only the core points (Y, 24 Nov 2026).
@@ -752,6 +764,8 @@ internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit) {
         NoticeLine(Icons.Filled.Lock, DataNotice.CONTACTS_SENT)
         NoticeLine(Icons.Filled.Person, DataNotice.CONTACTS_SEEN)
         PrimaryButton("Allow contacts", onAllow)
+        if (onNotNow != null) OutlinedButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(8.dp)) { Text("Not now", fontWeight = FontWeight.Bold) }
         Text("How WhoHas works", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable(onClick = onHowItWorks).padding(vertical = 6.dp))
     }

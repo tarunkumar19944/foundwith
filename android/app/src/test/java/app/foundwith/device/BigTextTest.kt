@@ -131,8 +131,8 @@ class BigTextTest {
     /** The Allow cards say more since 23 Dec 2026: every word and both buttons still fit a small phone. */
     @Test fun allowCardsAt200PercentText() {
         RuntimeEnvironment.setFontScale(2.0f)
-        shot("big-200-allow-cards") { AllowCard(onAllow = {}, onHowItWorks = {}); AllowCallLogCard(onAllow = {}) }
-        for (text in listOf(DataNotice.CONTACTS_SENT, DataNotice.CONTACTS_SEEN, "Allow contacts", DataNotice.CALLS_SENT, DataNotice.CALLS_SEEN, "Allow call log"))
+        shot("big-200-allow-cards") { AllowCard(onAllow = {}, onHowItWorks = {}, onNotNow = {}); AllowCallLogCard(onAllow = {}) }
+        for (text in listOf(DataNotice.CONTACTS_SENT, DataNotice.CONTACTS_SEEN, "Allow contacts", "Not now", DataNotice.CALLS_SENT, DataNotice.CALLS_SEEN, "Allow call log"))
             compose.onNodeWithText(text).assertIsDisplayed()
     }
 

@@ -328,7 +328,8 @@ allow_run() {
 }
 case " ${ONLY:-allow} " in *" allow "*)
   allow_run a_refuseContactsThenAllowCallLog
-  allow_run b_settingsThenTurnedOnInAndroid ;;
+  allow_run b_settingsThenTurnedOnInAndroid
+  allow_run c_notNow ;;
 esac
 [ -f "$OUT/script-checks.txt" ] && cat "$OUT/script-checks.txt" >> "$OUT/features.txt"
 adb logcat -d -s FoundWithFeatures FoundWith FoundWithOpen FoundWithNav FoundWithPush FoundWithSlow FoundWithQuickSync ActivityTaskManager:I AndroidRuntime > "$OUT/logcat.txt"
