@@ -276,8 +276,14 @@ class AllowTest {
 
     private fun typeNumber() {
         val number = args.getString("fwNumber") ?: "9000000009"
-        type(number)
-        assertTrue("the number isn't in its box", wait(By.clazz(BOX).text(number), 5_000))
+        // Again, when Google's sheet came late and took the first try (28 Dec 2026).
+        repeat(3) {
+            if (has(By.pkg("com.google.android.gms"))) closeNumberPicker()
+            type(number)
+            if (wait(By.clazz(BOX).text(number), 5_000)) return
+        }
+        shot("allow-no-number")
+        throw AssertionError("the number isn't in its box")
     }
 
     /** Into the box a person can type in: the "+91" beside the number is a box too, but switched off. */
@@ -302,10 +308,27 @@ class AllowTest {
             has(By.text(Pattern.compile(".*WhoHas.*$about.*", Pattern.CASE_INSENSITIVE or Pattern.DOTALL)))
 
     private fun has(what: BySelector) = device.hasObject(what)
-    private fun wait(what: BySelector, ms: Long) = device.wait(Until.hasObject(what), ms) == true
+
+    /**
+     * UiAutomator can go on with an old copy of a page (28 Dec 2026: the card stood on the screen for 10 s, and its
+     * words were "not there"). Every 2 seconds it has to let go of that copy and read the page again.
+     */
+    private fun wait(what: BySelector, ms: Long): Boolean {
+        val until = System.currentTimeMillis() + ms
+        while (true) {
+            if (device.wait(Until.hasObject(what), minOf(2_000L, ms)) == true) return true
+            if (System.currentTimeMillis() >= until) return false
+            readAgain()
+        }
+    }
+
+    private fun readAgain() = runCatching { InstrumentationRegistry.getInstrumentation().uiAutomation.let { it.serviceInfo = it.serviceInfo } }
+
     private fun tap(what: BySelector) {
         for (n in 1..3) {
-            val found = device.wait(Until.findObject(what), 15_000)
+            wait(what, 15_000)
+            val found = device.findObject(what)
+            if (found == null) shot("allow-nothing-to-tap")
             assertTrue("nothing to tap: $what", found != null)
             try { found.click(); break } catch (e: StaleObjectException) { if (n == 3) throw e }     // drawn again in between
         }

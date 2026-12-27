@@ -322,7 +322,10 @@ allow_run() {
   asked=$(adb shell dumpsys package $PKG | tr -d '\r' | grep -cE "READ_(CONTACTS|CALL_LOG): granted=true")
   note "check $1 starts with nothing allowed (${asked} allowed): $([ "$asked" -eq 0 ] && echo ok || echo FAIL)"
   adb shell am instrument -w -e class "app.foundwith.AllowTest#$1" -e fwAllow 1 -e fwCode "$FW_CODE" -e fwNumber 9000000009 \
-    "$RUN" >> "$OUT/features.log" 2>&1
+    "$RUN" > "$OUT/allow-one.log" 2>&1
+  cat "$OUT/allow-one.log" >> "$OUT/features.log"
+  # One that stops halfway writes no FAIL of its own (28 Dec 2026).
+  note "check $1 ran to its end: $(grep -q "OK (1 test)" "$OUT/allow-one.log" && echo ok || echo FAIL)"
   adb pull /sdcard/Android/data/$PKG/files/screens "$OUT/screens-allow-${1%%_*}" >/dev/null 2>&1
   adb shell cat /sdcard/Android/data/$PKG/files/features.txt 2>/dev/null | tr -d '\r' >> "$OUT/script-checks.txt"
 }

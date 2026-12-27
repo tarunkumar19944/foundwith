@@ -23,12 +23,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -84,6 +87,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
@@ -173,6 +177,8 @@ fun HomeScreen(
         mutableStateOf(graph.store.contactsLater || Features.calls && graph.store.denials(Manifest.permission.READ_CONTACTS) > 0)
     }
     val tabsOpen = state.setup == Setup.READY || tabsAnyway
+    val invited = !state.profile?.invitedBy.isNullOrEmpty()      // their card says how many have your number too
+    val short = shortPhone(more = if (invited) 90 else 0)
     // Settings › Contacts or Call log, when off: to the card here, which says what is sent before Android asks.
     LaunchedEffect(Unit) {
         graph.askFor.collect { permission ->
@@ -487,9 +493,9 @@ fun HomeScreen(
             when (state.setup) {
                 Setup.NOT_ALLOWED -> if (!tabsOpen) {
                     // Your number and your level first, even at 0: "Not popular · 10 more people and you're Popular".
-                    item { HeroBefore(state, "Allow contacts to see who they are.") }
+                    if (!(short && invited)) item { HeroBefore(state, "Allow contacts to see who they are.", level = !short) }
                     item {
-                        AllowCard(allowContacts, onHowItWorks, onNotNow = {
+                        AllowCard(allowContacts, onHowItWorks, short = short, onNotNow = {
                             graph.store.contactsLater = true
                             graph.store.contactsAgreed = false      // also when Android still allows contacts from before
                             tabsAnyway = true
@@ -752,15 +758,15 @@ private fun InvitedCard(names: List<String>, count: Int, total: Int) {
  * The Allow contacts card: what you get, what is sent and who sees it, then the button that agrees to it
  * and brings up Android's question (Google Play's prominent disclosure; words approved by Y, 23 Dec 2026).
  * [onNotNow]: the first screen, where nothing else is open yet, also offers a way to say no there (Google's
- * advice for such cards, 28 Dec 2026). On the Contacts tab the other tabs are that way.
+ * advice for such cards, 28 Dec 2026). On the Contacts tab the other tabs are that way. [short]: see [shortPhone].
  */
 @Composable
-internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit, onNotNow: (() -> Unit)? = null) {
+internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit, short: Boolean = false, onNotNow: (() -> Unit)? = null) {
     WhCard(padding = 20.dp) {
         Text("See who has each number", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         // Only the core points (Y, 24 Nov 2026).
         // Only contacts at sign-in (Y, 30 Nov 2026); the rest is asked when it's needed.
-        Text("Allow contacts. Then you can:", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!short) Text("Allow contacts. Then you can:", color = MaterialTheme.colorScheme.onSurfaceVariant)
         TickLine("Find out who has your number")
         TickLine("See who has each of your contacts")
         NoticeLine(Icons.Filled.Lock, DataNotice.CONTACTS_SENT)
@@ -1153,12 +1159,26 @@ private fun knownColour(card: Card?): androidx.compose.ui.graphics.Color =
 
 /** Your number before the person allows anything, or while names are being found: the count and your level, no link. */
 @Composable
-private fun HeroBefore(state: AppState, line: String?) {
+internal fun HeroBefore(state: AppState, line: String?, level: Boolean = true) {
     val total = state.cards?.mine?.total ?: 0
     val phone = state.profile?.phone?.let(::shown)
     // Before anyone has your number, nothing here (Y, 30 Nov 2026: "no one has your number" kills the
     // motivation); the bar above the tabs shows your level and how far Popular is.
-    if (total > 0) HeroCard(phone, total, countLabel(total), line, extra = { LevelBlock(total) })
+    if (total > 0) HeroCard(phone, total, countLabel(total), line, extra = { if (level) LevelBlock(total) })
+}
+
+/**
+ * Whether the first screen leaves something off (28 Dec 2026): on a 360 x 800 phone with Android's three buttons, Allow
+ * contacts and Not now stood behind those buttons, and a tap opened the recent apps. Then the level under your number and
+ * one line of the card go, so both buttons show at once. [more]: the height of what stands above them, in dp.
+ */
+@Composable
+private fun shortPhone(more: Int): Boolean {
+    val config = LocalConfiguration.current
+    val bars = WindowInsets.systemBars.asPaddingValues()
+    // From Android 15 on the height has the bars at the top and the bottom in it; before, Android takes them off.
+    val height = config.screenHeightDp - if (Build.VERSION.SDK_INT >= 35) (bars.calculateTopPadding() + bars.calculateBottomPadding()).value else 0f
+    return height < (780 + more) * config.fontScale
 }
 
 /** "Their number is with 7 people on WhoHas"; "No one else on WhoHas has it yet". */
