@@ -309,6 +309,7 @@ fun HomeScreen(
     /** Refused twice: Android asks no more, only its settings can turn it on. */
     fun off(permission: String) = !graph.book.allowed(permission) && graph.store.denials(permission) >= 2
     fun ask(permission: String) {
+        if (permission == Manifest.permission.READ_CONTACTS) graph.store.contactsAgreed = true     // the card says what is sent: tapping it agrees
         when {
             graph.book.allowed(permission) -> { graph.store.clearDenials(permission); goOn() }   // already on in Android's settings
             graph.store.denials(permission) >= 2 -> { sentToSettings = permission; context.openAppSettings() }
@@ -490,6 +491,7 @@ fun HomeScreen(
                     item {
                         AllowCard(allowContacts, onHowItWorks, onNotNow = {
                             graph.store.contactsLater = true
+                            graph.store.contactsAgreed = false      // also when Android still allows contacts from before
                             tabsAnyway = true
                             tab = if (Features.calls) homeTab else Tab.UPDATES      // not to the same card again
                         })

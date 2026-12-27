@@ -143,7 +143,17 @@ class LocalStore(context: Context) {
     /** Whether the person has sync on, as last seen from the server (used before the first network call). */
     var syncEnabledHint: Boolean
         get() = prefs.getBoolean("sync_enabled", false)
-        set(value) { prefs.edit().putBoolean("sync_enabled", value).apply() }
+        // The answer about contacts so far is written down with it: turning on caller ID alone is no yes to contacts.
+        set(value) { prefs.edit().putBoolean("contacts_agreed", contactsAgreed).putBoolean("sync_enabled", value).apply() }
+
+    /**
+     * Allow contacts was tapped, on the card that says what is sent (28 Dec 2026). Android's permission alone isn't
+     * that yes: it can be left from the app that had this listing before WhoHas, or from an account that was deleted.
+     * Not written yet: WhoHas is older than that day here, and whoever takes part said yes with the same button.
+     */
+    var contactsAgreed: Boolean
+        get() = prefs.getBoolean("contacts_agreed", syncEnabledHint)
+        set(value) { prefs.edit().putBoolean("contacts_agreed", value).apply() }
 
     /** "everyone" or "known", from the profile: decides what the consent screen says. */
     var visibility: String

@@ -44,13 +44,18 @@ class AppGraph(val context: Context) {
     /** Set just before the app goes back to the start after deleting the account. */
     @Volatile var justDeleted = false
 
-    /** Sign out on this phone and forget everything stored for this account. */
-    suspend fun forgetEverything() {
+    /**
+     * Sign out on this phone and forget everything stored for this account. Signed out, the account stays, and so does
+     * its yes to contacts: signing in again shows them as before. [deleted]: the next account is asked anew.
+     */
+    suspend fun forgetEverything(deleted: Boolean = false) {
+        val contactsAgreed = store.contactsAgreed && !deleted
         Scheduling.cancelAll(context)
         runCatching { store.pushTokenSent?.let { api.forgetDevice(it) } }
         auth.signOut()
         model.settle()                                        // a refresh on its way saves before the clear
         store.clear()
+        store.contactsAgreed = contactsAgreed
         searches.forget()
         lookups.clear()
         PersonPhoto.folder(context).deleteRecursively()       // photos sent with Ask and Tell: they show numbers

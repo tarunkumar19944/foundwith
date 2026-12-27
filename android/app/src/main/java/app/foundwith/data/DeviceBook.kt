@@ -38,7 +38,11 @@ data class SavedNumber(
 /** Reads the phone's contacts and calls: Android's call log, or WhoHas's own list ([Features]). */
 class DeviceBook(private val context: Context, private val store: LocalStore) {
 
-    fun hasContactsPermission(): Boolean = granted(Manifest.permission.READ_CONTACTS)
+    /**
+     * WhoHas may read contacts: the person tapped Allow contacts on the card that says what is sent
+     * ([LocalStore.contactsAgreed]), and Android allows it. Until both, contacts aren't even looked at.
+     */
+    fun hasContactsPermission(): Boolean = store.contactsAgreed && granted(Manifest.permission.READ_CONTACTS)
 
     /** Whether Android allows [permission] now, also when it was turned on in Android's own settings. */
     fun allowed(permission: String): Boolean = if (permission == Features.callsAccess) seesCalls() else granted(permission)

@@ -11,6 +11,7 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import app.foundwith.core.DataNotice
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
@@ -141,6 +142,31 @@ class AllowTest {
         check("l3 Android asks for contacts", asks("contacts"))
         tap(ALLOW)
         check("l3 the contacts show", wait(By.textContains("FWTest75"), 60_000))
+    }
+
+    /**
+     * Android already allows contacts before the first start: left from the app that had this listing before, or from an
+     * account that was deleted (28 Dec 2026). Not now is still a no: nothing is read or sent until Allow contacts is tapped.
+     */
+    @Test
+    fun d_notNowThoughAndroidAllowsContacts() {
+        device.executeShellCommand("pm grant ${context.packageName} ${Manifest.permission.READ_CONTACTS}")
+        val graph = context.applicationContext.graph
+        signIn()
+        check("m1 the card still comes first, and contacts aren't read",
+            wait(By.text("Allow contacts"), 90_000) && graph.book.allowed(Manifest.permission.READ_CONTACTS) && !graph.book.hasContactsPermission())
+        tap(By.text("Not now"))
+        tap(By.text("Allow call log"))
+        tap(ALLOW)
+        check("m2 the calls show", wait(By.textContains("90000 00066"), 90_000))
+        val held = runBlocking { graph.api.myData() }.numbers
+        check("m2 the server has the call and no contact (${held.contacts} contacts, ${held.callLog} calls)", held.contacts == 0 && held.callLog > 0)
+        tap(By.text("Contacts"))
+        check("m3 the Contacts tab still asks, and shows no contact", wait(By.text("Allow contacts"), 10_000) && !has(By.textContains("FWTest75")))
+        shot("allow-d1-contacts-tab")
+        tap(By.text("Allow contacts"))
+        check("m4 tapped: the contacts show, without a question from Android", wait(By.textContains("FWTest75"), 60_000))
+        check("m4 and the server has them", (1..20).any { Thread.sleep(1_000); runBlocking { graph.api.myData() }.numbers.contacts > 0 })
     }
 
     // ------------------------------------------------------------------ the video for Google's review

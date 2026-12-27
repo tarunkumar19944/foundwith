@@ -129,6 +129,17 @@ class PhoneJourneyTest {
             runCatching { compose.onAllNodes(hasText("Allow contacts")).onFirst().performScrollTo().performClick() }
         }
         waitFor("Updates", 120_000)
+        // An account that took part before opens with its tabs at once. Its Contacts tab then asks, also when Android
+        // allows contacts already, as here: only this tap is a yes (28 Dec 2026).
+        val book = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as FoundWithApp).graph.book
+        if (!book.hasContactsPermission()) {
+            tap("Contacts")
+            waitFor("Allow contacts")
+            shot("05b-allow-on-contacts-tab")
+            tap("Allow contacts")
+            compose.waitUntil(15_000) { book.hasContactsPermission() }
+            if (Features.calls) tap(if (Features.callLog) "Call log" else "Calls")
+        }
         // The notification and name cards wait until names have shown; put both off.
         repeat(2) { if (exists("Later")) runCatching { tap("Later") } }
         // Your number sits above the tabs, the same on every tab (Y, 22 Nov).

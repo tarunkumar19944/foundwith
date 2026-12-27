@@ -365,7 +365,7 @@ fun DataScreen(graph: AppGraph, onBack: () -> Unit, onBlocked: () -> Unit, onSig
                 scope.launch {
                     try {
                         graph.api.deleteAccount()
-                        graph.forgetEverything()
+                        graph.forgetEverything(deleted = true)
                         graph.justDeleted = true
                         withContext(Dispatchers.Main) { onDeleted() }
                     } catch (e: ApiException) {
