@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import app.foundwith.call.RingPopup
@@ -157,7 +158,8 @@ class OwnCallsTest {
             // An old emulator: "Update Google Play services", from Google's own library. A person closes it too.
             if (has(By.text("Update Google Play services"))) device.pressBack()
             else if (has(By.pkg("com.google.android.gms"))) { device.pressBack(); device.wait(Until.gone(By.pkg("com.google.android.gms")), 5_000) }
-            else if (has(By.text("Get started"))) device.findObject(By.text("Get started"))?.click()
+            // The page can change between finding the button and pressing it (28 Dec 2026, Android 16): then look again.
+            else if (has(By.text("Get started"))) runCatching { device.findObject(By.text("Get started"))?.click() }
             if (System.currentTimeMillis() > until) { shot("own-no-sign-in"); throw AssertionError("the page for the number never came") }
         }
         type(args.getString("fwNumber") ?: "9000000009")
@@ -178,7 +180,7 @@ class OwnCallsTest {
     /** Android's own question ignores a tap that comes the moment it opens (Android 16): again until it is gone. */
     private fun allow() {
         repeat(5) {
-            device.findObject(ALLOW)?.click()
+            runCatching { device.findObject(ALLOW)?.click() }
             if (device.wait(Until.gone(ALLOW), 3_000) == true) { Thread.sleep(700); return }
         }
         shot("own-allow-stays")
@@ -188,10 +190,12 @@ class OwnCallsTest {
     private fun has(what: BySelector) = device.hasObject(what)
     private fun wait(what: BySelector, ms: Long) = device.wait(Until.hasObject(what), ms) == true
     private fun tap(what: BySelector, ms: Long = 15_000) {
-        val found = device.wait(Until.findObject(what), ms)
-        if (found == null) shot("own-nothing-to-tap")
-        assertTrue("nothing to tap: $what", found != null)
-        found.click()
+        for (n in 1..3) {
+            val found = device.wait(Until.findObject(what), ms)
+            if (found == null) shot("own-nothing-to-tap")
+            assertTrue("nothing to tap: $what", found != null)
+            try { found.click(); break } catch (e: StaleObjectException) { if (n == 3) throw e }     // drawn again in between
+        }
         device.waitForIdle()
         Thread.sleep(700)
     }

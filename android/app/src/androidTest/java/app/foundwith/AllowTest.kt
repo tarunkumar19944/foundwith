@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import app.foundwith.core.DataNotice
@@ -303,9 +304,11 @@ class AllowTest {
     private fun has(what: BySelector) = device.hasObject(what)
     private fun wait(what: BySelector, ms: Long) = device.wait(Until.hasObject(what), ms) == true
     private fun tap(what: BySelector) {
-        val found = device.wait(Until.findObject(what), 15_000)
-        assertTrue("nothing to tap: $what", found != null)
-        found.click()
+        for (n in 1..3) {
+            val found = device.wait(Until.findObject(what), 15_000)
+            assertTrue("nothing to tap: $what", found != null)
+            try { found.click(); break } catch (e: StaleObjectException) { if (n == 3) throw e }     // drawn again in between
+        }
         device.waitForIdle()
         Thread.sleep(700)
     }
