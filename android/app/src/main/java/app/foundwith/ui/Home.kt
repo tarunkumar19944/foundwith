@@ -763,9 +763,18 @@ internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit, onNotNow: 
         TickLine("See who has each of your contacts")
         NoticeLine(Icons.Filled.Lock, DataNotice.CONTACTS_SENT)
         NoticeLine(Icons.Filled.Person, DataNotice.CONTACTS_SEEN)
-        PrimaryButton("Allow contacts", onAllow)
-        if (onNotNow != null) OutlinedButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shape = RoundedCornerShape(8.dp)) { Text("Not now", fontWeight = FontWeight.Bold) }
+        // Side by side, so both show without scrolling on a small phone; with large text one under the other.
+        val notNow: @Composable (Modifier) -> Unit = { modifier ->
+            if (onNotNow != null) OutlinedButton(onClick = onNotNow, modifier = modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Not now", fontWeight = FontWeight.Bold, maxLines = 1) }
+        }
+        if (onNotNow == null || bigText()) {
+            PrimaryButton("Allow contacts", onAllow)
+            notNow(Modifier.fillMaxWidth())
+        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton("Allow contacts", onAllow, Modifier.weight(1.7f))
+            notNow(Modifier.weight(1f))
+        }
         Text("How WhoHas works", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable(onClick = onHowItWorks).padding(vertical = 6.dp))
     }
