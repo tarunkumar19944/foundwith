@@ -1,6 +1,6 @@
 # WhoHas for Google Play: everything on one page
 
-Version 1.0.258 · package com.foundinn.paladres · 28 December 2026
+Version 1.0.260 · package com.foundinn.paladres · 28 December 2026
 
 ### [Download the app file: whohas-caller-id.aab](https://github.com/tarunkumar19944/foundwith/releases/download/play-build/whohas-caller-id.aab)
 
@@ -154,12 +154,12 @@ WhoHas matches every number in the user's contacts with people who use WhoHas, t
 
 ## Build it yourself
 
-Only if Play Console refuses our upload key. Take commit `f0bea26` of this repository, and put `google-services.json` from our earlier package in `android/app/`. You need JDK 17 or newer and the Android SDK with API 36.
+Only if Play Console refuses our upload key. Take commit `5b2f022` of this repository, and put `google-services.json` from our earlier package in `android/app/`. You need JDK 17 or newer and the Android SDK with API 36.
 
 ```sh
 cd android
 ./gradlew bundleCallerIdRelease \
-  -Pfoundwith.versionCode=<higher than 258> \
+  -Pfoundwith.versionCode=<higher than 260> \
   -Pfoundwith.versionName=1.0.<same number> \
   -Pfoundwith.apiUrl=https://found-with-api-lg62ek6lma-el.a.run.app \
   -Pfoundwith.publicUrl=https://whohas-app.web.app \

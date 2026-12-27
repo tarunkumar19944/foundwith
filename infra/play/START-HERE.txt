@@ -1,4 +1,4 @@
-WhoHas 1.0.258 for Google Play, package com.foundinn.paladres. 28 December 2026.
+WhoHas 1.0.260 for Google Play, package com.foundinn.paladres. 28 December 2026.
 
 Start with "WhoHas Google Play upload guide.pdf". It has every step, text and form answer.
 The same as a web page, easier to copy from:
