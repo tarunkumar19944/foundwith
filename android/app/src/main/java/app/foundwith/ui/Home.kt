@@ -740,7 +740,7 @@ private fun Banners(graph: AppGraph, state: AppState, onFix: () -> Unit, onTurnO
 
 /** "Priya and 2 others invited you": the people who tapped Tell for this number. */
 @Composable
-private fun InvitedCard(names: List<String>, count: Int, total: Int) {
+internal fun InvitedCard(names: List<String>, count: Int, total: Int) {
     val first = names.first()
     val others = maxOf(count, names.size) - 1
     WhCard(color = MaterialTheme.colorScheme.secondaryContainer, edge = false) {

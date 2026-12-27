@@ -20,6 +20,7 @@ import app.foundwith.data.Card
 import app.foundwith.ui.AllowCard
 import app.foundwith.ui.FoundWithTheme
 import app.foundwith.ui.HeroBefore
+import app.foundwith.ui.InvitedCard
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -40,14 +41,15 @@ import java.io.File
 class FirstScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun endsAt(name: String, scale: Float): Float {
+    private fun endsAt(name: String, scale: Float, invited: Boolean = false): Float {
         RuntimeEnvironment.setFontScale(scale)
         val state = AppState(cards = CachedCards(savedAt = 0, totalCards = 0, mine = Card("me", total = 7), cards = emptyList()), loaded = true)
         compose.setContent {
             FoundWithTheme(dark = false) {
                 Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
                     Column {
-                        HeroBefore(state, "Allow contacts to see who they are.", level = false)
+                        if (invited) InvitedCard(listOf("Ravi Kumar"), 1, 7)
+                        else HeroBefore(state, "Allow contacts to see who they are.", level = false)
                         AllowCard(onAllow = {}, onHowItWorks = {}, short = true, onNotNow = {})
                     }
                 }
@@ -71,6 +73,13 @@ class FirstScreenTest {
     @Test
     fun bothButtonsStandAboveAndroidsOwn() {
         val end = endsAt("10-allow-short-phone", 1f)
+        assertTrue("the buttons end at $end dp", end < 571.dp.value)
+    }
+
+    /** Someone who was invited: their card says how many have the number, so the Your number card isn't shown as well. */
+    @Test
+    fun withAnInviteToo() {
+        val end = endsAt("10-allow-invited", 1f, invited = true)
         assertTrue("the buttons end at $end dp", end < 571.dp.value)
     }
 
