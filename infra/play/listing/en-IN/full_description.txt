@@ -4,7 +4,7 @@ WHILE THE PHONE RINGS
 Set WhoHas as your caller ID app. A small card over the ringing screen shows how many people on WhoHas have the number, and which of them you know.
 
 AFTER THE CALL
-A notification tells you the same for missed and answered calls. The Calls tab keeps the calls since you turned on caller ID, with who has each number. Copy the number or call back in one tap.
+A notification tells you the same once the call is over. The Calls tab keeps the numbers WhoHas looked up as your caller ID app, with who has each one. Copy a number or call back in one tap.
 
 MORE
 • Search any number: see how many people have it, and ask someone you know on WhatsApp.

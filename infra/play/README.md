@@ -1,6 +1,6 @@
 # WhoHas for Google Play: everything on one page
 
-Version 1.0.255 · package com.foundinn.paladres · 24 December 2026
+Version 1.0.258 · package com.foundinn.paladres · 28 December 2026
 
 ### [Download the app file: whohas-caller-id.aab](https://github.com/tarunkumar19944/foundwith/releases/download/play-build/whohas-caller-id.aab)
 
@@ -65,7 +65,7 @@ WHILE THE PHONE RINGS
 Set WhoHas as your caller ID app. A small card over the ringing screen shows how many people on WhoHas have the number, and which of them you know.
 
 AFTER THE CALL
-A notification tells you the same for missed and answered calls. The Calls tab keeps the calls since you turned on caller ID, with who has each number. Copy the number or call back in one tap.
+A notification tells you the same once the call is over. The Calls tab keeps the numbers WhoHas looked up as your caller ID app, with who has each one. Copy a number or call back in one tap.
 
 MORE
 • Search any number: see how many people have it, and ask someone you know on WhatsApp.
@@ -138,16 +138,26 @@ WhoHas collects the data below, shares none of it, encrypts it on the way, and l
 | News, Health, Financial, Government | No |
 | Advertising ID | No, the app doesn't use it |
 
-**Contacts declaration:** Play's Contacts policy (effective 28 October 2026) makes the READ_CONTACTS declaration mandatory for apps that target Android 17 (API 37) or later ([Google's policy](https://support.google.com/googleplay/android-developer/answer/16909972)). WhoHas targets API 36, so it isn't required yet, but Play Console may ask for it. If it does: use case **Server side access for friend matching**; why the Contact Picker isn't enough: WhoHas compares every number in the user's contacts with other users' numbers to show who has each one, which picking contacts one by one can't do.
+### Contacts declaration
+
+Play Console may ask why the app needs READ_CONTACTS ([Google's page](https://support.google.com/googleplay/android-developer/answer/16935362)). Google makes this mandatory from 27 January 2027 for apps that target Android 17 (API 37). WhoHas targets API 36, so fill it only if Play Console shows it.
+
+Which features need it: **Friend matching/search**. If more than one can be chosen, also **Call screening**.
+
+Why the Contact Picker is not enough:
+
+```text
+WhoHas matches every number in the user's contacts with people who use WhoHas, to show who has each number and which of them the user knows. It keeps this up to date when contacts change, and it recognises a contact's number when a call comes in. The Contact Picker returns only the contacts a person picks by hand, once, and exists only on Android 17 and later. WhoHas supports Android 8 and later.
+```
 
 ## Build it yourself
 
-Only if Play Console refuses our upload key. Take commit `c7a33ad` of this repository, and put `google-services.json` from our earlier package in `android/app/`. You need JDK 17 or newer and the Android SDK with API 36.
+Only if Play Console refuses our upload key. Take commit `f0bea26` of this repository, and put `google-services.json` from our earlier package in `android/app/`. You need JDK 17 or newer and the Android SDK with API 36.
 
 ```sh
 cd android
 ./gradlew bundleCallerIdRelease \
-  -Pfoundwith.versionCode=<higher than 255> \
+  -Pfoundwith.versionCode=<higher than 258> \
   -Pfoundwith.versionName=1.0.<same number> \
   -Pfoundwith.apiUrl=https://found-with-api-lg62ek6lma-el.a.run.app \
   -Pfoundwith.publicUrl=https://whohas-app.web.app \
