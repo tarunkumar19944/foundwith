@@ -10,6 +10,8 @@ Approved by Y on 17 Nov 2026 (with the starting screens below). Replaces every s
 
 **Updated 24 Dec 2026 (the version for Google Play):** no call log permission. WhoHas is the phone's caller ID app instead, with its own list of calls. The words that differ are in one table, **The version for Google Play**, right after "The look". And in every version, people you know are the people in your contacts, never people who only called you.
 
+**Updated 28 Dec 2026 (1.0.258):** the first Allow contacts card has a second button, **Not now**. Contacts are used only after a tap on **Allow contacts**, whatever Android already allows.
+
 Updated the same night after talking it through: "has" instead of "saved", contacts before call-log people on a card, honest label text, the **Let them know who has their number** list (Share button), a **Share in group** button on the top line, counts that are always real, sign-in with a SIM in this phone only, charcoal and gold with Atkinson Hyperlegible Next, Updates that list everything found, three tabs (Updates, Contacts, Call log) with the call log's symbols, and Indian numbers only. The screens for all of this are on the WhoHas screens design canvas.
 
 ## The rules
