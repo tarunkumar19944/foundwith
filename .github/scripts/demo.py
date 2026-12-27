@@ -10,6 +10,7 @@ Kumar. The phone's own account (09) starts afresh.
 """
 import json
 import sys
+import time
 
 sys.path.insert(0, "tests/live")
 import e2e  # noqa: E402
@@ -20,9 +21,16 @@ HAS = {3: [*CALLERS, PLUMBER, RAVI, PHONE], 4: [*CALLERS, PLUMBER, RAVI, PHONE],
 
 
 def person(config: dict, n: int) -> "e2e.User":
+    """Test person n, signed in and without an account."""
     phone = f"+9190000000{n:02d}"
-    token = e2e.firebase_sign_in(config["web_api_key"], phone, config["test_numbers"][phone])
-    return e2e.User(n, phone, token, e2e.Http(config["api_url"]))
+    sign_in = lambda: e2e.firebase_sign_in(config["web_api_key"], phone, config["test_numbers"][phone])  # noqa: E731
+    u = e2e.User(n, phone, sign_in(), e2e.Http(config["api_url"]))
+    left_over = u.call("GET", "/v1/me")[0] == 200
+    u.clean_up()
+    if left_over:   # from a run that was stopped: the server now wants a sign-in newer than the deletion (whole seconds)
+        time.sleep(2)
+        u.token = sign_in()
+    return u
 
 
 def main() -> None:
@@ -32,7 +40,6 @@ def main() -> None:
     print("the phone's own account deleted:", status)
     for n, numbers in HAS.items():
         u = person(config, n)
-        u.clean_up()
         if sys.argv[2] == "prep":
             if n == 5:
                 u.name = "Ravi Kumar"
