@@ -442,7 +442,10 @@ fun HomeScreen(
         },
     ) { padding ->
         val list = if (query.isNotBlank() || showRecent) searchList else listFor(tab)
-        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).nestedScroll(header.connection)) {
+        // On the first screen, without the tabs, the page ends above Android's own buttons (28 Dec 2026): what stood behind
+        // them could be seen but not tapped. With the tabs, the bar at the bottom keeps the list away from them.
+        val below = padding.calculateBottomPadding()
+        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding(), bottom = if (tabsOpen) 0.dp else below).nestedScroll(header.connection)) {
             header.Folding { FrameText {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -470,7 +473,7 @@ fun HomeScreen(
                     if (header.folded) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = (if (tabsOpen) below else 0.dp) + 16.dp)) {
             if (query.isNotBlank()) {
                 searchResults(state, query, found, askedFor, onAsk = { askedFor = it }, onNumber)
                 return@LazyColumn
