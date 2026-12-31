@@ -1,26 +1,44 @@
 # WhoHas for Google Play: everything on one page
 
-Version 1.0.260 · package com.foundinn.paladres · 28 December 2026
+Version 1.0.260 · package com.foundinn.paladres · 31 December 2026
 
-### [Download the app file: whohas-caller-id.aab](https://github.com/tarunkumar19944/foundwith/releases/download/play-build/whohas-caller-id.aab)
+### [Download the app file: whohas-unsigned.aab](https://github.com/tarunkumar19944/foundwith/releases/download/play-build/whohas-unsigned.aab)
 
 ### [Download everything as one zip: WhoHas-for-Google-Play.zip](https://github.com/tarunkumar19944/foundwith/releases/download/play-build/WhoHas-for-Google-Play.zip)
 
 It doesn't ask for the call log, so there is no call log form and no video. On 23 December 2026 Google rejected the version that reads the call log. The mapping file is already inside the app file.
 
-You don't need to send anything back to us. Fill the forms from this page, upload the file and send it for review. The live server is ready for Google's reviewer.
+You don't need to send anything back to us. Sign the app file, fill the forms from this page, upload the file and send it for review. The live server is ready for Google's reviewer.
+
+## Sign the app file first
+
+Play Console takes only your own upload key for this listing, so this file has no signature. Sign it with the key you used for the last upload. Its SHA1 starts with `93:09:D3`.
+
+```sh
+jarsigner -keystore YOUR-KEY.jks whohas-unsigned.aab YOUR-ALIAS
+```
+
+This signs the file itself. Upload that same file. To check it before the upload:
+
+```sh
+keytool -printcert -jarfile whohas-unsigned.aab
+```
+
+The SHA1 must be the one that Play Console calls "Expected". Both tools come with the JDK, and with Android Studio in its `jbr/bin` folder.
+
+Don't use the older file `whohas-caller-id.aab`. It has our signature, and Play Console refuses it.
 
 ## Order of work
 
 1. Open the existing listing (com.foundinn.paladres). Set the category, and replace the store texts and pictures.
 2. Fill App access, Data safety and the other forms from this page.
-3. Make a Production release with `whohas-caller-id.aab`.
+3. Make a Production release with the signed `whohas-unsigned.aab`.
 4. Look at every testing track. An older WhoHas version there must be replaced with this one or deactivated, or Google blocks all changes ([Google's page](https://support.google.com/googleplay/android-developer/answer/9214102)).
 5. Send it for review.
 
 During the review only Google's reviewer signs in with the test number.
 
-If Play Console says the upload key is wrong, ask for an upload key reset in App integrity, or [build the app with your own key](#build-it-yourself).
+If you no longer have that upload key, request an upload key reset in Play Console ([Google's page](https://support.google.com/googleplay/android-developer/answer/9842756)).
 
 ## App access
 
@@ -154,7 +172,7 @@ WhoHas matches every number in the user's contacts with people who use WhoHas, t
 
 ## Build it yourself
 
-Only if Play Console refuses our upload key. Take commit `5b2f022` of this repository, and put `google-services.json` from our earlier package in `android/app/`. You need JDK 17 or newer and the Android SDK with API 36.
+Only if you would rather build the file than sign the ready one. Take commit `5b2f022` of this repository, and put `google-services.json` from our earlier package in `android/app/`. You need JDK 17 or newer and the Android SDK with API 36.
 
 ```sh
 cd android

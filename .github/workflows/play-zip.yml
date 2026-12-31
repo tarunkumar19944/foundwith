@@ -1,5 +1,6 @@
-# One zip of everything for the upload to Google Play (28 Dec 2026): the app file of the release "play-build", the
-# pictures, the guide as a PDF and a start page. It goes to the same release, so it has a short link that works in any
+# One zip of everything for the upload to Google Play (28 Dec 2026): the app file of the release "play-build" without our
+# signature (the developers sign it with their own upload key, 31 Dec 2026), the pictures, the guide as a PDF and a start
+# page. The zip and that app file go to the same release, so they have short links that work in any
 # browser: the zip sent in the chat didn't download on Y's phone. Run by hand after a Release run, once the texts and
 # infra/play/upload-guide.pdf (the guide, exported as a PDF) name the new version; a Release run removes the old zip.
 name: Play zip
@@ -22,5 +23,5 @@ jobs:
         run: |
           set -euo pipefail
           gh release download play-build --pattern whohas-caller-id.aab --dir "$RUNNER_TEMP"
-          python3 infra/play/make_zip.py "$RUNNER_TEMP/whohas-caller-id.aab" "$RUNNER_TEMP/WhoHas-for-Google-Play.zip"
-          gh release upload play-build "$RUNNER_TEMP/WhoHas-for-Google-Play.zip" --clobber
+          python3 infra/play/make_zip.py "$RUNNER_TEMP/whohas-caller-id.aab" "$RUNNER_TEMP/out"
+          gh release upload play-build "$RUNNER_TEMP"/out/* --clobber
