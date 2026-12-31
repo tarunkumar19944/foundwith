@@ -121,7 +121,7 @@ jobs:
             if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = "true" ]; then gh release edit "$tag" --draft=false; fi
           }
           publish play-build "Play build 1.0.$VC (${GITHUB_SHA::7})" \
-            "For Play Console: upload whohas-caller-id.aab, version code $VC (package com.foundinn.paladres). It has no call log permission, so Play asks for no call log form. mapping-caller-id.txt is its mapping file (App bundle explorer › Downloads). whohas-caller-id-release.apk is the same build, for a quick check on a phone." \
+            "For Play Console: whohas-unsigned.aab, version code $VC (package com.foundinn.paladres). Sign it with the upload key of the listing first: START-HERE.txt in the zip has the command. The workflow Play zip adds both files. Do not upload whohas-caller-id.aab: it has our signature, and Play Console refuses it (31 Dec 2026). No call log permission, so Play asks for no call log form. whohas-caller-id-release.apk is the same build, for a quick check on a phone." \
             "$out"/*
           # Apart, so nobody uploads the wrong one (24 Dec 2026).
           other="$RUNNER_TEMP/other"; mkdir -p "$other"
