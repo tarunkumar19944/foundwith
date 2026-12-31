@@ -2,6 +2,8 @@
 
 For any phone number, see who on WhoHas has it in their contacts: by name for people you know, as a count for the rest. On your Home tabs, when you search a number, while the phone rings, and in a notification after a call. Your own call log is only for you: it shows you who called and never counts for anyone else.
 
+> **Uploading WhoHas to Google Play?** Start with [this page](infra/play/README.md). The app file is ready, so you don't need to build anything: sign it with your own upload key and upload it.
+
 | Folder | What's in it |
 |---|---|
 | `prototype/` | The first clickable web prototype (one HTML file). Out of date: the app follows `docs/DESIGN.md` |

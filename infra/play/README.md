@@ -12,7 +12,7 @@ You don't need to send anything back to us. Sign the app file, fill the forms fr
 
 ## Sign the app file first
 
-Play Console takes only your own upload key for this listing, so this file has no signature. Sign it with the key you used for the last upload. Its SHA1 starts with `93:09:D3`.
+The app file is ready, so you don't need to build anything. Play Console takes only your own upload key for this listing, so this file has no signature. Sign it with the key you used for the last upload. Its SHA1 starts with `93:09:D3`.
 
 ```sh
 jarsigner -keystore YOUR-KEY.jks whohas-unsigned.aab YOUR-ALIAS
@@ -172,7 +172,7 @@ WhoHas matches every number in the user's contacts with people who use WhoHas, t
 
 ## Build it yourself
 
-Only if you would rather build the file than sign the ready one. Take commit `5b2f022` of this repository, and put `google-services.json` from our earlier package in `android/app/`. You need JDK 17 or newer and the Android SDK with API 36.
+Only if you would rather build the file than sign the ready one. Take commit `5b2f022` of this repository, and put `google-services.json` from our earlier package in `android/app/`. Without that file the app still builds, but nobody can sign in, and Google's reviewer can't either. You need JDK 17 or newer and the Android SDK with API 36.
 
 ```sh
 cd android

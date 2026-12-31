@@ -69,6 +69,8 @@ Optional settings, under the repository's Settings, Secrets and variables, Actio
 
 ## 4. Release to Google Play
 
+**For the listing com.foundinn.paladres, follow [this page](../infra/play/README.md) instead.** The app file is ready there, so you don't need to build anything, and that listing already has its own upload key. The steps below are for a new listing.
+
 The app targets Android 16 (API 36), which Google Play requires for new apps and updates from 31 August 2026.
 
 1. In `android/gradle.properties`, set the three release settings. A release build refuses to build without the first two.
