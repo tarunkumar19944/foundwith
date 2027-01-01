@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   emulator:
@@ -20,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 34]
+        api: [30, 33, 34, 35]
     steps:
       - uses: actions/checkout@v5
 
@@ -41,6 +42,19 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash .github/scripts/invite-link.sh
+
+      - uses: google-github-actions/auth@v2
+        if: always()
+        with:
+          workload_identity_provider: projects/462748736171/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: found-with-android-ci@whohas-prod-515506.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+        if: always()
+
+      - name: Pictures to the Test Lab bucket
+        if: always()
+        run: gcloud storage cp -r invite-link-out "gs://whohas-prod-515506-test-lab/invite-link-${{ github.run_id }}-api${{ matrix.api }}/" || true
 
       - name: Pictures and log
         if: always()

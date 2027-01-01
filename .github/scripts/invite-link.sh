@@ -4,22 +4,35 @@
 set -uo pipefail
 mkdir -p invite-link-out
 adb wait-for-device
-adb shell pm list packages | grep -E "com.android.(chrome|vending)$"
+
+words() {  # what the screen says
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  adb exec-out cat /sdcard/u.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | sort -u | head -25 | sed 's/^/    /'
+}
+opens() {  # name, link: yes when the Play Store comes up
+  adb shell am force-stop com.android.vending; adb shell am force-stop com.android.chrome; adb shell input keyevent HOME; sleep 2
+  adb logcat -c
+  adb shell am start -a android.intent.action.VIEW -d "'$2'" com.android.chrome >/dev/null
+  for i in $(seq 1 25); do
+    top=$(adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tr -d '\r')
+    case "$top" in *com.android.vending*) sleep 3; adb exec-out screencap -p > "invite-link-out/$1.png"; echo "$1: yes, after about $((i * 2)) s"; return 0 ;; esac
+    sleep 2
+  done
+  adb exec-out screencap -p > "invite-link-out/$1.png"
+  echo "$1: no. $top"; words
+  return 1
+}
+
+adb shell dumpsys package com.android.chrome | grep -m1 versionName
+adb shell dumpsys package com.android.vending | grep -m1 versionName
+echo "May the Play Store open its own links? (Android 12 and later ask play.google.com first)"
+adb shell pm get-app-links com.android.vending 2>/dev/null | grep -E "play.google|market" | head -5
 # Without Chrome's welcome pages, which a phone in use has long behind it.
 adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
 adb shell am set-debug-app --persistent com.android.chrome
-adb logcat -c
-adb shell am start -a android.intent.action.VIEW -d "$LINK" com.android.chrome
-opened=no
-for i in $(seq 1 45); do
-  top=$(adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tr -d '\r')
-  echo "$i: $top"
-  case "$top" in *com.android.vending*|*com.google.android.finsky*) opened=yes; break ;; esac
-  [ "$i" = 5 ] && adb exec-out screencap -p > invite-link-out/after-10s.png
-  sleep 2
-done
-sleep 4
-adb exec-out screencap -p > invite-link-out/end.png
-adb logcat -d | grep -E "START u0" | grep -E "play.google.com|vending" | tee invite-link-out/start.txt | tail -5
-echo "Play Store opened by itself: $opened"
-[ "$opened" = yes ] || { echo "::error::the link did not open the Play Store"; exit 1; }
+
+opens warm-up "https://whohas-app.web.app/privacy"   # Chrome's first start is slow
+opens google-play-link "https://play.google.com/store/apps/details?id=com.foundinn.paladres"   # to compare
+if opens invite-link "$LINK"; then ok=yes; else ok=no; fi
+echo "Play Store opened by itself: $ok"
+[ "$ok" = yes ] || { echo "::error::the link did not open the Play Store"; exit 1; }
