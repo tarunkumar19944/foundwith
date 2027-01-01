@@ -1,7 +1,8 @@
 """The two web pages WhoHas needs, served by the API itself so there is no website to run:
 
-  /i/{code}  an invite link. On Android: a button to Google Play that carries the invite code
-             (Play Install Referrer). Elsewhere: "WhoHas is on Android for now".
+  /i/{code}  an invite link. An Android phone goes straight to Google Play, with the invite code
+             (Play Install Referrer). Elsewhere a page: "Tarun invited you to WhoHas", and on an
+             iPhone "WhoHas is on Android for now".
   /out       take your number out of WhoHas, for anyone, with or without the app. The person
              proves the number with an SMS code (Identity Platform's web SDK), then the page calls
              /v1/optout. If the number has an account, the page says that it will be deleted too.
@@ -16,7 +17,7 @@ import secrets
 from urllib.parse import quote
 
 from starlette.requests import Request
-from starlette.responses import HTMLResponse
+from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from . import repo
 
@@ -81,18 +82,25 @@ def _first_word(name: str | None) -> str | None:
     return word or None
 
 
-async def invite_page(request: Request) -> HTMLResponse:
+async def invite_page(request: Request) -> Response:
     settings = request.app.state.settings
     code = request.path_params["code"]
+    agent = request.headers.get("user-agent", "")
+    is_code = bool(_INVITE_PATH_CODE.match(code))
     store = settings.play_store_url
-    inviter: str | None = None
-    if _INVITE_PATH_CODE.match(code):
+    if is_code:
         store += "&referrer=" + quote("invite=" + code.upper(), safe="")
+    # An Android phone goes straight to Google Play, one tap less than over the page (Y, 1 Jan 2027).
+    # The API sends every answer with "no-store", so nobody else gets this one. WhatsApp's link preview
+    # doesn't call itself Android, so a shared link keeps its title.
+    if "Android" in agent:
+        return RedirectResponse(store, status_code=302, headers={"Referrer-Policy": "no-referrer"})
+    inviter: str | None = None
+    if is_code:
         async with request.app.state.db.acquire() as conn:
             row = await repo.user_by_invite_code(conn, code.upper())
         if row is not None and row["suspended_at"] is None:
             inviter = _first_word(row["display_name"])
-    agent = request.headers.get("user-agent", "")
     ios = bool(re.search(r"iPhone|iPad|iPod", agent))
     title = f"{html.escape(inviter)} invited you to WhoHas" if inviter else "You're invited to WhoHas"
     lead = "See who has any number, even when someone unknown calls."

@@ -188,7 +188,7 @@ The output is in the job's logs. `backend/foundwith/admin.py` lists every comman
 - The `callerId` Android build is the one for Google Play: it doesn't ask for the call log. The `full` build needs Google's approval of the call log declaration (`android/README.md`, section 4).
 - Before each review, sign in once with the reviewer's number (`REVIEW_NUMBER`), so the sample people are there. Afterwards nobody signs in with it while Google is looking.
 - Popular names come from what people saved, unfiltered. Watch the help inbox from day one and use `hold-name` quickly; a name like "Fraud" on a business's number is a legal risk (see `docs/SPEC.md`, section 9).
-- Invite links (`/i/{code}`) show a page whose Play button goes to `PLAY_STORE_URL`, by default `https://play.google.com/store/apps/details?id=app.foundwith`. Check it matches the Play listing. Test an invite end to end through Play's internal testing track (`android/README.md`, section 6).
+- Invite links (`/i/{code}`) take an Android phone straight to `PLAY_STORE_URL`, by default `https://play.google.com/store/apps/details?id=com.foundinn.paladres`. On a computer they show a page with a Google Play button. Check it matches the Play listing. Test an invite end to end through Play's internal testing track (`android/README.md`, section 6).
 
 ## Notes for maintainers
 

@@ -183,7 +183,7 @@ Base URL: the Cloud Run service URL. Every `/v1` call needs `Authorization: Bear
 | `GET` / `POST /v1/blocks`, `DELETE /v1/blocks/{id}` | `{"user_id": "<owner id>"}` | Blocks list `[{"id", "name", "ref"}]` / `{"id", "name"}` / 204 |
 | `GET /v1/me/circle` | | `{"members": n, "member_refs": [...], "goal": 20, "invite": {"code", "link", "joined", "joined_refs"}}`. `member_refs` lets the phone leave members out of the invite list and hide Invite on their cards. |
 | `POST /v1/me/invite/redeem` | `{"code": "ABCD2345"}` | `{"redeemed": true}`. Sent once by a new user's app after sign-in. No reward. |
-| `GET /i/{code}` | | No sign-in. A page: "Tarun invited you to WhoHas", a Google Play button carrying `referrer=invite%3D<code>` on Android, "on Android for now" on iPhone. |
+| `GET /i/{code}` | | No sign-in. An Android phone gets a redirect (302, never cached) to Google Play with `referrer=invite%3D<code>`. Others get a page: "Tarun invited you to WhoHas" with a Google Play button, or "on Android for now" on iPhone. |
 | `GET /out` | | No sign-in. The opt-out page: SMS sign-in (Identity Platform web SDK), then `/v1/optout`. Warns first when the number has an account. |
 | `POST /internal/push`, `/internal/push/evening`, `/internal/push/wake` | | Cloud Scheduler only (OIDC): due silent refreshes every minute, the evening note at 7:30 pm, wake-ups at 10 am, 2 pm and 6 pm IST. |
 | `GET /healthz`, `GET /readyz` | | Liveness; readiness including the database |

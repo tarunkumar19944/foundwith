@@ -375,16 +375,28 @@ def test_invite_link_circle_and_redeem(client):
     code, link = circle["invite"]["code"], circle["invite"]["link"]
     assert link.endswith(f"/i/{code}") and circle["members"] == 0
 
-    # The link is a page: on Android a Play Store button with the code for the app to pick up,
-    # on an iPhone "Android only for now". It names who invited.
-    android = {"user-agent": "Mozilla/5.0 (Linux; Android 14; 23021RAA2Y) Mobile"}
-    r = client.get(f"/i/{code}", headers=android)
-    assert r.status_code == 200 and "Arjun invited you to WhoHas" in r.text
-    assert f"https://play.google.com/store/apps/details?id=com.foundinn.paladres&amp;referrer=invite%3D{code}" in r.text
-    assert "default-src 'none'" in r.headers["content-security-policy"]
+    # An Android phone goes straight to Google Play, with the code for the app to pick up. The answer
+    # is never cached, because the same address gives others a page.
+    play = "https://play.google.com/store/apps/details?id=com.foundinn.paladres"
+    chrome = {"user-agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) "
+                            "Chrome/159.0.0.0 Mobile Safari/537.36"}
+    for path in (f"/i/{code}", f"/i/{code.lower()}"):
+        r = client.get(path, headers=chrome, follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"] == f"{play}&referrer=invite%3D{code}"
+        assert r.headers["cache-control"] == "no-store"
+    bad = client.get("/i/not-a-code!", headers=chrome, follow_redirects=False)
+    assert bad.status_code == 302 and bad.headers["location"] == play
+
+    # Everyone else gets a page that names who invited: a computer (and WhatsApp's link preview) with a
+    # Google Play button, an iPhone with "Android for now".
+    for agent in ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159.0.0.0", "WhatsApp/2.26.10.5 A"):
+        r = client.get(f"/i/{code}", headers={"user-agent": agent}, follow_redirects=False)
+        assert r.status_code == 200 and "Arjun invited you to WhoHas" in r.text
+        assert f"{play}&amp;referrer=invite%3D{code}" in r.text
+        assert "default-src 'none'" in r.headers["content-security-policy"]
     iphone = client.get(f"/i/{code}", headers={"user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)"})
     assert "Android for now" in iphone.text and "play.google.com" not in iphone.text
-    bad = client.get("/i/not-a-code!", headers=android)
+    bad = client.get("/i/not-a-code!")
     assert bad.status_code == 200 and "referrer" not in bad.text and "You're invited" in bad.text
 
     join(client, RAVI, "Ravi Kumar", contacts=[ARJUN])

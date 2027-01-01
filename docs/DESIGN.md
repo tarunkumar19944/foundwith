@@ -82,7 +82,7 @@ Repeat calls update one notification ("2 missed calls: …"). Calls found more t
 - **Evening note** at 7:30 pm, "Today on WhoHas", counts only: "3 numbers on your phone are found with more people today. Your number: 1 more person." Sent only when something changed; switchable in Settings.
 - **Wake-ups** three times a day, so phones that stop apps in the background still catch up on calls.
 - **Opt-out page** (`/out`): anyone can take their number out without the app; if it has an account, it is deleted too, after a warning.
-- **Invite page** (`/i/<code>`): "X invited you", a Google Play button; on iPhone, "Android for now".
+- **Invite page** (`/i/<code>`): on Android straight to Google Play, no page (1 Jan 2027). On a computer "X invited you" and a Google Play button; on iPhone, "Android for now".
 
 ## Release order
 
