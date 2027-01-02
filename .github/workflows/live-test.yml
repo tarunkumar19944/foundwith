@@ -64,6 +64,7 @@ jobs:
           }
           check / "Unknown number calling?"
           check /privacy "Privacy policy"
+          check /privacy/full "Your calls count too"          # the full version's own (2 Jan 2027)
           check /delete "Delete your WhoHas account"
           check /i/ABCDEFGH "invited"
           # An Android phone skips that page: straight to Google Play, with the invite code.
