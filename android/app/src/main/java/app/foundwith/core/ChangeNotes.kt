@@ -6,6 +6,8 @@ sealed class ChangeItem {
     data class MineUp(val delta: Int, val total: Int = 0, val ids: List<String> = emptyList()) : ChangeItem()
     data class CountUp(val ref: String, val delta: Int, val total: Int) : ChangeItem()
     data class NowKnown(val ref: String, val ids: List<String>) : ChangeItem()
+    /** You saved a contact whom others have too. */
+    data class Saved(val ref: String, val total: Int) : ChangeItem()
 }
 
 data class ChangeNote(val title: String, val text: String, val count: Int)
@@ -43,21 +45,34 @@ object ChangeNotes {
             }
             out += ChangeItem.NowKnown(ref, fresh)
         }
+        // A new contact says how many have the number, so a count that went up with it isn't told apart.
+        val saved = updated.saved.filter { (ref, at) -> ref !in skip && ref != mineRef && old.saved[ref] != at }.keys
+        out.removeAll { it is ChangeItem.CountUp && it.ref in saved }
+        for (ref in saved) out += ChangeItem.Saved(ref, updated.baseline[ref] ?: 0)
         return out
     }
 
-    /** One change, for its own notification: [ref] is null for your own number. */
-    data class One(val ref: String?, val title: String, val text: String)
+    /** One change, for its own notification: [ref] is null for your own number, and for [many] new contacts in one. */
+    data class One(val ref: String?, val title: String, val text: String, val many: Boolean = false)
+
+    /** More new contacts than this at once (an address book was copied in) are one notification. */
+    const val SAVED_EACH = 3
 
     /**
      * One notification per change: "Raju Plumber · 2 more people have this number · now 14",
      * "+91 90080 11223 · Now known to Kiran Sir", "1 more person has your number · Ravi Kumar · Now 23".
-     * Two changes to the same number become one (its count, and who now knows it).
+     * Two changes to the same number become one (its count, and who now knows it). A new contact (2 Jan 2027):
+     * "New contact: Raju Plumber · 5 people have this number · You know Priya" ([savedLine]).
      */
-    fun each(items: List<ChangeItem>, label: (String) -> String, holders: (List<String>) -> List<String>): List<One> {
+    fun each(items: List<ChangeItem>, label: (String) -> String, holders: (List<String>) -> List<String>,
+             savedLine: (ChangeItem.Saved) -> String = { HolderText.haveThis(it.total) }): List<One> {
         val out = LinkedHashMap<String?, One>()
+        val saved = items.filterIsInstance<ChangeItem.Saved>()
+        val together = saved.takeIf { it.size > SAVED_EACH }.orEmpty()
         for (item in items) {
             when (item) {
+                is ChangeItem.Saved ->
+                    if (together.isEmpty()) out[item.ref] = One(item.ref, "New contact: ${label(item.ref)}", savedLine(item))
                 is ChangeItem.MineUp -> out[null] = One(null, HolderText.mineUp(item.delta), listOfNotNull(
                     HolderText.among(holders(item.ids), item.delta),
                     if (item.total > 0) "Now ${HolderText.grouped(item.total)}" else null).joinToString(" · "))
@@ -75,7 +90,9 @@ object ChangeNotes {
                 }
             }
         }
-        return out.values.toList()
+        val many = if (together.isEmpty()) null else One(null, "Others have ${HolderText.grouped(together.size)} of your new contacts",
+            together.take(2).joinToString(", ") { label(it.ref) } + " and ${HolderText.grouped(together.size - 2)} more", many = true)
+        return out.values + listOfNotNull(many)
     }
 
     /**
@@ -87,6 +104,7 @@ object ChangeNotes {
         val lines = items.map { item ->
             when (item) {
                 is ChangeItem.MineUp -> HolderText.mineUp(item.delta)
+                is ChangeItem.Saved -> "New contact: ${label(item.ref)}"
                 is ChangeItem.CountUp -> label(item.ref).let { name ->
                     if (saved(item.ref)) HolderText.changeFor(name, item.total, item.delta) else "$name: ${HolderText.change(item.total, item.delta)}"
                 }

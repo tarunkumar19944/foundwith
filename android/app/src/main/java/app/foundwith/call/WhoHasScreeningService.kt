@@ -9,7 +9,7 @@ import androidx.annotation.RequiresApi
  * WhoHas as the phone's caller ID app (Y, 29 Nov 2026). Android calls this the moment a call starts: any
  * incoming one (from your contacts too, once contacts are allowed) and dialled ones. WhoHas never blocks or
  * silences anything: it lets every call through at once and shows who you know has the number ([RingPopup]).
- * In the version without the call log permission this is also how WhoHas knows of a call ([CallRecorder]).
+ * Only in the version without the call log permission, where this is also how WhoHas knows of a call ([CallRecorder]).
  */
 @RequiresApi(Build.VERSION_CODES.Q)
 class WhoHasScreeningService : CallScreeningService() {

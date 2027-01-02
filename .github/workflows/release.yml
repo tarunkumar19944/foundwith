@@ -18,6 +18,10 @@ on:
         type: choice
         options: [everything, full]
         default: everything
+      checks:
+        description: "for the full version: also the unit checks and a start on a Test Lab phone (left out while things change, Y, 2 Jan 2027)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -83,7 +87,7 @@ jobs:
       - name: Build only the full version
         if: inputs.only == 'full'
         run: >
-          ./gradlew --no-daemon testFullDebugUnitTest assembleFullRelease
+          ./gradlew --no-daemon ${{ inputs.checks && 'testFullDebugUnitTest' || '' }} assembleFullRelease
           -Pfoundwith.versionCode=$VC
           -Pfoundwith.versionName=1.0.$VC
           -Pfoundwith.apiUrl=$API_URL
@@ -107,6 +111,7 @@ jobs:
           find app/build/outputs -name '*.aab' -o -name '*-release.apk' | xargs ls -l | awk '{printf "%8.1f MB  %s\n", $5/1048576, $NF}'
 
       - name: The release build starts on a phone (Test Lab, Robo)
+        if: inputs.only != 'full' || inputs.checks
         run: |
           set -uo pipefail
           apk="$(find app/build/outputs/apk/${{ inputs.only == 'full' && 'full' || 'callerId' }}/release -name '*.apk' | head -1)"
@@ -130,6 +135,10 @@ jobs:
           cp app/build/outputs/mapping/fullRelease/mapping.txt "$out/mapping-full.txt"
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$tools/aapt2" dump badging "$out/WhoHas-full.apk" | grep -E "^package|READ_CALL_LOG"
+          # No caller ID in this one (Y, 2 Jan 2027): nothing may ask to show over other apps.
+          if "$tools/aapt2" dump permissions "$out/WhoHas-full.apk" | grep SYSTEM_ALERT_WINDOW; then
+            echo "::error::the full version asks to show over other apps"; exit 1
+          fi
           "$tools/apksigner" verify --print-certs "$out/WhoHas-full.apk" | grep -m1 "SHA-1"
           gh release delete full-build --yes 2>/dev/null || true
           gh release create full-build "$out"/* --prerelease --target main --title "Full version 1.0.$VC (${GITHUB_SHA::7})" \

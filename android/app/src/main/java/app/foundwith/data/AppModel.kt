@@ -4,9 +4,12 @@ import android.os.SystemClock
 import android.util.Log
 import app.foundwith.AppGraph
 import app.foundwith.BuildConfig
+import app.foundwith.Features
 import app.foundwith.core.CallEvent
 import app.foundwith.core.ChangeItem
 import app.foundwith.core.ChangeNotes
+import app.foundwith.core.ContactEntry
+import app.foundwith.core.HolderText
 import app.foundwith.core.UpdatesOrder
 import app.foundwith.core.LevelRules
 import app.foundwith.core.Levels
@@ -465,6 +468,7 @@ class AppModel(private val graph: AppGraph) {
 
     /** Loads up to [MAX_CACHED_CARDS] cards, keeps them, and notes which counts went up. */
     private suspend fun fetchCards(first: Boolean = false): CachedCards {
+        val sent = store.snapshot()                           // what the server has of this phone as it answers
         val cards = ArrayList<Card>()
         var cursor: String? = null
         var total = 0
@@ -500,6 +504,13 @@ class AppModel(private val graph: AppGraph) {
             val members = circle?.memberRefs?.toSet()
             val index = store.index()
             val contactRefs = _state.value.contacts.mapNotNullTo(HashSet()) { c -> c.e164?.let { index.refByE164[it] } }
+            // A notification for every change (Y, 2 Jan 2027): contacts just saved, and call log numbers that get
+            // their first person. Only what the server had: a contact or call it hasn't heard of yet has no card
+            // either, and would look like "nobody has it" now and like news a moment later.
+            fun refs(entries: Set<String>): Set<String> =
+                entries.mapNotNullTo(HashSet()) { e -> PhoneNumbers.normalise(ContactEntry.raw(e))?.let { index.refByE164[it] } }
+            val sentContacts = if (Features.tellsAtStart && sent != null) refs(sent.contacts) else null
+            val sentCalls = if (Features.tellsAtStart && sent != null && cursor == null) refs(sent.callLog) else emptySet()
             var old = store.changeLog()
             // Once (30 Nov 2026): drop the wrong "0 -> 2" changes for call-log numbers made by 1.0.83-1.0.86.
             if (old != null && !store.zeroChangesCleared) {
@@ -508,12 +519,12 @@ class AppModel(private val graph: AppGraph) {
             }
             // The last look came before this sign-in's first upload finished (1 Dec 2026, emulator test):
             // cards that appear now come from the upload itself, so no "0 -> N" news this round.
-            if (old != null && (store.firstUploadAt == 0L || old.checkedAt < store.firstUploadAt)) old = old.copy(tracked = emptySet())
+            if (old != null && (store.firstUploadAt == 0L || old.checkedAt < store.firstUploadAt)) old = old.copy(tracked = emptySet(), contacts = null)
             val updated = Changes.update(old ?: ChangeLog(), totals, System.currentTimeMillis(),
                 first = first || old == null, members = members, known = known, linkJoined = circle?.invite?.joinedRefs?.toSet(),
-                // Saved contacts only (30 Nov 2026): call-log numbers drop in and out of the list as calls
-                // age, and their coming back looked like "0 -> 2" for many at once (Y's Updates, 7:06 am).
-                tracked = contactRefs, memberSince = circle?.memberSince.orEmpty())
+                // Call-log numbers drop in and out of the list as calls age, and their coming back looked like
+                // "0 -> 2" for many at once (Y's Updates, 30 Nov 2026, 7:06 am): only those the server had count.
+                tracked = contactRefs + sentCalls, memberSince = circle?.memberSince.orEmpty(), contacts = sentContacts)
             store.saveChangeLog(updated)
             if (old != null && !first) notifyNews(old, updated, mine, unique, index)
             notifyLevel(mine?.total, first)
@@ -534,9 +545,11 @@ class AppModel(private val graph: AppGraph) {
         val contacts = _state.value.contactsByE164
         fun e164(ref: String) = index.byRef[ref]?.e164
         val tellChanges = graph.store.notifyChanges
+        val blocked = graph.store.blockedRefs
         val items = if (!tellChanges) emptyList() else ChangeNotes.items(old, updated, mine?.ref).filter { item ->
             when (item) {
                 is ChangeItem.CountUp -> e164(item.ref)?.let { graph.store.lastNotified(it) ?: 0 }?.let { it < item.total } ?: true
+                is ChangeItem.Saved -> item.ref !in blocked
                 else -> true
             }
         }
@@ -564,12 +577,20 @@ class AppModel(private val graph: AppGraph) {
             val label = h.contactRef?.let { index.byRef[it] }
             holderNames[h.id] = Naming.person(label?.name, h.name, label?.e164)
         }
+        fun names(ids: List<String>) = ids.mapNotNull { holderNames[it] }.filterNot { Naming.looksLikeNumber(it) }
+        val byRef = cards.associateBy { it.ref }
         val notes = ChangeNotes.each(plan.rest,
-            label = { ref -> e164(ref)?.let { contacts[it]?.shownName ?: PhoneNumbers.display(it) } ?: "A number" },
-            holders = { ids -> ids.mapNotNull { holderNames[it] }.filterNot { Naming.looksLikeNumber(it) } })
+            // A contact saved a moment ago is in the index before this process reads the contacts again.
+            label = { ref -> e164(ref)?.let { contacts[it]?.shownName ?: index.byRef[ref]?.name ?: PhoneNumbers.display(it) } ?: "A number" },
+            holders = { ids -> names(ids) },
+            savedLine = { saved ->
+                val card = byRef[saved.ref]
+                listOfNotNull(HolderText.haveThis(saved.total, card?.totalIsLowerBound == true),
+                    card?.let { HolderText.youKnowNames(names(it.known.map { h -> h.id }), it.knownTotal) }).joinToString(" · ")
+            })
         val myNumber = _state.value.profile?.phone
         for (note in notes) {
-            val number = if (note.ref == null) myNumber else e164(note.ref)
+            val number = if (note.many) null else if (note.ref == null) myNumber else e164(note.ref)
             notifier.postChange(number, note.title, note.text)
         }
     }

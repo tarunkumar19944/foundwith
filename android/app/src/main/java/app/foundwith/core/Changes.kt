@@ -26,11 +26,16 @@ data class ChangeLog(
     /**
      * Refs of the viewer's saved contacts as last seen, with or without a card (30 Nov 2026): a contact
      * nobody had has no card, so when its first holder comes, 0 -> 1 is a change, not a new card.
-     * Call-log numbers aren't tracked: they come and go from the list as calls age.
+     * The version that tells every change tracks the numbers in the call log too (2 Jan 2027), but only those
+     * the server had when it answered: a number that comes back into the call log isn't "0 -> 2".
      */
     val tracked: Set<String>? = null,
     /** When this log was last brought up to date (1 Dec 2026): a join from before then isn't news. */
     val checkedAt: Long = 0L,
+    /** Refs of the viewer's contacts as last seen, to notice a new one; null until first tracked (2 Jan 2027). */
+    val contacts: Set<String>? = null,
+    /** Contacts the viewer saved whom others have too: ref -> when it was noticed. Kept a week. */
+    val saved: Map<String, Long> = emptyMap(),
 )
 
 /**
@@ -55,8 +60,9 @@ object Changes {
         linkJoined: Set<String>? = null,
         tracked: Set<String>? = null,
         memberSince: Map<String, Long> = emptyMap(),
+        contacts: Set<String>? = null,
     ): ChangeLog {
-        if (first) return ChangeLog(totals, emptyMap(), members, emptyMap(), known, emptyMap(), linkJoined, emptyMap(), tracked, now)
+        if (first) return ChangeLog(totals, emptyMap(), members, emptyMap(), known, emptyMap(), linkJoined, emptyMap(), tracked, now, contacts)
         val changes = log.changes.filterValues { now - it.at <= KEEP_MS }.toMutableMap()
         for ((ref, total) in totals) {
             // A new card isn't "more people", unless the number was already the viewer's with nobody
@@ -98,8 +104,15 @@ object Changes {
         // People who joined with your link since last time. The first time the list is known, it is only the baseline.
         val linked = log.linked.filterValues { now - it <= KEEP_MS }.toMutableMap()
         if (linkJoined != null && log.linkRefs != null) for (ref in linkJoined - log.linkRefs) linked[ref] = now
+        // Contacts saved since last time whom others have too (Y, 2 Jan 2027: a notification for every update,
+        // contacts included). With no contacts before, they were only just allowed: nobody saved them now.
+        val saved = log.saved.filterValues { now - it <= KEEP_MS }.toMutableMap()
+        if (contacts != null) {
+            if (!log.contacts.isNullOrEmpty()) for (ref in contacts - log.contacts) if ((totals[ref] ?: 0) > 0) saved[ref] = now
+            saved.keys.retainAll(contacts)
+        }
         return ChangeLog(totals, changes, members ?: log.members, joined, known ?: log.known, gains, linkJoined ?: log.linkRefs, linked,
-            tracked ?: log.tracked, now)
+            tracked ?: log.tracked, now, contacts ?: log.contacts, saved)
     }
 
     /** Whether a change happened on the same day as [now] (for the green "Today" line). */

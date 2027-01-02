@@ -8,18 +8,22 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import app.foundwith.Features
 import app.foundwith.MainActivity
 import app.foundwith.R
 import app.foundwith.core.AfterCallNote
 import app.foundwith.core.Alert
 import app.foundwith.core.PhoneNumbers
+import app.foundwith.core.ToldCall
 
 /**
  * WhoHas's notifications (22 Nov 2026). One Android channel per kind, so people can also quieten
- * any of them in Android's own settings:
+ * any of them in Android's own settings. In the version that tells as a call starts (2 Jan 2027, [CallStart])
+ * every call where somebody has the number uses the second, as the phone is ringing already:
  *  - "Calls from unknown numbers" (with sound): a missed call from a number not in your contacts, when someone has it.
  *  - "Other calls (no sound)": every other call WhoHas tells about, received or dialled. It pops up
  *    on the screen like the first kind (23 Nov 2026: so it's seen at once), but makes no sound.
@@ -46,19 +50,24 @@ class Notifier(private val context: Context) {
         manager.createNotificationChannels(listOf(
             // Calls make no dot on the app icon (Y, 4 Dec 2026). A channel's dot can't be changed once
             // it's made, so the call channels have new ids; what the person chose for the old ones carries over.
-            keepChoices(manager, "callers", NotificationChannel(CALLS_SOUND, "Calls from unknown numbers", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "After a missed call from a number not in your contacts: who you know has it."
+            keepChoices(manager, "callers", NotificationChannel(CALLS_SOUND,
+                if (Features.tellsAtStart) "Missed calls, told after the call" else "Calls from unknown numbers", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = if (Features.tellsAtStart) "A missed call from a number not in your contacts, when WhoHas could only check after it."
+                    else "After a missed call from a number not in your contacts: who you know has it."
                 setShowBadge(false)
             }),
             // High importance pops the notification up on the screen; no sound and no vibration.
-            keepChoices(manager, "calls_other", NotificationChannel(CALLS_QUIET, "Other calls (no sound)", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "After other calls: shows on the screen, without sound."
+            keepChoices(manager, "calls_other", NotificationChannel(CALLS_QUIET,
+                if (Features.tellsAtStart) "Calls, as they start" else "Other calls (no sound)", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = if (Features.tellsAtStart) "The moment a call starts: who has the number. Shows on the screen, no sound."
+                    else "After other calls: shows on the screen, without sound."
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
             }),
             NotificationChannel(CHANGES, "Changes to your numbers", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Each time someone new has your number or a number you have. Shows on the screen, no sound."
+                description = "Each time someone new has your number or a number you have" +
+                    (if (Features.tellsAtStart) ", or you save a contact that others have too" else "") + ". Shows on the screen, no sound."
                 setSound(null, null)
                 enableVibration(false)
             },
@@ -69,8 +78,10 @@ class Notifier(private val context: Context) {
             },
             // Default importance: the WhoHas icon shows in the status bar (Y, 24 Nov 2026: "without
             // that the user doesn't know there is a notification"), but no pop-up, sound or vibration.
-            keepChoices(manager, "after_call", NotificationChannel(LAST_CALL, "After every call (quiet)", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Calls with nothing new: the WhoHas icon at the top and a note in the panel. No pop-up, no sound."
+            keepChoices(manager, "after_call", NotificationChannel(LAST_CALL,
+                if (Features.tellsAtStart) "Calls, when nobody has the number" else "After every call (quiet)", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = (if (Features.tellsAtStart) "No one on WhoHas has the number" else "Calls with nothing new") +
+                    ": the WhoHas icon at the top and a note in the panel. No pop-up, no sound."
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
@@ -136,8 +147,11 @@ class Notifier(private val context: Context) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    /** Shows (or updates) the notification for one caller. Tapping it opens their card. */
-    fun postCall(note: AfterCallNote) {
+    /**
+     * Shows (or updates) the notification for one caller. Tapping it opens their card. [at]: when the call
+     * was. [popAgain]: a new call pops up also when the note of the one before is still in the panel.
+     */
+    fun postCall(note: AfterCallNote, at: Long = System.currentTimeMillis(), popAgain: Boolean = false) {
         if (note.alert == Alert.NONE || !canPost()) return
         val open = Intent(context, MainActivity::class.java)
             .setAction(ACTION_OPEN_NUMBER)
@@ -146,7 +160,7 @@ class Notifier(private val context: Context) {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val pending = PendingIntent.getActivity(context, note.number.hashCode(), open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        if (note.alert == Alert.QUIET) { postLastCall(note, pending); return }
+        if (note.alert == Alert.QUIET) { postLastCall(note, pending, at); return }
         val channel = if (note.alert == Alert.SOUND) CALLS_SOUND else CALLS_QUIET
         val notification = NotificationCompat.Builder(context, channel)
             // Something new or changed: "New" beside WhoHas at the top of the notification (24 Nov 2026).
@@ -160,10 +174,12 @@ class Notifier(private val context: Context) {
             // Both kinds pop up on the screen; only the first has sound (its channel). Not setSilent:
             // Android never pops up a notification marked silent.
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(!popAgain)
+            .setWhen(at)
             .setAutoCancel(true)
             .setContentIntent(pending)
             .setGroup(GROUP_CALLS)
+            .addExtras(about(note.number))
             .addAction(0, "Copy number", action(ACTION_COPY, note.number))
             .addAction(0, "Truecaller", action(ACTION_TRUECALLER, note.number))
             .build()
@@ -175,11 +191,14 @@ class Notifier(private val context: Context) {
      * A call with nothing new (Y, 24 Nov 2026): one quiet "Last call" note in the notification panel,
      * no pop-up and no sound; the next call replaces it. Share in group when nobody has the number.
      */
-    private fun postLastCall(note: AfterCallNote, open: PendingIntent) {
+    private fun postLastCall(note: AfterCallNote, open: PendingIntent, at: Long) {
         val builder = NotificationCompat.Builder(context, LAST_CALL)
             .setSmallIcon(R.drawable.ic_stat_found_with)
             .setColor(ACCENT)
-            .setSubText("Last call")
+            // Told as the call starts, it isn't the last call yet.
+            .setSubText(if (Features.tellsAtStart) null else "Last call")
+            .setWhen(at)
+            .addExtras(about(note.number))
             .setContentTitle(note.title)
             .setContentText(note.text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(note.text))
@@ -194,6 +213,27 @@ class Notifier(private val context: Context) {
         @Suppress("MissingPermission")
         runCatching { NotificationManagerCompat.from(context).notify(TAG_LAST_CALL, 1, builder.build()) }
     }
+
+    /**
+     * A call that was told about as it started turned out missed (Y, 2 Jan 2027): the same notification says
+     * so, in its place, without popping up again. Opened or swiped away, it has been seen and stays away.
+     */
+    fun postMissed(told: ToldCall, title: String) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val tag = if (told.nobody) TAG_LAST_CALL else TAG_CALL
+        val there = runCatching { manager.activeNotifications }.getOrNull().orEmpty()
+            .any { it.tag == tag && it.notification.extras.getString(EXTRA_NUMBER) == told.e164 }
+        if (!there) return
+        postCall(AfterCallNote(if (told.nobody) Alert.QUIET else Alert.SILENT, title, told.text, told.e164, told.isNew, told.nobody), told.at)
+    }
+
+    /** The note about a call from this number goes. */
+    fun cancelCall(e164: String) {
+        runCatching { NotificationManagerCompat.from(context).cancel(TAG_CALL, e164.hashCode()) }
+    }
+
+    /** Which number a call note is about, to find it again. */
+    private fun about(e164: String) = Bundle().apply { putString(EXTRA_NUMBER, e164) }
 
     /**
      * Caller ID without "Display over other apps" (29 Nov 2026): who is calling and who you know has the

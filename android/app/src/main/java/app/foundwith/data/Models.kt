@@ -44,6 +44,12 @@ data class Card(
 ) {
     /** Everyone the viewer knows who has the number, including any beyond the listed ones. */
     val knownTotal: Int get() = if (knownCount >= 0) maxOf(knownCount, known.size) else known.size
+
+    /** The card as an answer about [number], to tell about a call before the server answers. */
+    fun asLookup(number: String): LookupResult = LookupResult(ref = ref, number = number, context = "call", total = total,
+        totalIsLowerBound = totalIsLowerBound, known = known, others = others, more = more, name = name,
+        popularName = popularName, popularNamePeople = popularNamePeople, knownCount = knownCount,
+        onFoundWith = onFoundWith, ownerId = ownerId)
 }
 
 @Serializable

@@ -95,31 +95,56 @@ object AfterCallRules {
         else -> "Call from $who"
     }
 
+    fun isSaved(info: CallerInfo): Boolean = !info.contactName.isNullOrBlank() && !Naming.looksLikeNumber(info.contactName)
+
+    /** Your contact's name, else the number. */
+    fun who(info: CallerInfo, e164: String): String = if (isSaved(info)) info.contactName!!.trim() else PhoneNumbers.display(e164)
+
+    /** "Missed call: Raju Plumber"; "2 missed calls: +91 98450 31207" when a number that isn't saved keeps calling. */
+    fun missedTitle(saved: Boolean, who: String, repeats: Int): String =
+        if (!saved && repeats >= 2) "$repeats missed calls: $who" else "Missed call: $who"
+
+    /** Who has the number, for one that somebody has. With no one known, plainly "on WhoHas": a notification has no other context. */
+    private fun whoHas(info: CallerInfo): String =
+        if (info.knownNames.isNotEmpty()) HolderText.knownTo(info.knownNames, info.total, info.lowerBound)
+        else "${HolderText.count(info.total, info.lowerBound)} on WhoHas " +
+            (if (info.total == 1 && !info.lowerBound) "has" else "have") + " this number"
+
+    /** The same with the caller's name first, for a number that isn't in your contacts. */
+    private fun whoHasNamed(info: CallerInfo, e164: String): String {
+        val name = Naming.of(null, info.ownerName, info.popularName, e164)
+        return when (name.source) {
+            NameSource.THEIR_OWN -> "Their own name: ${name.text} · ${whoHas(info)}"
+            NameSource.POPULAR -> "People know it as “${name.text}” · ${whoHas(info)}"
+            else -> whoHas(info)
+        }
+    }
+
     /**
      * [everyCall] (Y, 24 Nov 2026, "Tell me after every call"): a call with nothing new is told too,
-     * quietly ([Alert.QUIET]); what is new or changed pops up, marked New.
+     * quietly ([Alert.QUIET]); what is new or changed pops up, marked New. [popEvery] (the full version, Y,
+     * 2 Jan 2027): every call pops up when somebody has the number, also with nothing new.
      */
-    fun decide(call: CallEvent, info: CallerInfo, hourOfDay: Int, repeats: Int = 1, everyCall: Boolean = false): AfterCallNote {
+    fun decide(call: CallEvent, info: CallerInfo, hourOfDay: Int, repeats: Int = 1, everyCall: Boolean = false,
+               popEvery: Boolean = false): AfterCallNote {
         val news = news(call, info, hourOfDay, repeats)
         if (news.alert != Alert.NONE) return news.copy(isNew = true)
         if (!everyCall || call.isHidden || info.blocked) return news
         val e164 = call.e164 ?: return news
-        val saved = !info.contactName.isNullOrBlank() && !Naming.looksLikeNumber(info.contactName)
-        val who = if (saved) info.contactName!!.trim() else PhoneNumbers.display(e164)
-        val missed = call.type == CallType.MISSED || call.type == CallType.REJECTED
+        val saved = isSaved(info)
+        val who = who(info, e164)
         val title = when {
             call.isDialled -> "You called $who"
-            missed && !saved && repeats >= 2 -> "$repeats missed calls: $who"
-            missed -> "Missed call: $who"
+            call.type == CallType.MISSED || call.type == CallType.REJECTED -> missedTitle(saved, who, repeats)
             else -> otherTitle(call.type, who)
         }
         val text = when {
             info.total <= 0 -> if (saved) HolderText.NO_ONE_ELSE else HolderText.NO_ONE + " yet"
-            info.knownNames.isNotEmpty() -> HolderText.knownTo(info.knownNames, info.total, info.lowerBound)
-            else -> "${HolderText.count(info.total, info.lowerBound)} on WhoHas " +
-                (if (info.total == 1 && !info.lowerBound) "has" else "have") + " this number"
+            popEvery && !saved -> whoHasNamed(info, e164)
+            else -> whoHas(info)
         }
-        return AfterCallNote(Alert.QUIET, title, text, e164, isNew = false, nobody = info.total <= 0)
+        return AfterCallNote(if (popEvery && info.total > 0) Alert.SILENT else Alert.QUIET, title, text, e164,
+            isNew = false, nobody = info.total <= 0)
     }
 
     private fun news(call: CallEvent, info: CallerInfo, hourOfDay: Int, repeats: Int): AfterCallNote {
@@ -127,14 +152,12 @@ object AfterCallRules {
         val e164 = call.e164 ?: return AfterCallNote.NONE
         val dialled = call.isDialled
         val missed = call.type == CallType.MISSED || call.type == CallType.REJECTED
-        val saved = !info.contactName.isNullOrBlank() && !Naming.looksLikeNumber(info.contactName)
-        val line = HolderText.knownTo(info.knownNames, info.total, info.lowerBound)
+        val who = who(info, e164)
         if (info.lastNotified != null && info.total <= info.lastNotified) return AfterCallNote.NONE
 
-        if (saved) {
+        if (isSaved(info)) {
             val before = info.previousTotal ?: return AfterCallNote.NONE
             if (info.total <= before) return AfterCallNote.NONE
-            val who = info.contactName!!.trim()
             val title = when {
                 dialled -> "You called $who"
                 missed -> "Missed call: $who"
@@ -144,22 +167,12 @@ object AfterCallRules {
         }
 
         if (info.total <= 0) return AfterCallNote.NONE
-        val name = Naming.of(null, info.ownerName, info.popularName, e164)
-        val number = PhoneNumbers.display(e164)
         val title = when {
-            dialled -> "You called $number"
-            !missed -> otherTitle(call.type, number)
-            repeats >= 2 -> "$repeats missed calls: $number"
-            else -> "Missed call: $number"
+            dialled -> "You called $who"
+            missed -> missedTitle(saved = false, who, repeats)
+            else -> otherTitle(call.type, who)
         }
-        // With no one known, say it plainly with "on WhoHas": the notification has no other context.
-        val who = if (info.knownNames.isEmpty()) "${HolderText.count(info.total, info.lowerBound)} on WhoHas " +
-            (if (info.total == 1 && !info.lowerBound) "has" else "have") + " this number" else line
-        val text = when (name.source) {
-            NameSource.THEIR_OWN -> "Their own name: ${name.text} · $who"
-            NameSource.POPULAR -> "People know it as “${name.text}” · $who"
-            else -> who
-        }
+        val text = whoHasNamed(info, e164)
         val alert = if (missed && !isQuiet(hourOfDay)) Alert.SOUND else Alert.SILENT
         return AfterCallNote(alert, title, text, e164)
     }

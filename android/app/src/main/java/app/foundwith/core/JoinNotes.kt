@@ -65,7 +65,7 @@ object JoinNotes {
         val rest = ArrayList<ChangeItem>()
         for (item in items) when (item) {
             is ChangeItem.CountUp -> if (item.ref in byRef) news += item.ref else rest += item
-            is ChangeItem.NowKnown -> rest += item
+            is ChangeItem.NowKnown, is ChangeItem.Saved -> rest += item
             is ChangeItem.MineUp -> {
                 val theirs = item.ids.mapNotNull { byHolder[it] }
                 theirs.mapTo(news) { it.ref }

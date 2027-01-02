@@ -1,13 +1,17 @@
 package app.foundwith.data
 
 import android.content.Context
+import app.foundwith.core.CallSwitch
 import app.foundwith.core.ChangeLog
 import app.foundwith.core.CountChange
 import app.foundwith.core.KnownGain
 import app.foundwith.core.HealthDay
 import app.foundwith.core.HeldBack
 import app.foundwith.core.OwnCall
+import app.foundwith.core.PhoneNow
 import app.foundwith.core.Snapshot
+import app.foundwith.core.ToldCall
+import app.foundwith.core.ToldCalls
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -47,6 +51,8 @@ private data class ChangeFile(
     val linked: Map<String, Long> = emptyMap(),
     val tracked: List<String>? = null,
     @SerialName("checked_at") val checkedAt: Long = 0L,
+    val contacts: List<String>? = null,
+    val saved: Map<String, Long> = emptyMap(),
 )
 
 @Serializable
@@ -66,6 +72,19 @@ private data class CallsFile(
 
 @Serializable
 private data class HealthRow(val day: String, val seen: Int, val checked: Int, val in10: Int = 0, val in60: Int = 0)
+
+/** A call that was told about as it started ([ToldCall]). */
+@Serializable
+private data class ToldRow(
+    val number: String,
+    val at: Long,
+    val out: Boolean = false,
+    val who: String = "",
+    val saved: Boolean = false,
+    val text: String = "",
+    @SerialName("new") val isNew: Boolean = false,
+    val nobody: Boolean = false,
+)
 
 /** A call WhoHas saw itself ([OwnCall]). */
 @Serializable
@@ -285,6 +304,16 @@ class LocalStore(context: Context) {
     var notifyOtherCalls: Boolean
         get() = prefs.getBoolean("n_other_calls", true)
         set(value) { prefs.edit().putBoolean("n_other_calls", value).apply() }
+    /** All three call switches off: nothing will be shown, so nothing is looked up (no network, no battery). */
+    val tellsCalls: Boolean get() = notifyUnknownCalls || notifyOtherCalls || notifyEveryCall
+
+    /** In the version that tells as a call starts, every call belongs to one of the three switches. */
+    fun wants(switch: CallSwitch): Boolean = when (switch) {
+        CallSwitch.UNKNOWN -> notifyUnknownCalls
+        CallSwitch.OTHER -> notifyOtherCalls
+        CallSwitch.NOBODY -> notifyEveryCall
+    }
+
     /**
      * Calls WhoHas had an answer for (30 Nov 2026), for asking permissions when they're needed: the
      * latest one's known name and time (for "Your 4:10 pm caller is known to Priya"), and how many.
@@ -434,6 +463,8 @@ class LocalStore(context: Context) {
             file.linked,
             file.tracked?.toSet(),
             file.checkedAt,
+            file.contacts?.toSet(),
+            file.saved,
         )
     }
 
@@ -449,6 +480,8 @@ class LocalStore(context: Context) {
             value.linked,
             value.tracked?.toList(),
             value.checkedAt,
+            value.contacts?.toList(),
+            value.saved,
         ))
 
     // ---------------------------------------------------------------- after calls
@@ -465,6 +498,20 @@ class LocalStore(context: Context) {
             lateAt = lateAt.sorted().takeLast(50),
             health = health?.let { HealthRow(it.day, it.callsSeen, it.callsChecked, it.within10s, it.within60s) },
         ))
+
+    /** Ringing, on a call or quiet, as Android last said ([PhoneNow]); kept here because Android may stop WhoHas in between. */
+    var phoneNow: PhoneNow
+        get() = PhoneNow.decode(prefs.getString("phone_now", null))
+        set(value) { prefs.edit().putString("phone_now", value.encode()).apply() }
+
+    /** Calls that were told about as they started, oldest first. */
+    suspend fun toldCalls(): List<ToldCall> = read(TOLD_CALLS, toldList).orEmpty()
+        .map { ToldCall(it.number, it.at, it.out, it.who, it.saved, it.text, it.isNew, it.nobody) }
+
+    suspend fun saveToldCall(call: ToldCall) = write(TOLD_CALLS, toldList,
+        ToldCalls.add(toldCalls(), call).map { ToldRow(it.e164, it.at, it.dialled, it.who, it.saved, it.text, it.isNew, it.nobody) })
+
+    private val toldList = ListSerializer(ToldRow.serializer())
 
     /**
      * The calls WhoHas saw itself, oldest first, in the version without the call log permission
@@ -555,6 +602,7 @@ class LocalStore(context: Context) {
         const val CALL_LOOKUPS = "call_lookups.json"
         const val SEARCHES = "searches.json"
         const val OWN_CALLS = "own_calls.json"
+        const val TOLD_CALLS = "told_calls.json"
         const val MAX_CALL_LOOKUPS = 50
         const val CALL_LOOKUP_KEEP_MS = 24 * 60 * 60 * 1000L
     }

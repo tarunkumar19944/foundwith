@@ -19,10 +19,15 @@ import app.foundwith.core.Alert
 import app.foundwith.core.Brands
 import app.foundwith.core.CallCatchUp
 import app.foundwith.core.CallEvent
+import app.foundwith.core.CallStartRules
+import app.foundwith.core.CallType
 import app.foundwith.core.CallerInfo
 import app.foundwith.core.HealthDay
 import app.foundwith.core.Naming
+import app.foundwith.core.ToldCalls
 import app.foundwith.data.ApiException
+import app.foundwith.data.Holder
+import app.foundwith.data.LookupResult
 import app.foundwith.data.OfflineException
 import app.foundwith.graph
 import java.time.Duration
@@ -137,6 +142,10 @@ object AfterCall {
             health = HealthDay(today)
         }
 
+        // Calls that were told about as they started (the full version): nothing new about them now.
+        if (Features.tellsAtStart) CallStart.settle()
+        val told = if (Features.tellsAtStart) graph.store.toldCalls() else emptyList()
+
         val calls = graph.book.calls(sinceMs = now - CallCatchUp.LOOK_BACK_MS, limit = 300)
         if (STARTED !in handled) {
             // First run after allowing the call log: calls from before that are history, not news.
@@ -160,12 +169,20 @@ object AfterCall {
         val hour = LocalTime.now(zone).hour
         var needsRetry = false
 
-        // Both call switches off: nothing will be shown, so nothing is looked up (no network, no battery).
-        val notifying = graph.store.notifyUnknownCalls || graph.store.notifyOtherCalls || graph.store.notifyEveryCall
+        val notifying = graph.store.tellsCalls
         for (call in plan.toNotify) {
             val e164 = call.e164
             if (e164 == null || !notifying) {          // hidden number, or calls switched off: nothing to look up
                 handled += call.id
+                continue
+            }
+            val atStart = ToldCalls.of(call, told)
+            if (atStart != null) {
+                handled += call.id
+                health = health.seen(checkedInTime = true, secondsAfterEnd = 0)
+                if (call.type == CallType.MISSED || call.type == CallType.REJECTED) graph.notifier.postMissed(atStart,
+                    AfterCallRules.missedTitle(atStart.saved, atStart.who, CallCatchUp.repeats(call, calls)))
+                Log.i(TAG, "call ${call.id} ${call.type}: told as it started")
                 continue
             }
             // Only this number's contact, not the whole address book: it's quicker.
@@ -190,19 +207,21 @@ object AfterCall {
             health = health.seen(checkedInTime = true, secondsAfterEnd = ((System.currentTimeMillis() - call.endedAt) / 1000).coerceAtLeast(0))
             Log.i(TAG, "call ${call.id} checked ${System.currentTimeMillis() - call.endedAt} ms after it ended")
             if (info == null) continue
-            val note = AfterCallRules.decide(call, info, hour, CallCatchUp.repeats(call, calls), everyCall = graph.store.notifyEveryCall)
+            val note = AfterCallRules.decide(call, info, hour, CallCatchUp.repeats(call, calls),
+                everyCall = Features.tellsAtStart || graph.store.notifyEveryCall, popEvery = Features.tellsAtStart)
             Log.i(TAG, "call ${call.id} ${call.type}: ${note.alert} (has ${info.total}, name ${info.ownerName != null})")
             // Asking for permissions when they're needed (30 Nov 2026): a call WhoHas had an answer for
             // is the moment to offer notifications and, after three, caller ID.
             if (info.total > 0 && !call.isHidden) graph.store.foundCaller(info.knownNames.firstOrNull(), call.at)
-            val wanted = when (note.alert) {
-                Alert.SOUND -> graph.store.notifyUnknownCalls
-                Alert.SILENT -> graph.store.notifyOtherCalls
-                Alert.QUIET -> graph.store.notifyEveryCall
-                Alert.NONE -> false
+            val wanted = when {
+                note.alert == Alert.NONE -> false
+                Features.tellsAtStart -> graph.store.wants(CallStartRules.switchFor(call.isDialled, AfterCallRules.isSaved(info), note))
+                note.alert == Alert.SOUND -> graph.store.notifyUnknownCalls
+                note.alert == Alert.SILENT -> graph.store.notifyOtherCalls
+                else -> graph.store.notifyEveryCall
             }
             if (wanted) {
-                graph.notifier.postCall(note)
+                graph.notifier.postCall(note, popAgain = Features.tellsAtStart)
                 // A quiet note isn't news: the next change to this number still pops up.
                 if (note.alert != Alert.QUIET) graph.store.setLastNotified(e164, info.total)
             }
@@ -234,21 +253,27 @@ object AfterCall {
         // The card opened from the notification shows this same result, without looking again.
         graph.lookups[e164] = result
         runCatching { graph.store.saveCallLookup(e164, result) }
-        val names = (result.known).map { holder ->
-            val label = holder.contactRef?.let { graph.store.index().byRef[it] }
-            Naming.person(label?.name, holder.name, label?.e164)
-        }.filterNot { Naming.looksLikeNumber(it) }   // "Known to +91 …" tells nobody anything
-        return CallerInfo(
-            contactName = contactName,
-            total = result.total,
-            lowerBound = result.totalIsLowerBound,
-            knownNames = names,
-            ownerName = result.name,
-            popularName = result.popularName,
-            previousTotal = (ref ?: result.ref).let { baseline[it] },
-            blocked = result.ref in blocked || result.hidden || result.takenOut,
-            lastNotified = context.graph.store.lastNotified(e164),
-        )
+        return callerInfo(context, contactName, ref, baseline, blocked, graph.store.lastNotified(e164), result)
+    }
+
+    /** What a look-up says about a caller, with the names this phone has for the people in it. */
+    internal suspend fun callerInfo(context: Context, contactName: String?, ref: String?, baseline: Map<String, Int>,
+                                    blocked: Set<String>, lastNotified: Int?, result: LookupResult): CallerInfo = CallerInfo(
+        contactName = contactName,
+        total = result.total,
+        lowerBound = result.totalIsLowerBound,
+        knownNames = result.known.mapNotNull { holderName(context, it) },
+        ownerName = result.name,
+        popularName = result.popularName,
+        previousTotal = (ref ?: result.ref).let { baseline[it] },
+        blocked = result.ref in blocked || result.hidden || result.takenOut,
+        lastNotified = lastNotified,
+    )
+
+    /** What you call someone who has the number; null without a name: "Known to +91 …" tells nobody anything. */
+    internal suspend fun holderName(context: Context, holder: Holder): String? {
+        val label = holder.contactRef?.let { context.graph.store.index().byRef[it] }
+        return Naming.person(label?.name, holder.name, label?.e164).takeUnless { Naming.looksLikeNumber(it) }
     }
 
     private suspend fun sendHealth(context: Context, day: HealthDay) {

@@ -49,4 +49,16 @@ class ChangeNotesTest {
         // Someone you know only by number has no name to say.
         assertEquals("Now 25", ChangeNotes.each(items, label = { "" }, holders = { emptyList() }).single().text)
     }
+
+    /** You save a contact whom others have too (Y, 2 Jan 2027). Many at once are one notification. */
+    @Test
+    fun newContactsAreTold() {
+        fun saved(n: Int) = (1..n).map { ChangeItem.Saved("c$it", it + 1) }
+        val one = ChangeNotes.each(saved(1), label = { "Raju Plumber" }, holders = { it }, savedLine = { HolderText.haveThis(it.total) + " · You know Priya" })
+        assertEquals(listOf(ChangeNotes.One("c1", "New contact: Raju Plumber", "2 people have this number · You know Priya")), one)
+        assertEquals(3, ChangeNotes.each(saved(3), label = { it }, holders = { it }).size)
+        val many = ChangeNotes.each(saved(12) + ChangeItem.CountUp("x", 1, 4), label = { it.uppercase() }, holders = { it })
+        assertEquals(listOf("X", "Others have 12 of your new contacts"), many.map { it.title })
+        assertEquals(ChangeNotes.One(null, "Others have 12 of your new contacts", "C1, C2 and 10 more", many = true), many.last())
+    }
 }

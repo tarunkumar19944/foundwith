@@ -12,10 +12,22 @@ import app.foundwith.core.CallsFrom
 object Features {
     const val callLog: Boolean = BuildConfig.CALL_LOG
 
-    /** The Calls tab, the notes after calls and the card while it rings. An app can be the caller ID app since Android 10. */
+    /** The Calls tab and the notes about calls. An app can be the caller ID app since Android 10. */
     val calls: Boolean get() = BuildConfig.CALLS && (callLog || Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
 
     val callsFrom: CallsFrom get() = if (!calls) CallsFrom.NOWHERE else if (callLog) CallsFrom.CALL_LOG else CallsFrom.CALLER_ID
+
+    /**
+     * The phone's caller ID app: the card over the ringing screen. Only in the version without the call log
+     * permission, which sees calls no other way (Y, 2 Jan 2027: "I don't want any caller id in this app").
+     */
+    const val callerId: Boolean = BuildConfig.CALLS && !BuildConfig.CALL_LOG
+
+    /**
+     * Calls are told about the moment they start ([app.foundwith.call.CallStart], Y, 2 Jan 2027), and every change
+     * in the call log and the contacts is. Android says the number that early only to an app that may read the call log.
+     */
+    const val tellsAtStart: Boolean = BuildConfig.CALLS && BuildConfig.CALL_LOG
 
     /**
      * A number's page with the Circle (Y, 2 Jan 2027, ui/NumberPage). Only the full version has it until Y has

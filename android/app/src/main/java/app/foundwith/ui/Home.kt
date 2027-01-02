@@ -727,13 +727,13 @@ private fun Banners(graph: AppGraph, state: AppState, onFix: () -> Unit, onTurnO
             val at = graph.store.foundAt
             val who = graph.store.foundName
             val title = if (at > 0 && who != null) "Your ${timeOfDay(at)} caller is known to $who" else "WhoHas found who has a caller's number"
-            Banner(Icons.Filled.Notifications, "$title. Get told right after every call.", "Turn on", onAction = onTellAfterCalls,
+            Banner(Icons.Filled.Notifications, "$title. Get told ${if (Features.tellsAtStart) "the moment a call starts" else "right after every call"}.",
+                "Turn on", onAction = onTellAfterCalls,
                 onClose = { graph.store.closeBanner("after_calls"); closedTick++ })
         }
-        // Step 4: caller ID, after three calls WhoHas had an answer for.
+        // Step 4, in the version that is the caller ID app: its card, after three calls WhoHas had an answer for.
         callsOn && callerId.available && !callerId.ready && graph.store.foundCallers >= 3 && graph.store.bannerShows("caller_id") ->
-            Banner(Icons.Filled.Call, if (Features.callLog) "See this while it rings, not after. Set WhoHas as your caller ID app."
-                else "See this on top of the ringing screen. Let WhoHas show over other apps.", "Set up", onAction = callerId.start,
+            Banner(Icons.Filled.Call, "See this on top of the ringing screen. Let WhoHas show over other apps.", "Set up", onAction = callerId.start,
                 onClose = { graph.store.closeBanner("caller_id"); closedTick++ })
     }
 }
@@ -906,6 +906,11 @@ internal fun updateItems(state: AppState): List<UpdateItem> {
         if (ref in state.blockedRefs) continue
         e164Of(ref)?.let { events += UpdateEvent(it, at, UpdateWhat.JOINED); joinedNumbers += it }
     }
+    // A contact you saved whom others have too (2 Jan 2027): it was told, so it's here.
+    for ((ref, at) in log.saved) {
+        if (ref == mineRef || ref in state.blockedRefs) continue
+        e164Of(ref)?.let { events += UpdateEvent(it, at, UpdateWhat.SAVED) }
+    }
     for (gain in log.gains.values) {
         if (gain.ref == mineRef || gain.ref in state.blockedRefs) continue
         val e164 = e164Of(gain.ref) ?: continue
@@ -1075,6 +1080,7 @@ internal fun AppState.changeLine(item: UpdateItem, since: Long): ChangeLine? {
         UpdateWhat.NOW_KNOWN -> ref?.let { changes.gains[it] }?.ids.orEmpty()
             .firstNotNullOfOrNull { id -> card?.known?.firstOrNull { it.id == id }?.let { personName(it) } }
             ?.let { "Now known to $it" }
+        UpdateWhat.SAVED -> "New contact · ${lineFor(card, onYourPhone = true)}"
         UpdateWhat.CALL -> null
     } ?: return null
     return ChangeLine(text, change.what)
@@ -1211,7 +1217,8 @@ private fun NotificationsCard(onTurnOn: () -> Unit, onLater: () -> Unit) {
     if (dismissed) return
     WhCard {
         Text("Turn on notifications", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("Get told who knows a caller right after a missed call.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (Features.tellsAtStart) "Get told who knows a caller the moment the phone rings." else "Get told who knows a caller right after a missed call.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PrimaryButton("Turn on", { dismissed = true; onTurnOn() }, Modifier.weight(1f))
             OutlinedButton(onClick = { dismissed = true; onLater() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp),

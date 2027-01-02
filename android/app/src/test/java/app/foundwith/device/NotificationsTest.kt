@@ -15,6 +15,7 @@ import app.foundwith.call.Notifier
 import app.foundwith.call.NumberActionActivity
 import app.foundwith.core.AfterCallNote
 import app.foundwith.core.Alert
+import app.foundwith.core.ToldCall
 import app.foundwith.data.LocalStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -138,6 +139,32 @@ class NotificationsTest {
         assertEquals("unknown_callers", n.channelId)
         assertEquals(listOf("Copy number", "Truecaller"), n.actions.map { it.title.toString() })
         assertEquals("Missed call: +91 77609 34418", n.extras.getString("android.title"))
+    }
+
+    @Test
+    fun aCallToldAsItStartedIsNamedMissedInItsPlace() {
+        // Y, 2 Jan 2027: "Not at end, just start". The note comes as the phone rings and stays.
+        val at = System.currentTimeMillis() - 30_000
+        val once = android.app.Notification.FLAG_ONLY_ALERT_ONCE
+        val raju = ToldCall("+917760934418", at, false, "+91 77609 34418", false, "Known to Priya and Meena")
+        notifier.postCall(AfterCallNote(Alert.SILENT, "Call from +91 77609 34418", raju.text, raju.e164), at, popAgain = true)
+        assertEquals("a new call pops up", 0, posted().single().flags and once)
+        notifier.postMissed(raju, "Missed call: +91 77609 34418")
+        val n = posted().single()
+        assertEquals("Missed call: +91 77609 34418", n.extras.getString("android.title"))
+        assertEquals("Known to Priya and Meena", n.extras.getString("android.text"))
+        assertEquals("keeps the time of the call", at, n.`when`)
+        assertTrue("no second pop-up", n.flags and once != 0)
+        // Opened or swiped away: it stays away. Another number's note isn't touched either.
+        notifier.cancelCallNotes()
+        notifier.postMissed(raju, "Missed call: +91 77609 34418")
+        assertTrue(posted().isEmpty())
+        val nobody = ToldCall("+919876543210", at, false, "+91 98765 43210", false, "No one on WhoHas has this number yet", nobody = true)
+        notifier.postCall(AfterCallNote(Alert.QUIET, "Call from +91 98765 43210", nobody.text, nobody.e164, nobody = true), at)
+        notifier.postMissed(nobody.copy(e164 = "+919876500000"), "Missed call: +91 98765 00000")
+        assertEquals("Call from +91 98765 43210", posted().single().extras.getString("android.title"))
+        notifier.postMissed(nobody, "Missed call: +91 98765 43210")
+        assertEquals("Missed call: +91 98765 43210", posted().single().extras.getString("android.title"))
     }
 
     @Test

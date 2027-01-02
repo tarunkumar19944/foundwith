@@ -1,25 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Only in the "full" flavour. Google Play requires a Permissions Declaration for it. -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
-    <!-- Phone (24 Nov 2026): only to know at once when a call ends, so the after-call notification
-         comes in a second or two. WhoHas never listens to or records calls. -->
+    <!-- Phone (24 Nov 2026): to know at once when a call starts and ends, so its notification comes as it
+         starts (2 Jan 2027). WhoHas never listens to or records calls. No caller ID here (Y, 2 Jan 2027):
+         no card over the ringing screen, no "display over other apps". The callerId flavour has those. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <!-- Caller ID (29 Nov 2026): the small card over the ringing screen. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application>
-        <!-- Caller ID (29 Nov 2026): Android calls this when a call starts, if WhoHas is the caller ID
-             app. It never blocks a call; it shows who you know has the number. -->
-        <service
-            android:name="app.foundwith.call.WhoHasScreeningService"
-            android:permission="android.permission.BIND_SCREENING_SERVICE"
-            android:exported="true"
-            tools:targetApi="q">
-            <intent-filter>
-                <action android:name="android.telecom.CallScreeningService" />
-            </intent-filter>
-        </service>
         <receiver
             android:name="app.foundwith.call.CallEndedReceiver"
             android:exported="true">

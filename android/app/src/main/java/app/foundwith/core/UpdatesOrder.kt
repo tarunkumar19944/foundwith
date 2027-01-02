@@ -4,7 +4,7 @@ package app.foundwith.core
  * What last happened to a number in Updates. When two happen at the same moment, the earlier one
  * in this list names the row.
  */
-enum class UpdateWhat { NOW_KNOWN, JOINED, COUNT_UP, CALL }
+enum class UpdateWhat { NOW_KNOWN, JOINED, COUNT_UP, SAVED, CALL }
 
 data class UpdateEvent(val e164: String, val at: Long, val what: UpdateWhat)
 

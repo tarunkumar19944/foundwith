@@ -21,13 +21,15 @@ import app.foundwith.call.RingPopup
 /**
  * Setting up caller ID (Y, 29 Nov 2026), in two Android prompts: WhoHas as the caller ID app, then
  * "Display over other apps" for the card over the ringing screen. [ready] refreshes when you come back.
+ * [available]: only in the version that is the caller ID app; the one with the call log tells with a
+ * notification as the call starts (2 Jan 2027).
  */
 class CallerIdSetup(val ready: Boolean, val available: Boolean, val start: () -> Unit)
 
 @Composable
 fun rememberCallerIdSetup(): CallerIdSetup {
     val context = LocalContext.current
-    val available = Features.calls && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    val available = Features.callerId && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     var ready by remember { mutableStateOf(RingPopup.isReady(context)) }
     LifecycleResumeEffect(Unit) {
         ready = RingPopup.isReady(context)

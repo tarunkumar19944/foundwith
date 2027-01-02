@@ -145,13 +145,13 @@ fun SettingsScreen(graph: AppGraph, onBack: () -> Unit, onPage: (String) -> Unit
         }
         SettingRow(Icons.Filled.Notifications, "Notifications", if (notesOn) "On" else "Off", notesOn) { onPage("notifications") }
         if (Features.calls) {
-            SettingRow(Icons.Filled.Phone, "Phone · told right after calls", if (phoneOn) "On" else "Turn on", phoneOn) {
+            SettingRow(Icons.Filled.Phone, if (Features.tellsAtStart) "Phone · told when a call starts" else "Phone · told right after calls",
+                if (phoneOn) "On" else "Turn on", phoneOn) {
                 if (phoneOn) context.openAppSettings() else permission(Manifest.permission.READ_PHONE_STATE)
             }
-            // Without the call log permission this comes after Caller ID, whose card on Home says what is sent.
-            if (callerId.available && (Features.callLog || callsOn))
-                SettingRow(Icons.Filled.Call, if (Features.callLog) "Caller ID · while it rings" else "Card while it rings",
-                    if (callerId.ready) "On" else "Set up", callerId.ready) {
+            // Only where WhoHas is the caller ID app, and after Caller ID, whose card on Home says what is sent.
+            if (callerId.available && callsOn)
+                SettingRow(Icons.Filled.Call, "Card while it rings", if (callerId.ready) "On" else "Set up", callerId.ready) {
                     if (callerId.ready) onPage("notifications") else callerId.start()
                 }
         }
@@ -200,8 +200,9 @@ fun NotificationsScreen(graph: AppGraph, onBack: () -> Unit, onFix: () -> Unit) 
             // Without Phone, after-call notes wait for Android to run WhoHas: a few minutes late (24 Nov 2026).
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Tell me right after a call", fontWeight = FontWeight.SemiBold)
-                    Text("Needs Phone. Without it, notifications can come a few minutes late.",
+                    Text(if (Features.tellsAtStart) "Tell me the moment a call starts" else "Tell me right after a call", fontWeight = FontWeight.SemiBold)
+                    Text(if (Features.tellsAtStart) "Needs Phone. Without it, notifications come after the call, sometimes a few minutes late."
+                        else "Needs Phone. Without it, notifications can come a few minutes late.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = {
@@ -211,33 +212,39 @@ fun NotificationsScreen(graph: AppGraph, onBack: () -> Unit, onFix: () -> Unit) 
             }
         }
         if (Features.calls) {
-            // Caller ID (29 Nov 2026): the card while the phone rings. In the version without the call log
-            // permission it is there once caller ID is on: the card on Home, which says what is sent, comes first.
+            // Caller ID (29 Nov 2026): the card while the phone rings, in the version that is the caller ID app. It is
+            // there once caller ID is on: the card on Home, which says what is sent, comes first.
             val callerId = rememberCallerIdSetup()
             var ring by remember { mutableStateOf(graph.store.ringCard) }
-            if (Features.callLog || graph.book.seesCalls()) {
+            if (Features.callerId && graph.book.seesCalls()) {
                 ToggleRow("Show who knows the caller while it rings",
                     if (callerId.ready || !callerId.available) "A small card over the ringing screen, before you pick up."
-                    else if (Features.callLog) "Needs two Android settings: caller ID app and display over other apps."
                     else "Needs one Android setting: display over other apps.", ring) {
                     ring = it; graph.store.ringCard = it
                     if (it && !callerId.ready && callerId.available) callerId.start()
                 }
                 if (ring && callerId.available && !callerId.ready) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = callerId.start) { Text(if (Features.callLog) "Set up caller ID" else "Set up") }
+                    TextButton(onClick = callerId.start) { Text("Set up") }
                 }
             }
-            ToggleRow("Calls from unknown numbers", "A missed call from a number not in your contacts, when someone has it. Pops up, with sound.", unknown) {
+            // The version that tells as a call starts (Y, 2 Jan 2027): the same three switches, for every call.
+            val atStart = Features.tellsAtStart
+            ToggleRow("Calls from unknown numbers", if (atStart) "As the phone rings: who has the caller's number. Pops up."
+                else "A missed call from a number not in your contacts, when someone has it. Pops up, with sound.", unknown) {
                 unknown = it; graph.store.notifyUnknownCalls = it
             }
-            ToggleRow("Other calls", "Received and dialled calls, when something is new. Pops up, no sound.", other) {
+            ToggleRow("Other calls", if (atStart) "Calls from your contacts and calls you make, as they start. Pops up, no sound."
+                else "Received and dialled calls, when something is new. Pops up, no sound.", other) {
                 other = it; graph.store.notifyOtherCalls = it
             }
-            ToggleRow("Tell me after every call", "Calls with nothing new arrive quietly, in the notification panel.", every) {
+            ToggleRow(if (atStart) "Numbers nobody has" else "Tell me after every call", if (atStart) "These calls arrive quietly, in the notification panel."
+                else "Calls with nothing new arrive quietly, in the notification panel.", every) {
                 every = it; graph.store.notifyEveryCall = it
             }
         }
-        ToggleRow("Changes to your numbers", "Each time more people have a number, or someone you know has a caller's number. Pops up, no sound.", changes) {
+        ToggleRow("Changes to your numbers", if (Features.tellsAtStart)
+            "More people have a number in your contacts or call log, someone you know now has it, or others have a contact you save. Pops up, no sound."
+            else "Each time more people have a number, or someone you know has a caller's number. Pops up, no sound.", changes) {
             changes = it; graph.store.notifyChanges = it
         }
         ToggleRow("Friends who join", "Someone in your contacts joins WhoHas, or anyone joins with your link. Pops up, no sound.", joined) {
@@ -249,7 +256,9 @@ fun NotificationsScreen(graph: AppGraph, onBack: () -> Unit, onFix: () -> Unit) 
         Text("No sound from 9 pm to 9 am.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         if (Features.calls) {
-            TextButton(onClick = onFix, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Not getting notifications after calls?") }
+            TextButton(onClick = onFix, modifier = Modifier.padding(horizontal = 8.dp)) {
+                Text(if (Features.tellsAtStart) "Not getting notifications for calls?" else "Not getting notifications after calls?")
+            }
         }
     }
 }

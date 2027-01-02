@@ -113,6 +113,49 @@ class SearchAndChangesTest {
         assertEquals(CountChange("new", 0, 2, t + 180_000), later.changes["new"])
     }
 
+    /** A notification for every change, in the call log and the contacts (Y, 2 Jan 2027). */
+    @Test fun contactsYouSaveAndCallersWhoGetTheirFirstPersonAreNews() {
+        val t = 1_000_000L
+        val start = Changes.update(ChangeLog(), mapOf("mum" to 3), t, first = true, tracked = setOf("mum", "caller"), contacts = setOf("mum"))
+        assertEquals(emptyMap<String, Long>(), start.saved)
+        // "raju" has people, "asha" has nobody yet; "caller", only in the call log, gets the first one.
+        val next = Changes.update(start, mapOf("mum" to 3, "raju" to 5, "caller" to 1), t + 60_000,
+            tracked = setOf("mum", "raju", "asha", "caller"), contacts = setOf("mum", "raju", "asha"))
+        assertEquals(mapOf("raju" to t + 60_000), next.saved)
+        assertEquals(mapOf("caller" to CountChange("caller", 0, 1, t + 60_000)), next.changes)
+        assertEquals(setOf(ChangeItem.CountUp("caller", 1, 1), ChangeItem.Saved("raju", 5)), ChangeNotes.items(start, next, "me").toSet())
+        // Nothing new at the next look, and "asha" gets her first person later.
+        val same = Changes.update(next, mapOf("mum" to 3, "raju" to 5, "caller" to 1), t + 120_000,
+            tracked = setOf("mum", "raju", "asha", "caller"), contacts = setOf("mum", "raju", "asha"))
+        assertEquals(emptyList<ChangeItem>(), ChangeNotes.items(next, same, "me"))
+        val later = Changes.update(same, mapOf("mum" to 3, "raju" to 5, "caller" to 1, "asha" to 1), t + 180_000,
+            tracked = setOf("mum", "raju", "asha", "caller"), contacts = setOf("mum", "raju", "asha"))
+        assertEquals(listOf<ChangeItem>(ChangeItem.CountUp("asha", 1, 1)), ChangeNotes.items(same, later, "me"))
+        // Deleted again, and after a week, it's gone.
+        assertEquals(emptyMap<String, Long>(), Changes.update(next, mapOf("mum" to 3), t + 70_000, contacts = setOf("mum")).saved)
+        assertEquals(emptyMap<String, Long>(), Changes.update(next, mapOf("mum" to 3, "raju" to 5), t + 8 * 24 * 3_600_000L, contacts = setOf("mum", "raju")).saved)
+    }
+
+    /** A caller whom others have, saved as a contact: one notification, also when the count went up with it. */
+    @Test fun aCallerSavedAsAContactIsOneNotification() {
+        val t = 1_000_000L
+        val start = Changes.update(ChangeLog(), mapOf("raju" to 5, "mum" to 1), t, first = true, contacts = setOf("mum"))
+        val next = Changes.update(start, mapOf("raju" to 6, "mum" to 1), t + 60_000, contacts = setOf("mum", "raju"))
+        assertEquals(listOf<ChangeItem>(ChangeItem.Saved("raju", 6)), ChangeNotes.items(start, next, "me"))
+        // Your own number, saved as "Me", isn't.
+        val me = Changes.update(start, mapOf("raju" to 5, "mum" to 1, "me" to 9), t + 60_000, contacts = setOf("mum", "me"))
+        assertEquals(emptyList<ChangeItem>(), ChangeNotes.items(start, me, "me"))
+    }
+
+    /** Contacts only just allowed, the version for Google Play, and a phone that updates to this: nobody saved anything now. */
+    @Test fun contactsThatWereThereAllAlongAreNotNews() {
+        val t = 1_000_000L
+        val totals = mapOf("raju" to 5, "mum" to 1)
+        for (before in listOf<Set<String>?>(null, emptySet()))
+            assertEquals(emptyMap<String, Long>(), Changes.update(ChangeLog(baseline = totals, contacts = before), totals, t, contacts = setOf("raju", "mum")).saved)
+        assertEquals(emptyMap<String, Long>(), Changes.update(ChangeLog(baseline = totals, contacts = setOf("mum")), totals, t).saved)
+    }
+
     /** A join shows when they joined, not when the phone noticed (Y, 30 Nov 2026: Muneer at 8:45 am). */
     @Test fun joinKeepsTheirOwnTime() {
         val day = 24 * 60 * 60 * 1000L

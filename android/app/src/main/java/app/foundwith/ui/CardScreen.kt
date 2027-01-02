@@ -200,7 +200,8 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
         if (mine) null
         else updateItems(state).firstOrNull { it.e164 == e164 }
             ?.takeIf { UpdatesOrder.isNew(it, state.dotsSince, state.seenNumbers[e164]) }
-            ?.let { item -> state.changeLine(item, state.markSince(e164))?.let { item to it } }
+            // That you saved it isn't news on its own page, which says who has it anyway.
+            ?.let { item -> state.changeLine(item, state.markSince(e164))?.takeIf { it.what != UpdateWhat.SAVED }?.let { item to it } }
     }
     val newPeople = remember(e164) {
         if (opened?.second?.what == UpdateWhat.NOW_KNOWN) card?.ref?.let { state.changes.gains[it]?.ids }.orEmpty().toSet() else emptySet()

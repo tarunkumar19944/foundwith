@@ -42,12 +42,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [31, 33, 34]
-        flavour: [full]
-        include:
-          # The version for Google Play (24 Dec 2026): the same card, with no call log permission.
-          - { api: 30, flavour: callerId }
-          - { api: 34, flavour: callerId }
+        # Only the version for Google Play has caller ID (Y, 2 Jan 2027); the full one tells with a notification.
+        api: [30, 31, 33, 34]
+        flavour: [callerId]
     steps:
       - uses: actions/checkout@v5
 

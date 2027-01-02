@@ -136,14 +136,15 @@ class FeaturesTest {
         check("1 Contacts count stays gone after leaving", badge("Contacts") == null)
         check("1 Updates count still there (not opened yet)", (badge("Updates") ?: 0) >= 1)
 
-        // 2: the call-log number's holder isn't news.
+        // 2: the call-log number's first holder is news too (Y, 2 Jan 2027: a notification for every change, the
+        // call log included). Until then it wasn't, as numbers coming back into the call log looked like news.
         refreshUntil(60_000) { (graph.model.state.value.cardFor(callLog66)?.total ?: 0) >= 1 }
         val state = graph.model.state.value
         val ref66 = state.index.refByE164[callLog66]
         val ref67 = state.index.refByE164[contact67]
         log("2 refs: 66=$ref66 67=$ref67 changes=${state.changes.changes.values.map { "${state.index.byRef[it.ref]?.e164}:${it.before}->${it.now}" }}")
         check("2 the call-log number got its holder", (state.cardFor(callLog66)?.total ?: 0) >= 1)
-        check("2 no '0 -> 1' change for the call-log-only number", ref66 == null || ref66 !in state.changes.changes.keys)
+        check("2 the call-log number's first holder IS a change", ref66 != null && ref66 in state.changes.changes.keys)
         check("2 the saved contact's first holder IS a change", ref67 != null && ref67 in state.changes.changes.keys)
         tapTab("Updates")
         settle()

@@ -39,7 +39,8 @@ import kotlinx.coroutines.withTimeout
 
 /**
  * Caller ID (Y, 29 Nov 2026): while the phone rings, who is calling (their name, 22 Dec 2026) and who you
- * know has the number, before you pick up. The words are in [Ringing].
+ * know has the number, before you pick up. The words are in [Ringing]. Only in the version without the call log
+ * permission (Y, 2 Jan 2027): the other tells with a notification as the call starts ([CallStart]).
  *
  * Started by [WhoHasScreeningService] (when WhoHas is the phone's caller ID app; Android calls it the
  * moment a call from a number not in your contacts starts) and by the phone's "ringing" signal in
@@ -58,17 +59,13 @@ object RingPopup {
 
     /** WhoHas holds the caller ID role (Android 10+). */
     fun isCallerId(context: Context): Boolean =
-        Features.calls && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        Features.callerId && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
 
     fun canOverlay(context: Context): Boolean = Settings.canDrawOverlays(context)
 
-    /**
-     * Caller ID is fully on: the role (or Phone, where the call log permission makes Android give the number
-     * with "ringing"), and the card over the ringing screen.
-     */
-    fun isReady(context: Context): Boolean =
-        (isCallerId(context) || (Features.callLog && context.graph.book.hasPhonePermission())) && canOverlay(context)
+    /** Caller ID is fully on: the role, and the card over the ringing screen. */
+    fun isReady(context: Context): Boolean = isCallerId(context) && canOverlay(context)
 
     /**
      * The phone started ringing with [raw]: look up who has it and show the card. Twice for one call is once.
@@ -79,8 +76,8 @@ object RingPopup {
         val graph = app.graph
         val e164 = PhoneNumbers.normalise(raw) ?: return null
         if (!graph.auth.isSignedIn || !graph.store.ringCard) { Log.i(TAG, "ringing: off or signed out"); return null }
-        // Without the call log version's permission question, the caller ID card is where the person agrees.
-        if (!Features.callLog && !graph.book.seesCalls()) { Log.i(TAG, "ringing: not agreed yet"); return null }
+        // The caller ID card on Home is where the person agrees.
+        if (!graph.book.seesCalls()) { Log.i(TAG, "ringing: not agreed yet"); return null }
         when (call.signal(e164, System.currentTimeMillis(), fromAndroid = alreadyRinging)) {
             RingingCall.Signal.SAME -> return null
             RingingCall.Signal.LATE -> { Log.i(TAG, "ringing: late word of the call before, ignored"); return null }

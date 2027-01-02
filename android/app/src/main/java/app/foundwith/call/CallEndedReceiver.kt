@@ -7,16 +7,18 @@ import android.telephony.TelephonyManager
 import android.util.Log
 import app.foundwith.Features
 import app.foundwith.graph
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * "Call ended" from Android itself (Y, 24 Nov 2026: notifications for missed and dialled calls came
- * minutes late on a Pixel). Android delivers the phone's state to this receiver at once even when
- * WhoHas is closed, unlike the call-log job, which Android may hold back for apps not used often.
+ * "Ringing", "on a call" and "call ended" from Android itself (Y, 24 Nov 2026: notifications for missed and
+ * dialled calls came minutes late on a Pixel). Android delivers the phone's state to this receiver at once
+ * even when WhoHas is closed, unlike the call-log job, which Android may hold back for apps not used often.
  * Needs the Phone permission (READ_PHONE_STATE); without it this never runs and the call-log
  * watcher and job still do the work, only slower.
  *
+ * In the version with the call log permission a call is told about as it starts (2 Jan 2027, [CallStart]).
  * When the phone goes back to idle, the call is written to the call log a moment later: this waits
  * for it (up to about 8 seconds), then checks, within the 10 seconds Android gives a receiver.
  *
@@ -27,37 +29,35 @@ class CallEndedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (!Features.calls || intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
         val at = System.currentTimeMillis()
+        // Android sends each signal twice, once with the number: only to an app that may read the call log.
+        @Suppress("DEPRECATION")
+        val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)?.takeIf { it.isNotBlank() }
         when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
-            // Ringing: caller ID while it rings (29 Nov 2026). Android sends this twice, once with the
-            // number (only to apps allowed the call log); RingPopup shows one card per call.
             TelephonyManager.EXTRA_STATE_RINGING -> {
-                @Suppress("DEPRECATION")
-                val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
-                if (number.isNullOrBlank()) return
-                // Stay awake until the card has its answer (a few seconds at most).
-                val job = RingPopup.ringing(context, number, alreadyRinging = true) ?: return
-                val pending = goAsync()
-                job.invokeOnCompletion { pending.finish() }
+                stayAwakeFor(if (Features.tellsAtStart) CallStart.ringing(context, number, at)
+                    else number?.let { RingPopup.ringing(context, it, alreadyRinging = true) })
                 return
             }
-            // Android can hand over "ended" for a call late, after the next one started ringing: then
-            // the phone is ringing now, and that card stays (29 Nov 2026, the emulator test).
             TelephonyManager.EXTRA_STATE_OFFHOOK -> {
+                if (Features.tellsAtStart) { stayAwakeFor(CallStart.offHook(context, number, at)); return }
+                // Android can hand over "ended" for a call late, after the next one started ringing: then
+                // the phone is ringing now, and that card stays (29 Nov 2026, the emulator test).
                 if (!RingPopup.stillRinging(context)) RingPopup.gone(context)
-                if (!Features.callLog && context.graph.book.seesCalls()) {
-                    val late = state(context) == TelephonyManager.CALL_STATE_RINGING
+                if (context.graph.book.seesCalls()) {
+                    val late = phoneState(context) == TelephonyManager.CALL_STATE_RINGING
                     val pending = goAsync()
                     context.graph.scope.launch { try { CallRecorder.pickedUp(context, at, older = late) } finally { pending.finish() } }
                 }
                 return
             }
-            TelephonyManager.EXTRA_STATE_IDLE -> if (!RingPopup.stillRinging(context)) RingPopup.gone(context)
+            TelephonyManager.EXTRA_STATE_IDLE -> if (Features.tellsAtStart) CallStart.ended(context)
+                else if (!RingPopup.stillRinging(context)) RingPopup.gone(context)
             else -> return
         }
         val app = context.applicationContext
         val graph = app.graph
         if (!graph.auth.isSignedIn || !graph.store.syncEnabledHint || !graph.book.seesCalls()) return
-        val late = state(context) != TelephonyManager.CALL_STATE_IDLE
+        val late = phoneState(context) != TelephonyManager.CALL_STATE_IDLE
         val pending = goAsync()
         graph.scope.launch {
             try {
@@ -82,11 +82,12 @@ class CallEndedReceiver : BroadcastReceiver() {
         }
     }
 
-    /** The phone's state right now: the signal itself can come seconds late. Phone is allowed, or it wouldn't have come. */
-    private fun state(context: Context): Int = runCatching {
-        @Suppress("DEPRECATION", "MissingPermission")
-        context.getSystemService(TelephonyManager::class.java).callState
-    }.getOrDefault(TelephonyManager.CALL_STATE_IDLE)
+    /** The phone keeps WhoHas awake until the look-up has its answer (a few seconds at most). */
+    private fun stayAwakeFor(job: Job?) {
+        if (job == null) return
+        val pending = goAsync()
+        job.invokeOnCompletion { pending.finish() }
+    }
 
     private companion object {
         const val STEP_MS = 400L
