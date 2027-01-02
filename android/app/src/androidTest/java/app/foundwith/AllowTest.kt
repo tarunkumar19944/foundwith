@@ -69,7 +69,7 @@ class AllowTest {
         shot("allow-a3-call-log-card")
         check("k3 the tabs are open", has(By.text("Contacts")) && has(By.text("Updates")))
         check("k3 the card says what is sent, also with the app closed", has(By.text(DataNotice.CALLS_SENT)))
-        check("k3 the card says only you see it", has(By.text(DataNotice.CALLS_SEEN)))
+        check("k3 the card says who sees it: calls count too (2 Jan 2027)", has(By.text(DataNotice.CALLS_COUNT)) && has(By.text(DataNotice.CALLS_COUNT_WHO)))
 
         tap(By.text("Allow call log"))
         check("k4 Android asks for the call log", asks("call log"))

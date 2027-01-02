@@ -50,7 +50,7 @@ async def test_upgrade_from_v01_keeps_existing_accounts_working(v01_database, id
     await conn.execute(
         "INSERT INTO lookup_quota (user_id, kind, day, used) SELECT id, 'search', (now() AT TIME ZONE 'Asia/Kolkata')::date, 2 FROM users WHERE auth_uid = 'uid-arjun'")
 
-    assert await apply_migrations(conn) == ["0002_safety_and_lifecycle", "0003_holder_counts", "0004_invites", "0005_names_calls_and_push", "0006_name_holds", "0007_tells", "0008_call_speed", "0009_test_accounts", "0010_call_log_is_private"]
+    assert await apply_migrations(conn) == ["0002_safety_and_lifecycle", "0003_holder_counts", "0004_invites", "0005_names_calls_and_push", "0006_name_holds", "0007_tells", "0008_call_speed", "0009_test_accounts", "0010_call_log_is_private", "0011_calls_that_count"]
     assert await apply_migrations(conn) == []                              # running again is a no-op
     # The holder counts are backfilled from the address books that were already there.
     assert (await conn.fetchrow("SELECT holders FROM number_stats WHERE number_hmac = $1::bytea", plumber))["holders"] == 2
@@ -95,11 +95,14 @@ async def test_0010_takes_call_logs_out_of_the_counts(v01_database, identity):
     count = "SELECT holders, holders_day_start FROM number_stats WHERE number_hmac = $1::bytea"
     assert (await conn.fetchrow(count, plumber))["holders"] == 2 and (await conn.fetchrow(count, driver))["holders"] == 1
 
-    assert await apply_migrations(conn) == ["0010_call_log_is_private"]
+    assert await apply_migrations(conn) == ["0010_call_log_is_private", "0011_calls_that_count"]
     row = await conn.fetchrow(count, plumber)
     assert row["holders"] == 1 and row["holders_day_start"] == 1           # only Arjun saved the plumber
     assert await conn.fetchrow(count, driver) is None                      # nobody saved the driver
     assert await conn.fetchval("SELECT count(*) FROM user_numbers") == 3   # nobody's own list lost anything
+    # 0011: nobody's calls are shown to anyone until they say yes on the full version's card.
+    assert await conn.fetchval("SELECT count(*) FROM user_numbers WHERE call_shared") == 0
+    assert await conn.fetchval("SELECT count(*) FROM users WHERE calls_shared_at IS NOT NULL") == 0
 
     # The triggers follow the new rule from here on, whatever happens to the rows.
     await conn.execute("UPDATE user_numbers SET in_contacts = TRUE WHERE number_hmac = $1::bytea", driver)

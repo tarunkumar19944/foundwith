@@ -70,6 +70,8 @@ class HolderTextTest {
         assertEquals("Many people have it.", lines[3].first)
         assertEquals("It's often a business, or someone who calls a lot of people.", lines[3].second)
         assertEquals(1, HolderText.meaning(0, 0).size)
+        // The full version, where calls count too (2 Jan 2027).
+        assertEquals("It's in their contacts, or they had a call with it.", HolderText.meaning(total = 12, knownCount = 3, calls = true)[0].second)
         assertEquals("23 people have your number.", HolderText.meaning(23, 6, mine = true)[0].first)
     }
 

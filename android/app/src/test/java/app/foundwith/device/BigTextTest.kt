@@ -23,6 +23,7 @@ import app.foundwith.core.CallEvent
 import app.foundwith.core.CallType
 import app.foundwith.core.ChangeLog
 import app.foundwith.core.CountChange
+import app.foundwith.Features
 import app.foundwith.core.DataNotice
 import app.foundwith.core.Level
 import app.foundwith.core.ReportReason
@@ -132,7 +133,8 @@ class BigTextTest {
     @Test fun allowCardsAt200PercentText() {
         RuntimeEnvironment.setFontScale(2.0f)
         shot("big-200-allow-cards") { AllowCard(onAllow = {}, onHowItWorks = {}, onNotNow = {}); AllowCallLogCard(onAllow = {}) }
-        for (text in listOf(DataNotice.CONTACTS_SENT, DataNotice.CONTACTS_SEEN, "Allow contacts", "Not now", DataNotice.CALLS_SENT, DataNotice.CALLS_SEEN, "Allow call log"))
+        val seen = if (Features.callsCanCount) DataNotice.CALLS_COUNT else DataNotice.CALLS_SEEN
+        for (text in listOf(DataNotice.CONTACTS_SENT, DataNotice.CONTACTS_SEEN, "Allow contacts", "Not now", DataNotice.CALLS_SENT, seen, "Allow call log"))
             compose.onNodeWithText(text).assertIsDisplayed()
     }
 

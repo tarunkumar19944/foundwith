@@ -185,7 +185,7 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
             }
             composable(Routes.BLOCKED) { BlockedScreen(graph, onBack = { nav.popBackStack() }) }
             composable(Routes.HELP) { HelpScreen(onBack = { nav.popBackStack() }, onHowItWorks = { nav.navigate(Routes.HOW) }) }
-            composable(Routes.HOW) { HowItWorksScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.HOW) { HowItWorksScreen(onBack = { nav.popBackStack() }, callsCount = Features.callsCanCount && graph.store.callsCount == true) }
             composable(Routes.FIX) { PhoneFixScreen(graph, onBack = { nav.popBackStack() }) }
         }
     }

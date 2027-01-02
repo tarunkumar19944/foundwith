@@ -3,7 +3,9 @@
   1. A user takes part (their numbers count for others) only after allowing it, with consent to the
      current terms. Before that they can still see their own number's count and search, by count.
   2. A person "has" a number when it is in their contacts. Their call log is only for them (23 Dec
-     2026): it gives them their own cards, and never counts or shows them to anyone else.
+     2026): it gives them their own cards, and never counts or shows them to anyone else. Except
+     between people who said yes to it in the full version, which isn't on Google Play (2 Jan
+     2027): for them, each other's calls count like contacts.
   3. "Found with N": everyone taking part who has the number, never counting the viewer. With
      visibility "known" (the default) only people the viewer knows are named: people whose own
      number is in the viewer's contacts or call log. The rest are a count.
@@ -30,7 +32,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, NamedTuple
 
 import anyio
 
@@ -68,6 +70,24 @@ MAX_PUSH_NUMBERS = 2000   # numbers per sync whose holders get a live update
 
 
 # ---------------------------------------------------------------- results
+
+class Flags(NamedTuple):
+    """How one number stands in a person's list on the server."""
+    contact: bool = False
+    call: bool = False
+    hidden: bool = False
+    shared: bool = False     # the call may be shown to people who share theirs (2 Jan 2027)
+
+    @property
+    def counts(self) -> bool:
+        """For everyone: only contacts do."""
+        return self.contact and not self.hidden
+
+    @property
+    def counts_with_calls(self) -> bool:
+        """For people who share their own calls: calls others share count like contacts."""
+        return (self.contact or (self.call and self.shared)) and not self.hidden
+
 
 @dataclass
 class Holder:
@@ -355,6 +375,9 @@ class Service:
                 "consent_current": user["consent_version"] == s.consent_version,
                 "first_sync_at": _iso(user["first_sync_at"]),
             },
+            # What they said on the full version's card: their calls count for people who said yes too. It lives
+            # with the account, so signing in again doesn't ask again. The version on Google Play ignores it.
+            "calls_count": user["calls_shared_at"] is not None,
             "quota": {
                 "search": {"limit": search_limit, "left": max(0, search_limit - used.get("search", 0))},
                 "call": {"limit": s.call_daily_limit, "left": max(0, s.call_daily_limit - used.get("call", 0))},
@@ -449,16 +472,17 @@ class Service:
         return locked
 
     async def _write_numbers(self, conn: Conn, locked: Row, target: dict[bytes, tuple[bool, bool]],
-                             dropping: Sequence[bytes], existing: dict[bytes, tuple[bool, bool, bool]],
-                             stored_total_before: int) -> tuple[list[bytes], int, int, list[bytes]]:
-        """Store `target` (number -> flags, in admission order) and drop the address-book flags of
-        `dropping`. Numbers already stored are kept for free. New numbers are admitted from the
-        person's allowance; what doesn't fit is deferred, never rejected.
+                             dropping: Sequence[bytes], existing: dict[bytes, Flags], stored_total_before: int,
+                             share: bool) -> tuple[list[bytes], int, int, list[bytes], list[bytes]]:
+        """Store `target` (number -> in contacts, in calls; in admission order) and drop the address-book
+        flags of `dropping`. Numbers already stored are kept for free. New numbers are admitted from the
+        person's allowance; what doesn't fit is deferred, never rejected. [share]: the calls may be shown
+        to other people who share theirs.
         Returns (numbers stored now from `target`, how many were deferred, how many were removed,
-        numbers whose holder counts changed)."""
+        numbers whose holder counts changed, numbers whose counts changed only for people who share calls)."""
         s = self.settings
         user_id = locked["id"]
-        stored_before = {d for d, (in_c, in_l, _) in existing.items() if in_c or in_l}
+        stored_before = {d for d, f in existing.items() if f.contact or f.call}
         kept = [d for d in target if d in stored_before]
         new = [d for d in target if d not in stored_before]
         dropped_stored = sum(1 for d in dropping if d in stored_before)
@@ -474,40 +498,38 @@ class Service:
         n_admit = max(0, min(len(new), room, int(available)))
         admitted = new[:n_admit]
 
-        changes: list[tuple[bytes, bool, bool]] = []
+        changes: list[tuple[bytes, Flags]] = []
         for digest in kept + admitted:
             in_c, in_l = target[digest]
-            old = existing.get(digest)
-            if old is None or old[0] != in_c or old[1] != in_l:
-                changes.append((digest, in_c, in_l))
+            old = existing.get(digest, Flags())
+            now = Flags(in_c, in_l, old.hidden, in_l and share)
+            if now != old:
+                changes.append((digest, now))
         removed: list[bytes] = []
         cleared: list[bytes] = []
         for digest in dropping:
             old = existing.get(digest)
             if old is None:
                 continue
-            in_c, in_l, hidden = old
-            if not hidden:
+            if not old.hidden:
                 removed.append(digest)
-            elif in_c or in_l:
+            elif old.contact or old.call:
                 cleared.append(digest)  # keep the hide choice, drop the address-book flags
 
         # Lock every holder count this write will change before changing anything, in one
         # statement and in number order (see repo.lock_counts).
-        def counted(flags: tuple[bool, bool, bool] | None) -> bool:
-            return bool(flags) and flags[0] and not flags[2]
-
-        affected = [d for d, in_c, _ in changes
-                    if counted(existing.get(d)) != (in_c and not (existing.get(d) or (False, False, False))[2])]
-        affected += [d for d in removed if counted(existing.get(d))]
+        steps = [(d, existing.get(d, Flags()), now) for d, now in changes] + [(d, existing[d], Flags()) for d in removed]
+        affected = [d for d, old, now in steps if old.counts != now.counts]
+        by_calls = [d for d, old, now in steps
+                    if old.counts == now.counts and old.counts_with_calls != now.counts_with_calls]
         await repo.lock_counts(conn, affected)
         changes.sort()
-        await repo.upsert_numbers(conn, user_id, [c[0] for c in changes],
-                                  [c[1] for c in changes], [c[2] for c in changes])
+        await repo.upsert_numbers(conn, user_id, [d for d, _ in changes], [f.contact for _, f in changes],
+                                  [f.call for _, f in changes], [f.shared for _, f in changes])
         await repo.clear_flags_of_hidden(conn, user_id, sorted(cleared))
         await repo.delete_numbers(conn, user_id, sorted(removed))
         await repo.mark_synced(conn, user_id, available - n_admit)
-        return kept + admitted, len(new) - n_admit, len(removed), affected
+        return kept + admitted, len(new) - n_admit, len(removed), affected, by_calls
 
     async def _in_transaction(self, work: Any) -> Any:
         """Run `work(conn)` in a transaction, retrying a couple of times if Postgres aborts it to
@@ -522,11 +544,15 @@ class Service:
                 log.info("retrying a transaction after a lock conflict", extra={"event": "txn_retry"})
         raise AssertionError("unreachable")
 
-    async def sync_numbers(self, user: Row, contacts: Sequence[str], call_log: Sequence[str]) -> dict[str, Any]:
+    async def sync_numbers(self, user: Row, contacts: Sequence[str], call_log: Sequence[str],
+                           calls_count: bool | None = None) -> dict[str, Any]:
         """Replace the user's synced numbers with this snapshot of their phone.
 
         Numbers already stored are kept for free. New numbers are admitted, contacts first, from the
-        person's allowance; what doesn't fit is deferred to a later sync, never rejected."""
+        person's allowance; what doesn't fit is deferred to a later sync, never rejected.
+
+        [calls_count]: what the person said on the full version's card about their calls (2 Jan 2027). None
+        from the version on Google Play, whose calls never count; the answer given elsewhere stays."""
         e164_of: dict[bytes, str] = {}
         cache: dict[str, bytes] = {}
         names: dict[bytes, str] = {}
@@ -542,14 +568,16 @@ class Service:
             # Numbers whose owners opted out are never stored.
             suppressed = {bytes(r["number_hmac"]) for r in await repo.suppressed_among(conn, list(wanted))}
             target = {d: f for d, f in wanted.items() if d not in suppressed}
-            existing = {bytes(r["number_hmac"]): (r["in_contacts"], r["in_call_log"], r["hidden"])
+            existing = {bytes(r["number_hmac"]): Flags(r["in_contacts"], r["in_call_log"], r["hidden"], r["call_shared"])
                         for r in await repo.own_numbers(conn, user["id"])}
-            stored_total = sum(1 for in_c, in_l, _ in existing.values() if in_c or in_l)
+            stored_before = {d for d, f in existing.items() if f.contact or f.call}
             dropping = [d for d in existing if d not in target]
-            stored, deferred, removed, affected = await self._write_numbers(conn, locked, target, dropping, existing, stored_total)
+            stored, deferred, removed, affected, by_calls = await self._write_numbers(
+                conn, locked, target, dropping, existing, len(stored_before), share=calls_count is True)
+            if calls_count is not None:
+                await repo.set_calls_shared(conn, user["id"], calls_count)
             await self._store_names(conn, user["id"], stored, target, names)
-            stored_before = {d for d, (in_c, in_l, _) in existing.items() if in_c or in_l}
-            news.update(affected=affected, joined=locked["first_sync_at"] is None and bool(stored))
+            news.update(affected=affected, by_calls=by_calls, joined=locked["first_sync_at"] is None and bool(stored))
             return {
                 # Only numbers that are now stored get a reference.
                 "refs": {e164_of[d]: to_ref(d) for d in stored},
@@ -563,11 +591,12 @@ class Service:
             }
 
         result = await self._in_transaction(work)
-        await self._queue_after_sync(user, news.get("affected", []), news.get("joined", False))
+        await self._queue_after_sync(user, news.get("affected", []), news.get("joined", False), by_calls=news.get("by_calls", []))
         return result
 
     async def apply_changes(self, user: Row, contacts_added: Sequence[Any], contacts_removed: Sequence[Any],
-                            call_log_added: Sequence[Any], call_log_removed: Sequence[Any]) -> dict[str, Any]:
+                            call_log_added: Sequence[Any], call_log_removed: Sequence[Any],
+                            calls_count: bool | None = None) -> dict[str, Any]:
         """Apply what changed on the phone since the last sync, so a newly saved contact gets its
         card in seconds instead of waiting for the next full sync. The full sync still runs now and
         then and is the source of truth. A number on both an added and a removed list for the same
@@ -588,9 +617,9 @@ class Service:
             if locked["first_sync_at"] is None:
                 raise FullSyncRequired("Send your full address book once before sending changes.")
             suppressed = {bytes(r["number_hmac"]) for r in await repo.suppressed_among(conn, touched)}
-            existing = {bytes(r["number_hmac"]): (r["in_contacts"], r["in_call_log"], r["hidden"])
+            existing = {bytes(r["number_hmac"]): Flags(r["in_contacts"], r["in_call_log"], r["hidden"], r["call_shared"])
                         for r in await repo.own_numbers_among(conn, user["id"], touched)}
-            flags = {d: list(existing.get(d, (False, False, False))[:2]) for d in touched}
+            flags = {d: list(existing.get(d, Flags())[:2]) for d in touched}
             for d in c_rem:
                 flags[d][0] = False
             for d in l_rem:
@@ -605,12 +634,15 @@ class Service:
                       if (flags[d][0] or flags[d][1]) and d not in suppressed}
             dropping = [d for d in touched if d not in target and d in existing]
             stored_total = await repo.count_stored(conn, user["id"])
-            stored, deferred, removed, affected = await self._write_numbers(conn, locked, target, dropping, existing, stored_total)
+            stored, deferred, removed, affected, by_calls = await self._write_numbers(
+                conn, locked, target, dropping, existing, stored_total, share=calls_count is True)
+            if calls_count is not None:
+                await repo.set_calls_shared(conn, user["id"], calls_count)
             # Names: new contacts get theirs; a number that stopped being a contact loses its name.
             await self._store_names(conn, user["id"], [d for d in stored if d in set(c_add) or d in set(c_rem)],
                                     target, names)
-            stored_before = {d for d, (in_c, in_l, _) in existing.items() if in_c or in_l}
-            news["affected"] = affected
+            stored_before = {d for d, f in existing.items() if f.contact or f.call}
+            news.update(affected=affected, by_calls=by_calls)
             return {
                 "refs": {e164_of[d]: to_ref(d) for d in stored if d in e164_of},
                 "stats": {
@@ -622,22 +654,25 @@ class Service:
             }
 
         result = await self._in_transaction(work)
-        await self._queue_after_sync(user, news.get("affected", []), False, wait_for_gap=True)
+        await self._queue_after_sync(user, news.get("affected", []), False, wait_for_gap=True, by_calls=news.get("by_calls", []))
         return result
 
     async def _queue_after_sync(self, user: Row, affected: Sequence[bytes], joined: bool,
-                                wait_for_gap: bool = False) -> None:
+                                wait_for_gap: bool = False, by_calls: Sequence[bytes] = ()) -> None:
         """After a sync: the people whose cards it changed get a live update, and when someone
-        takes part for the first time, everyone who has their number hears it now. Best effort:
-        a failure here never fails the sync."""
+        takes part for the first time, everyone who has their number hears it now. [by_calls]: cards that
+        changed only for people who share their calls. Best effort: a failure here never fails the sync."""
         s = self.settings
-        if s.push_mode == "off" or not (affected or joined):
+        if s.push_mode == "off" or not (affected or joined or by_calls):
             return
         try:
             async with self.db.acquire() as conn:
                 if affected:
                     await repo.queue_card_pushes(conn, user["id"], sorted(affected)[:MAX_PUSH_NUMBERS], s.cards_push_gap_s)
                     await repo.queue_owner_pushes(conn, user["id"], sorted(affected)[:MAX_PUSH_NUMBERS], s.cards_push_gap_s)
+                if by_calls:
+                    await repo.queue_card_pushes(conn, user["id"], sorted(by_calls)[:MAX_PUSH_NUMBERS], s.cards_push_gap_s, calls=True)
+                    await repo.queue_owner_pushes(conn, user["id"], sorted(by_calls)[:MAX_PUSH_NUMBERS], s.cards_push_gap_s, calls=True)
                 if joined:
                     own = bytes(user["phone_hmac"])
                     await repo.queue_joined_pushes(conn, user["id"], own, await repo.excluded_ids(conn, user["id"], own))
@@ -650,10 +685,11 @@ class Service:
         # (wait_for_gap), this request waits it out, at most the gap, and sends then: the server
         # stops working once it has answered, and the next minute's run would be up to a minute
         # late (2 Dec 2026). Whole-book uploads, like the first one after Allow, never wait.
-        if wait_for_gap and affected and s.cards_push_gap_s > 0 and self.push_now is not None:
+        changed = sorted([*affected, *by_calls])[:MAX_PUSH_NUMBERS]
+        if wait_for_gap and changed and s.cards_push_gap_s > 0 and self.push_now is not None:
             try:
                 async with self.db.acquire() as conn:
-                    due_in = await repo.held_push_due_in(conn, user["id"], sorted(affected)[:MAX_PUSH_NUMBERS], s.cards_push_gap_s)
+                    due_in = await repo.held_push_due_in(conn, user["id"], changed, s.cards_push_gap_s)
             except Exception:  # noqa: BLE001
                 return
             if due_in is not None:
@@ -673,17 +709,18 @@ class Service:
     # ---------- matching
 
     async def _summaries(self, conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
-                         excluded: Sequence[int]) -> dict[bytes, Match]:
-        """Totals and known holders for every number that has at least one holder."""
+                         excluded: Sequence[int], calls: bool = False) -> dict[bytes, Match]:
+        """Totals and known holders for every number that has at least one holder. [calls]: for a viewer who
+        shares their calls, a call others share counts like a contact."""
         if not hmacs:
             return {}
         s = self.settings
-        totals = await repo.holder_totals(conn, viewer_id, hmacs, excluded)
+        totals = await repo.holder_totals(conn, viewer_id, hmacs, excluded, calls)
         if not totals:
             return {}
         present = [bytes(r["number_hmac"]) for r in totals]
         known: dict[bytes, list[tuple[int, Holder]]] = {}
-        for r in await repo.known_holders(conn, viewer_id, present, excluded, self.settings.consent_version):
+        for r in await repo.known_holders(conn, viewer_id, present, excluded, self.settings.consent_version, calls):
             holder = Holder(r["public_id"], r["display_name"], True, to_ref(bytes(r["phone_hmac"])), bool(r["saved"]))
             known.setdefault(bytes(r["number_hmac"]), []).append((r["id"], holder))
         out: dict[bytes, Match] = {}
@@ -716,7 +753,7 @@ class Service:
                 m.popular_name_people = people
 
     async def _add_samples(self, conn: Conn, viewer_id: int, matches: Sequence[Match],
-                           excluded: Sequence[int]) -> None:
+                           excluded: Sequence[int], calls: bool = False) -> None:
         """Name a few holders the viewer doesn't know. Skipped entirely when visibility is "known"."""
         s = self.settings
         if s.visibility != "everyone":
@@ -734,7 +771,7 @@ class Service:
             leave_out = list(excluded)
             fetch = s.card_sample_size + min(SAMPLE_KNOWN_SKIP_MAX, max(len(m.known_ids) for m in wanted))
         by_number: dict[bytes, list[int]] = {}
-        for r in await repo.holder_samples(conn, viewer_id, [m.number_hmac for m in wanted], fetch, leave_out):
+        for r in await repo.holder_samples(conn, viewer_id, [m.number_hmac for m in wanted], fetch, leave_out, calls):
             by_number.setdefault(bytes(r["number_hmac"]), []).append(r["user_id"])
         picks = {m.number_hmac: [uid for uid in by_number.get(m.number_hmac, [])
                                  if uid not in m.known_ids][:s.card_sample_size] for m in wanted}
@@ -744,7 +781,7 @@ class Service:
             m.others = [Holder(people[uid]["public_id"], people[uid]["display_name"], False)
                         for uid in picks[m.number_hmac] if uid in people]
 
-    async def cards(self, user: Row, cursor: str | None, limit: int | None) -> dict[str, Any]:
+    async def cards(self, user: Row, cursor: str | None, limit: int | None, calls: bool = False) -> dict[str, Any]:
         """The person's own number first, then a card for every number on their phone that someone
         else has. Before they allow WhoHas to use their phone, only their own number: the count
         of people who have it is the first thing they see."""
@@ -756,7 +793,7 @@ class Service:
             excluded = await repo.excluded_ids(conn, user["id"], own)
             candidates = await repo.card_candidates(conn, user["id"], own) if user["sync_enabled"] else []
             flags = {bytes(r["number_hmac"]): (r["in_contacts"], r["in_call_log"]) for r in candidates}
-            matches = await self._summaries(conn, user["id"], list(flags), excluded)
+            matches = await self._summaries(conn, user["id"], list(flags), excluded, calls)
             # People you know first, then the most widely saved. The reference breaks ties, which
             # also makes the order (and so the paging) stable.
             keyed = sorted((((-len(m.known), -m.total, m.ref), m) for m in matches.values()),
@@ -764,11 +801,11 @@ class Service:
             keys = [key for key, _ in keyed]
             start = bisect.bisect_right(keys, after) if after is not None else 0
             page = [m for _, m in keyed[start:start + limit]]
-            await self._add_samples(conn, user["id"], page, excluded)
+            await self._add_samples(conn, user["id"], page, excluded, calls)
             # Their own number: who they know has it. First page only.
             mine = None
             if after is None:
-                own_match = (await self._summaries(conn, user["id"], [own], excluded)).get(own) or Match(own)
+                own_match = (await self._summaries(conn, user["id"], [own], excluded, calls)).get(own) or Match(own)
                 mine = {**own_match.as_json(), "name": user["display_name"], "popular_name": None,
                         "in_contacts": False, "in_call_log": False}
             await self._add_names(conn, user["id"], page, excluded)
@@ -785,7 +822,7 @@ class Service:
             "next": encode_cursor(list(keys[start + limit - 1])) if has_more else None,
         }
 
-    async def lookup(self, user: Row, raw_number: str, context: str) -> dict[str, Any]:
+    async def lookup(self, user: Row, raw_number: str, context: str, calls: bool = False) -> dict[str, Any]:
         s = self.settings
         e164 = normalise(raw_number, s.country_code)
         # Every kind of number can be looked up (Y, 23 Nov 2026), not only Indian mobiles.
@@ -810,9 +847,9 @@ class Service:
             match = Match(digest)
             if not hidden:
                 excluded = await repo.excluded_ids(conn, user["id"], own)
-                match = (await self._summaries(conn, user["id"], [digest], excluded)).get(digest) or Match(digest)
+                match = (await self._summaries(conn, user["id"], [digest], excluded, calls)).get(digest) or Match(digest)
                 if match.total:
-                    await self._add_samples(conn, user["id"], [match], excluded)
+                    await self._add_samples(conn, user["id"], [match], excluded, calls)
                 await self._add_names(conn, user["id"], [match], excluded)
             taken_out = await repo.is_suppressed(conn, digest)
             await repo.log_lookup(conn, user["id"], own, digest, context, match.total)
@@ -920,6 +957,7 @@ class Service:
             "evening_note": user["evening_note"],
             "number_opted_out": opted_out,
             "numbers": {"contacts": counts["contacts"], "call_log": counts["call_log"], "hidden": counts["hidden"]},
+            "calls_count_since": _iso(user["calls_shared_at"]),
             "blocks": counts["blocks"],
             "reports_made": counts["reports"],
             "searches_made": counts["searches"],
@@ -952,7 +990,8 @@ class Service:
             "joined_with_your_invite": [to_ref(h) for h in joined],
         }
 
-    async def holders(self, user: Row, ref: str, cursor: str | None, limit: int | None) -> dict[str, Any]:
+    async def holders(self, user: Row, ref: str, cursor: str | None, limit: int | None,
+                      calls: bool = False) -> dict[str, Any]:
         """Page through the people who have a number saved. Allowed for the viewer's own cards and
         for numbers they searched in the last 24 hours; at most holders_list_cap names per number."""
         if not user["sync_enabled"]:
@@ -969,10 +1008,10 @@ class Service:
                 return empty
             excluded = await repo.excluded_ids(conn, user["id"], bytes(user["phone_hmac"]))
             if s.visibility != "everyone":
-                match = (await self._summaries(conn, user["id"], [digest], excluded)).get(digest)
+                match = (await self._summaries(conn, user["id"], [digest], excluded, calls)).get(digest)
                 return {**empty, "holders": [h.as_json() for h in (match.known if match else [])]}
-            up_to, capped = await repo.holders_cutoff(conn, user["id"], digest, s.holders_list_cap, excluded)
-            rows = list(await repo.holders_page(conn, user["id"], digest, after, limit + 1, up_to, excluded))
+            up_to, capped = await repo.holders_cutoff(conn, user["id"], digest, s.holders_list_cap, excluded, calls)
+            rows = list(await repo.holders_page(conn, user["id"], digest, after, limit + 1, up_to, excluded, calls))
         has_more = len(rows) > limit
         rows = rows[:limit]
         return {

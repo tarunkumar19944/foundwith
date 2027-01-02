@@ -39,8 +39,12 @@ class ApiException(
 class OfflineException(cause: Throwable?) :
     Exception("WhoHas can't be reached right now. Check your connection and try again.", cause)
 
-/** [testRun]: the automatic tests are driving this phone, so its requests say so (the server keeps their accounts apart). */
-class ApiClient(private val baseUrl: String, private val auth: AuthManager, private val testRun: () -> Boolean = { false }) {
+/**
+ * [testRun]: the automatic tests are driving this phone, so its requests say so (the server keeps their accounts apart).
+ * [seesCalls]: the person said yes to "Your calls count too", so what comes back includes the calls of others who did.
+ */
+class ApiClient(private val baseUrl: String, private val auth: AuthManager, private val seesCalls: () -> Boolean = { false },
+                private val testRun: () -> Boolean = { false }) {
     @OptIn(ExperimentalSerializationApi::class)
     val json = Json {
         ignoreUnknownKeys = true
@@ -108,19 +112,24 @@ class ApiClient(private val baseUrl: String, private val auth: AuthManager, priv
             if (consentVersion != null) put("consent_version", consentVersion)
         }))
 
-    /** [contacts] are snapshot entries (see [ContactEntry]); only the numbers are sent, names stay on the phone. */
-    suspend fun syncNumbers(contacts: Collection<String>, callLog: Collection<String>): SyncResult =
+    /**
+     * [contacts] are snapshot entries (see [ContactEntry]); only the numbers are sent, names stay on the phone.
+     * [callsCount]: the answer to "Your calls count too"; null where it isn't asked, and the calls then never count.
+     */
+    suspend fun syncNumbers(contacts: Collection<String>, callLog: Collection<String>, callsCount: Boolean? = null): SyncResult =
         decode(send("PUT", "/v1/me/numbers", buildJsonObject {
             put("contacts", contactEntries(contacts))
             put("call_log", strings(callLog))
+            if (callsCount != null) put("calls_count", callsCount)
         }))
 
-    suspend fun sendChanges(changes: ChangeSet): SyncResult =
+    suspend fun sendChanges(changes: ChangeSet, callsCount: Boolean? = null): SyncResult =
         decode(send("POST", "/v1/me/numbers/changes", buildJsonObject {
             put("contacts_added", contactEntries(changes.contactsAdded))
             put("contacts_removed", strings(changes.contactsRemoved.map { ContactEntry.raw(it) }))
             put("call_log_added", strings(changes.callLogAdded))
             put("call_log_removed", strings(changes.callLogRemoved))
+            if (callsCount != null) put("calls_count", callsCount)
         }))
 
     // ---------------------------------------------------------------- cards and lookups
@@ -211,6 +220,7 @@ class ApiClient(private val baseUrl: String, private val auth: AuthManager, priv
             .header("Accept", "application/json")
             .header("X-App-Version", BuildConfig.VERSION_CODE.toString())
             .apply { if (testRun()) header("X-Test-Run", "1") }
+            .apply { if (seesCalls()) header("X-Calls-Count", "1") }
             .method(method, requestBody)
             .build()
 

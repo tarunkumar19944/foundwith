@@ -287,6 +287,13 @@ def test_privacy_page_states_what_is_kept(db, settings, identity):
         assert "they never count for other people, nobody else can see them" in plain
         assert plain.count("also when the app is closed") == 2 and "contacts or call log" not in plain
         assert "caller ID</b> app" in plain and "your number is in their contacts (so they already know you)" in plain
+        assert "for the WhoHas app on Google Play" in plain and "calls count" not in plain
+        # The full version, which isn't on Google Play, has its own page (2 Jan 2027): there calls can count.
+        full = " ".join(client.get("/privacy/full").text.split())
+        assert "the full version of WhoHas" in full and "It is not on Google Play" in full and 'href="/privacy"' in full
+        assert "If you say yes to \"Your calls count too\"" in full and "Settings › Your calls count too" in full
+        assert "never count for other people" not in full and "caller ID" not in full
+        assert "they see your name only if your number is in their contacts" in full and "up to 14 days" in full
 
 
 # ---------------------------------------------------------------- live updates
@@ -365,6 +372,31 @@ async def test_a_call_wakes_nobody_else_but_its_own_card_stays_live(db, identity
     assert set(queue(db)) == {"Ravi Kumar", "Arjun Rao"}                    # both have him on their phone
     card = (await service.cards(arjun, None, None))["cards"][0]
     assert card["in_call_log"] and card["total"] == 2
+
+
+async def test_a_call_that_counts_wakes_only_phones_that_show_it(db, identity):
+    """2 Jan 2027, the full version: Arjun's calls count, and Ravi said yes too. Priya has the version from
+    Google Play: her phone never shows a call of Arjun's, so it isn't woken for one."""
+    service = service_with(db, identity, push_mode="log")
+    people = People(service)
+    ravi, _, _ = await people.add(RAVI, "Ravi Kumar", contacts=[PLUMBER, ARJUN])
+    arjun, _, _ = await people.add(ARJUN, "Arjun Rao")
+    priya, _, _ = await people.add(PRIYA, "Priya Sharma", contacts=[PLUMBER, ARJUN])
+    for user, name in ((ravi, "ravi"), (arjun, "arjun"), (priya, "priya")):
+        await service.save_device(user, token_for(name))
+    await service.sync_numbers(ravi, [PLUMBER, ARJUN], [], True)
+    await service.sync_numbers(arjun, [], [], True)
+    db.conn.run("DELETE FROM push_queue")
+
+    await service.apply_changes(arjun, [], [], [PLUMBER], [], True)         # the plumber rang Arjun
+    assert queue(db) == {"Ravi Kumar": repo.PUSH_CARDS}
+    db.conn.run("DELETE FROM push_queue; UPDATE users SET last_push_at = NULL")
+    await service.apply_changes(arjun, [], [], [RAVI, PRIYA], [], True)     # he rang Ravi and Priya: their own counts
+    assert queue(db) == {"Ravi Kumar": repo.PUSH_CARDS}
+    assert (await service.cards(priya, None, None))["mine"]["total"] == 0
+    db.conn.run("DELETE FROM push_queue; UPDATE users SET last_push_at = NULL")
+    await service.apply_changes(arjun, [PLUMBER], [], [], [], True)         # he saves the plumber: news for everyone
+    assert set(queue(db)) == {"Ravi Kumar", "Priya Sharma"}
 
 
 async def test_no_queue_when_pushes_are_off(db, people, service):

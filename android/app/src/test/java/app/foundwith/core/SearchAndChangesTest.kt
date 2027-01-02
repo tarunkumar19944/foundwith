@@ -156,6 +156,25 @@ class SearchAndChangesTest {
         assertEquals(emptyMap<String, Long>(), Changes.update(ChangeLog(baseline = totals, contacts = setOf("mum")), totals, t).saved)
     }
 
+    /** "Your calls count too" was answered (2 Jan 2027): every count can jump at once, and that is no news. */
+    @Test fun whenCallsStartToCountTheJumpIsNotNews() {
+        val t = 1_000_000L
+        val before = ChangeLog(baseline = mapOf("raju" to 5, "mum" to 1, "shop" to 4),
+            changes = mapOf("raju" to CountChange("raju", 3, 5, t), "shop" to CountChange("shop", 1, 4, t)),
+            joined = mapOf("mum" to t), known = mapOf("me" to setOf("p1")), contacts = setOf("mum"), tracked = setOf("raju", "mum", "x"))
+        val on = Changes.rebase(before, mapOf("raju" to 9, "mum" to 2, "shop" to 6, "x" to 3), t + 1_000, known = mapOf("me" to setOf("p1", "p2")))
+        assertEquals(CountChange("raju", 7, 9, t), on.changes["raju"])                 // still "2 more people", now up to 9
+        assertEquals(emptyList<ChangeItem>(), ChangeNotes.items(on, Changes.update(on, mapOf("raju" to 9, "mum" to 2, "shop" to 6, "x" to 3), t + 2_000, known = mapOf("me" to setOf("p1", "p2"))), "me"))
+        assertEquals(before.joined, on.joined)
+        // From there on, one more is one more.
+        val next = Changes.update(on, mapOf("raju" to 10, "mum" to 2, "shop" to 6, "x" to 3), t + 3_000)
+        assertEquals(listOf<ChangeItem>(ChangeItem.CountUp("raju", 1, 10)), ChangeNotes.items(on, next, "me"))
+        // Turned off again: counts fall, and a change that only calls had made goes.
+        val off = Changes.rebase(next, mapOf("raju" to 5, "shop" to 1), t + 4_000)
+        assertEquals(CountChange("raju", 2, 5, t + 3_000), off.changes["raju"])
+        assertEquals(setOf("raju"), off.changes.keys)
+    }
+
     /** A join shows when they joined, not when the phone noticed (Y, 30 Nov 2026: Muneer at 8:45 am). */
     @Test fun joinKeepsTheirOwnTime() {
         val day = 24 * 60 * 60 * 1000L

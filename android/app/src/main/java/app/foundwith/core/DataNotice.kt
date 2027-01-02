@@ -15,6 +15,14 @@ object DataNotice {
         "also when the app is closed. It never hears your calls."
     const val CALLS_SEEN = "Only you see this. Your calls never count for other people."
 
+    /**
+     * In CALLS_SEEN's place in the full version, which isn't on Google Play (Y, 2 Jan 2027): there, calls count
+     * for other people like contacts do, among people who agreed to it.
+     */
+    const val CALLS_COUNT = "Your calls count too: if someone who knows you looks up a number you had a call with, " +
+        "they see your name. Others see only how many."
+    const val CALLS_COUNT_WHO = "Only between people who said yes to this. You can change it any time in Settings."
+
     /** The same for the version that is the caller ID app instead of reading the call log (24 Dec 2026). */
     const val CALLER_SENT = "WhoHas sends the number of each call to its server to show who has it, " +
         "also when the app is closed. It never hears your calls."

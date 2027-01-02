@@ -278,6 +278,8 @@ fun HomeScreen(
         asking = null
         if (permission != null) { if (granted) graph.store.clearDenials(permission) else graph.store.addDenial(permission) }
         answers++
+        // The card before this question says that calls count too: allowing it is the yes (2 Jan 2027).
+        if (granted && permission == Manifest.permission.READ_CALL_LOG && graph.store.callsCount == null) graph.model.agreeCallsCount(true)
         if (granted) goOn()
         else if (permission == Manifest.permission.READ_CONTACTS && Features.calls && !tabsOpen) {
             tabsAnyway = true                      // on to the Call log tab, with its own card
@@ -524,8 +526,13 @@ fun HomeScreen(
                     Tab.UPDATES -> updatesTab(graph, state, updates, onNumber, onInvite, shareGroup, turnOnNotifications)
                     Tab.CONTACTS -> if (graph.book.hasContactsPermission()) contactsTab(state, marks, onNumber)
                         else allowContactsItem(contactsOff, allowContacts, onHowItWorks)
-                    Tab.CALLS -> if (graph.book.seesCalls()) callsTab(state, marks, onNumber)
-                        else allowCallsItem(callsOff, allowCalls)
+                    Tab.CALLS -> if (graph.book.seesCalls()) {
+                        // The call log was allowed when its card still said "only you see this": asked first (2 Jan 2027).
+                        if (Features.callsCanCount && state.loaded && state.callsCount == null) item(key = "calls-count") {
+                            CallsCountCard { graph.model.answerCallsCount(it) }
+                        }
+                        callsTab(state, marks, onNumber)
+                    } else allowCallsItem(callsOff, allowCalls)
                 }
             }
         }
@@ -791,17 +798,42 @@ internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit, short: Boo
     }
 }
 
-/** The Allow call log card on the Call log tab, the same way: why, what is sent and who sees it, then the button. */
+/**
+ * The Allow call log card on the Call log tab, the same way: why, what is sent and who sees it, then the button.
+ * [count]: in the full version calls count for other people too, and the card says so (Y, 2 Jan 2027).
+ */
 @Composable
-internal fun AllowCallLogCard(onAllow: () -> Unit) {
+internal fun AllowCallLogCard(onAllow: () -> Unit, count: Boolean = Features.callsCanCount) {
     WhCard(padding = 20.dp) {
         Icon(Icons.Filled.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterHorizontally).size(28.dp))
         Text("Who has the numbers that called you?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
         NoticeLine(CallIcons.Sent, DataNotice.CALLS_SENT)
-        NoticeLine(Icons.Filled.Lock, DataNotice.CALLS_SEEN)
+        if (count) {
+            NoticeLine(Icons.Filled.Person, DataNotice.CALLS_COUNT)
+            NoticeLine(Icons.Filled.Lock, DataNotice.CALLS_COUNT_WHO)
+        } else NoticeLine(Icons.Filled.Lock, DataNotice.CALLS_SEEN)
         PrimaryButton("Allow call log", onAllow)
+    }
+}
+
+/**
+ * For people who allowed the call log when its card said "Only you see this" (Y, 2 Jan 2027: the call log should
+ * count too): what changes, before anything does. Until they say yes, their calls stay theirs alone, and they
+ * see who has a number in contacts, as before. Stands over the Call log until it is answered.
+ */
+@Composable
+internal fun CallsCountCard(onAnswer: (Boolean) -> Unit) {
+    WhCard(padding = 20.dp) {
+        Text("Count your calls too?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        TickLine("You also see who only had a call with a number")
+        NoticeLine(Icons.Filled.Person, DataNotice.CALLS_COUNT)
+        NoticeLine(Icons.Filled.Lock, DataNotice.CALLS_COUNT_WHO)
+        PrimaryButton("Yes, count my calls", { onAnswer(true) })
+        OutlinedButton(onClick = { onAnswer(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(8.dp)) {
+            Text("Not now", fontWeight = FontWeight.Bold)
+        }
     }
 }
 

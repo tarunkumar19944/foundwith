@@ -92,6 +92,9 @@ android {
             buildConfigField("boolean", "CALLS", "true")
             buildConfigField("boolean", "CALL_LOG", "true")
             buildConfigField("boolean", "CIRCLE", "true")
+            // Its own privacy page (2 Jan 2027): here calls count for other people too, when the person says yes.
+            if (publicUrl.startsWith("https://") && privacyUrl == "$publicUrl/privacy")
+                buildConfigField("String", "PRIVACY_URL", "\"$publicUrl/privacy/full\"")
         }
         create("callerId") {
             dimension = "permissions"

@@ -599,3 +599,32 @@ def test_without_test_numbers_the_review_number_is_nothing_special(client, db):
     assert look(client, h, SAMPLE_CALLER)["total"] == 0
     rows, _ = db.conn.run("SELECT count(*) AS n FROM users WHERE test_run")
     assert rows[0]["n"] == 0
+
+
+def test_calls_count_only_between_full_versions_that_said_yes(client):
+    """2 Jan 2027: the full version sends what the person said on its card with the sync, and asks for
+    other people's calls with a header. Everything else gets contacts only."""
+    full = {"X-Calls-Count": "1"}
+    ravi, _ = join(client, RAVI, "Ravi Kumar")
+    arjun, _ = join(client, ARJUN, "Arjun Rao")
+    sync = lambda h, **body: client.put("/v1/me/numbers", json=body, headers=h)              # noqa: E731
+    assert sync(ravi, contacts=[], call_log=[PLUMBER], calls_count=True).status_code == 200
+    refs = sync(arjun, contacts=[RAVI], call_log=[PLUMBER]).json()["refs"]
+    look = lambda h: client.post("/v1/lookup", json={"number": PLUMBER, "context": "call"}, headers=h).json()   # noqa: E731
+
+    assert client.get("/v1/me", headers=ravi).json()["calls_count"] is True
+    assert client.get("/v1/me", headers=arjun).json()["calls_count"] is False
+    assert look({**arjun, **full})["total"] == 0                                             # asks, but never said yes
+    assert client.post("/v1/me/numbers/changes", json={"calls_count": True}, headers=arjun).status_code == 200
+    assert look(arjun)["total"] == 0                                                         # said yes, but doesn't ask: Google Play's version
+    found = look({**arjun, **full})
+    assert found["total"] == 1 and [h["name"] for h in found["known"]] == ["Ravi Kumar"] and found["known"][0]["saved"] is False
+    cards = client.get("/v1/cards", headers={**arjun, **full}).json()
+    assert [c["total"] for c in cards["cards"]] == [1]
+    assert client.get("/v1/cards", headers=arjun).json()["cards"] == []
+    people = client.get(f"/v1/numbers/{refs[PLUMBER_E164]}/holders", headers={**arjun, **full})
+    assert [h["name"] for h in people.json()["holders"]] == ["Ravi Kumar"]
+    # No again: gone for everyone at once.
+    assert client.post("/v1/me/numbers/changes", json={"calls_count": False}, headers=ravi).status_code == 200
+    assert look({**arjun, **full})["total"] == 0
+    assert sync(ravi, contacts=[], call_log=[PLUMBER], calls_count="maybe").status_code == 422

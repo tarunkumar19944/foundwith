@@ -64,6 +64,7 @@ import app.foundwith.AppGraph
 import app.foundwith.BuildConfig
 import app.foundwith.Features
 import app.foundwith.core.CallsFrom
+import app.foundwith.core.DataNotice
 import app.foundwith.data.ApiException
 import app.foundwith.data.MyData
 import app.foundwith.data.OfflineException
@@ -142,6 +143,12 @@ fun SettingsScreen(graph: AppGraph, onBack: () -> Unit, onPage: (String) -> Unit
                     else -> context.openDefaultApps()
                 }
             }
+        }
+        // The full version (2 Jan 2027): the answer of the card on the Call log tab, to change any time.
+        if (Features.callsCanCount && callsOn) ToggleRow("Your calls count too",
+            if (state.callsCount == true) "${DataNotice.CALLS_COUNT.substringAfter(": ").replaceFirstChar { it.uppercase() }} ${DataNotice.CALLS_COUNT_WHO.substringBefore(". ")}."
+            else "Off: your calls are only for you, and you see who has a number in contacts.", state.callsCount == true) {
+            graph.model.answerCallsCount(it)
         }
         SettingRow(Icons.Filled.Notifications, "Notifications", if (notesOn) "On" else "Off", notesOn) { onPage("notifications") }
         if (Features.calls) {
@@ -429,9 +436,9 @@ fun HelpScreen(onBack: () -> Unit, onHowItWorks: () -> Unit) {
     }
 }
 
-/** How WhoHas works: what it uses, what you see, what others see, your call log, safety. */
+/** How WhoHas works: what it uses, what you see, what others see, your call log, safety. [callsCount]: the person's calls count too. */
 @Composable
-fun HowItWorksScreen(onBack: () -> Unit) {
+fun HowItWorksScreen(onBack: () -> Unit, callsCount: Boolean = false) {
     Page(onBack, "How WhoHas works") {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Explain(when (Features.callsFrom) {
@@ -439,12 +446,13 @@ fun HowItWorksScreen(onBack: () -> Unit) {
                     CallsFrom.CALLER_ID -> "1. You allow contacts and turn on caller ID."
                     CallsFrom.NOWHERE -> "1. You allow contacts."
                 },
-                "WhoHas checks those numbers against other people's contacts.")
+                "WhoHas checks those numbers against other people's contacts${if (callsCount) " and calls" else ""}.")
             Explain("2. You see who has any number.", "People you know are shown by name. Others are a count.")
             Explain("3. Others see you the same way.", "If someone who knows you looks up a number you have, they see your name.")
             // The shared-names feature is switched off, so its line is gone (23 Dec 2026).
             when (Features.callsFrom) {
-                CallsFrom.CALL_LOG -> Explain("4. Your call log is only for you.", "It shows you who called. It never counts for other people.")
+                CallsFrom.CALL_LOG -> if (callsCount) Explain("4. Your calls count too.", "A number you had a call with counts like one in your contacts, for people who said yes to this too. Change it any time in Settings.")
+                    else Explain("4. Your call log is only for you.", "It shows you who called. It never counts for other people.")
                 CallsFrom.CALLER_ID -> Explain("4. Your calls are only for you.", "They show you who called. They never count for other people.")
                 CallsFrom.NOWHERE -> Unit
             }

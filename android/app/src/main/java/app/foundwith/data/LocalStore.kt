@@ -304,6 +304,26 @@ class LocalStore(context: Context) {
     var notifyOtherCalls: Boolean
         get() = prefs.getBoolean("n_other_calls", true)
         set(value) { prefs.edit().putBoolean("n_other_calls", value).apply() }
+    /**
+     * The full version (2 Jan 2027): whether the person's calls count for other people, as they answered on the
+     * card that explains it ([app.foundwith.core.DataNotice.CALLS_COUNT]) or in Settings; null until they did.
+     */
+    var callsCount: Boolean?
+        get() = answer("calls_count")
+        set(value) = keepAnswer("calls_count", value)
+    /** The answer the server has, sent with the whole phone. */
+    var callsCountSent: Boolean?
+        get() = answer("calls_count_sent")
+        set(value) = keepAnswer("calls_count_sent", value)
+    /** The answer that the counts on this phone follow: until it is the same, a count that jumps is no news. */
+    var callsCountSeen: Boolean?
+        get() = answer("calls_count_seen")
+        set(value) = keepAnswer("calls_count_seen", value)
+
+    private fun answer(key: String): Boolean? = if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+    private fun keepAnswer(key: String, value: Boolean?) =
+        prefs.edit().apply { if (value == null) remove(key) else putBoolean(key, value) }.apply()
+
     /** All three call switches off: nothing will be shown, so nothing is looked up (no network, no battery). */
     val tellsCalls: Boolean get() = notifyUnknownCalls || notifyOtherCalls || notifyEveryCall
 

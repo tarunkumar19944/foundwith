@@ -101,6 +101,99 @@ async def test_a_call_log_never_counts_or_shows_for_anyone_else(db, identity):
         assert (await service.lookup(arjun, PLUMBER, "call"))["total"] == 0
 
 
+async def test_calls_count_between_people_who_said_yes(db, identity):
+    """2 Jan 2027, the full version: Ravi and Arjun said yes on its card, so a number Ravi only had a call
+    with counts for Arjun, with Ravi's name, in every place. Priya has the version from Google Play."""
+    for visibility in ("known", "everyone"):
+        db.conn.run("TRUNCATE users CASCADE; TRUNCATE number_stats")
+        service = service_with(db, identity, visibility=visibility)
+        people = People(service)
+        ravi, _, _ = await people.add(RAVI, "Ravi Kumar", sync=True)
+        await service.sync_numbers(ravi, [], [PLUMBER, ARJUN], True)
+        arjun, arjun_id, _ = await people.add(ARJUN, "Arjun Rao")
+        sync = await service.sync_numbers(arjun, [PLUMBER, RAVI], [UNKNOWN], True)
+        priya, _, priya_sync = await people.add(PRIYA, "Priya Sharma", contacts=[PLUMBER, RAVI, ARJUN], call_log=[UNKNOWN])
+
+        plumber = card_for(await service.cards(arjun, None, None, True), sync["refs"][PLUMBER_E164])
+        assert plumber["total"] == 2 and names(plumber["known"]) == ["Ravi Kumar"]                 # and Priya, whom he doesn't know
+        assert plumber["known"][0]["saved"] is False                                               # only a call: not "Known to you"
+        assert names((await service.holders(arjun, plumber["ref"], None, None, True))["holders"])[0] == "Ravi Kumar"
+        for kind in ("search", "call"):
+            found = await service.lookup(arjun, PLUMBER, kind, True)
+            assert found["total"] == 2 and names(found["known"]) == ["Ravi Kumar"]
+        # Arjun's own number: Ravi had a call with him, and Priya saved it.
+        mine = (await service.cards(arjun, None, None, True))["mine"]
+        assert mine["total"] == 2 and names(mine["known"]) == ["Ravi Kumar"]
+        # Priya's calls never count: she wasn't asked, and her version promises it.
+        assert card_for(await service.cards(arjun, None, None, True), sync["refs"]["+91" + UNKNOWN]) is None
+
+        # The version from Google Play shows contacts only, to Priya and also to Arjun on another phone.
+        seen = card_for(await service.cards(priya, None, None), priya_sync["refs"][PLUMBER_E164])
+        assert seen["total"] == 1 and names(seen["known"]) == ["Arjun Rao"]
+        assert (await service.lookup(arjun, PLUMBER, "call"))["total"] == 1
+
+        # Blocking Ravi takes him out of it.
+        await service.block(arjun, str(ravi["public_id"]))
+        found = await service.lookup(arjun, PLUMBER, "call", True)
+        assert found["total"] == 1 and "Ravi Kumar" not in names(found["known"] + found["others"])
+
+
+async def test_saying_no_to_calls_takes_them_back_at_once(db, identity):
+    service = service_with(db, identity, call_daily_limit=200)
+    people = People(service)
+    ravi, ravi_id, _ = await people.add(RAVI, "Ravi Kumar")
+    arjun, arjun_id, _ = await people.add(ARJUN, "Arjun Rao")
+    await service.sync_numbers(arjun, [RAVI], [], True)
+    await service.sync_numbers(ravi, [ARJUN], [PLUMBER, MEENA], True)
+    ravi = await service.current_user(ravi_id)
+    assert ravi["calls_shared_at"] is not None and (await service.profile(ravi, ravi_id))["calls_count"] is True
+    assert (await service.my_data(ravi, ravi_id))["calls_count_since"] is not None
+    total = lambda number: service.lookup(arjun, number, "call", True)                            # noqa: E731
+    assert (await total(PLUMBER))["total"] == 1 and (await total(MEENA))["total"] == 1
+
+    # A call more, and one gone from the call log.
+    await service.apply_changes(ravi, [], [], [UNKNOWN], [MEENA], True)
+    assert (await total(UNKNOWN))["total"] == 1 and (await total(MEENA))["total"] == 0
+    # Saved as a contact too: still one person. Then only the call is left: still there for Arjun, as a call.
+    await service.apply_changes(ravi, [PLUMBER], [], [], [], True)
+    assert (await total(PLUMBER))["total"] == 1 and (await total(PLUMBER))["known"][0]["saved"] is True
+    await service.apply_changes(ravi, [], [PLUMBER], [], [], True)
+    assert (await total(PLUMBER))["total"] == 1 and (await total(PLUMBER))["known"][0]["saved"] is False
+
+    # The account on a phone with the version from Google Play: those calls never count, and the answer given stays.
+    await service.sync_numbers(ravi, [ARJUN], [PLUMBER, UNKNOWN])
+    assert (await total(PLUMBER))["total"] == 0 and (await service.current_user(ravi_id))["calls_shared_at"] is not None
+    await service.sync_numbers(ravi, [ARJUN], [PLUMBER, UNKNOWN], True)
+    assert (await total(PLUMBER))["total"] == 1
+
+    # "No" in Settings: gone at once, also when only a small change is sent.
+    await service.apply_changes(ravi, [], [], [], [], False)
+    assert (await total(PLUMBER))["total"] == 0 and (await total(UNKNOWN))["total"] == 0
+    assert (await service.profile(await service.current_user(ravi_id), ravi_id))["calls_count"] is False
+    # Turned on again, and then sync off altogether: nothing is left to count, and nothing agreed.
+    await service.sync_numbers(ravi, [ARJUN], [PLUMBER], True)
+    assert (await total(PLUMBER))["total"] == 1
+    await service.set_sync(ravi, False, None)
+    assert (await total(PLUMBER))["total"] == 0 and (await service.current_user(ravi_id))["calls_shared_at"] is None
+
+
+async def test_a_hidden_or_taken_out_number_never_counts_through_calls(people, service):
+    ravi, _, _ = await people.add(RAVI, "Ravi Kumar")
+    arjun, _, _ = await people.add(ARJUN, "Arjun Rao")
+    await service.sync_numbers(arjun, [RAVI], [], True)
+    sync = await service.sync_numbers(ravi, [], [PLUMBER, MEENA], True)
+    await service.hide(ravi, sync["refs"][PLUMBER_E164])
+    assert (await service.lookup(arjun, PLUMBER, "call", True))["total"] == 0
+    await service.sync_numbers(ravi, [], [PLUMBER, MEENA], True)                                    # a later sync keeps the choice
+    assert (await service.lookup(arjun, PLUMBER, "call", True))["total"] == 0
+    meena, meena_id, _ = await people.add(MEENA, "Meena Iyer")
+    assert (await service.lookup(arjun, MEENA, "call", True))["total"] == 1
+    await service.opt_out(meena_id, True)                                                          # her number out of WhoHas
+    assert (await service.lookup(arjun, MEENA, "call", True))["total"] == 0
+    await service.sync_numbers(ravi, [], [PLUMBER, MEENA], True)
+    assert (await service.lookup(arjun, MEENA, "call", True))["total"] == 0
+
+
 async def test_saving_a_caller_makes_them_count(people, service):
     """The call log alone says nothing to others; saving the number to contacts does."""
     ravi, _, _ = await people.add(RAVI, "Ravi Kumar", contacts=[ARJUN], call_log=[PLUMBER])

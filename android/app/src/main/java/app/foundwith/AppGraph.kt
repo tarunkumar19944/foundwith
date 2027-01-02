@@ -23,7 +23,8 @@ class AppGraph(val context: Context) {
 
     val store = LocalStore(context)
     val auth = AuthManager(context, store)
-    val api = ApiClient(BuildConfig.API_BASE_URL, auth) { BuildConfig.DEBUG && store.testRun }
+    val api = ApiClient(BuildConfig.API_BASE_URL, auth, seesCalls = { Features.callsCanCount && store.callsCount == true },
+        testRun = { BuildConfig.DEBUG && store.testRun })
     val book = DeviceBook(context, store)
     val sync = SyncEngine(api, book, store, auth)
     val notifier = Notifier(context)

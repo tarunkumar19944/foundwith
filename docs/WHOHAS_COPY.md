@@ -12,7 +12,7 @@ Approved by Y on 17 Nov 2026 (with the starting screens below). Replaces every s
 
 **Updated 28 Dec 2026 (1.0.260):** the first Allow contacts card has a second button, **Not now**. Contacts are used only after a tap on **Allow contacts**, whatever Android already allows. On a short phone (360 x 800 with Android's three buttons) the first screen leaves off the level under your number and the line "Allow contacts. Then you can:", so both buttons show without scrolling. Someone who was invited sees the invite card there ("Ravi invited you", with how many have their number) in place of the Your number card, on most phones.
 
-**Updated 2 Jan 2027 (the full version, on Y's own phone):** no caller ID any more. Calls are told the moment they start, and every change in the call log and the contacts is told. The words are in **The full version: a call is told as it starts**, under Notifications. The version for Google Play stays as it is: caller ID is its only way to see calls.
+**Updated 2 Jan 2027 (the full version, on Y's own phone):** no caller ID any more. Calls are told the moment they start, and every change in the call log and the contacts is told. The words are in **The full version: a call is told as it starts**, under Notifications. The version for Google Play stays as it is: caller ID is its only way to see calls. **Calls count too** there (Y, 2 Jan 2027: "Even call log also should consider", choice B): see **The full version: calls count too**, after "Words we use". On Google Play they never do.
 
 Updated the same night after talking it through: "has" instead of "saved", contacts before call-log people on a card, honest label text, the **Let them know who has their number** list (Share button), a **Share in group** button on the top line, counts that are always real, sign-in with a SIM in this phone only, charcoal and gold with Atkinson Hyperlegible Next, Updates that list everything found, three tabs (Updates, Contacts, Call log) with the call log's symbols, and Indian numbers only. The screens for all of this are on the WhoHas screens design canvas.
 
@@ -46,6 +46,22 @@ Updated the same night after talking it through: "has" instead of "saved", conta
 **No "known as" names (23 Nov 2026).** Google Play's contacts policy doesn't allow showing names other people saved for a number without that person's say-so, so "People know it as …" is off, and the names saved in contacts stay on the phone. Names shown are the person's own WhoHas name ("Their own name") and the names in your own phone.
 
 **"Has" means contacts (23 Dec 2026).** WhoHas counts a number when it is in someone's contacts. A number that is only in their call log is theirs alone: it shows them who called, and never counts or shows for anyone else (Google Play's rule for the call log; from 16 Nov to 23 Dec it counted too). Keep saying "has"; use "save" only for Android's own **Save to contacts** button.
+
+### The full version: calls count too (Y, 2 Jan 2027)
+
+Mixed with contacts, with names, as before 23 December: "Known to Priya and 2 more" also when Priya only had a call with the number. Only among people who have the full version and said yes. People you know are still the people in your contacts.
+
+| Where | Words |
+|---|---|
+| Allow call log card, in place of "Only you see this…" | 👤 Your calls count too: if someone who knows you looks up a number you had a call with, they see your name. Others see only how many. · 🔒 Only between people who said yes to this. You can change it any time in Settings. · **Allow call log** |
+| Over the Call log, for people who allowed it before | **Count your calls too?** · ✓ You also see who only had a call with a number · the same two lines · **Yes, count my calls** · **Not now** |
+| Settings, under Call log | **Your calls count too** (a switch) · on: If someone who knows you looks up a number you had a call with, they see your name. Others see only how many. Only between people who said yes to this. · off: Off: your calls are only for you, and you see who has a number in contacts. |
+| The list of people you know who have it | In your contacts · **only had a call with it** |
+| What does this mean? | **12 people have this number.** It's in their contacts, or they had a call with it. |
+| How WhoHas works | 1. … against other people's contacts and calls. · **4. Your calls count too.** A number you had a call with counts like one in your contacts, for people who said yes to this too. Change it any time in Settings. |
+| Privacy policy | its own page, whohas-app.web.app/privacy/full |
+
+Turning it on or off makes counts jump; that is never told as news.
 
 ## The look (Facebook style, approved by Y, 23 Nov)
 

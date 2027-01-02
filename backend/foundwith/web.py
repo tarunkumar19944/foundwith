@@ -355,24 +355,61 @@ async def delete_page(request: Request) -> HTMLResponse:
 # sign-in runs only in the United States and drops a deleted user's data from its backups within 180 days
 # (https://firebase.google.com/support/privacy).
 
-PRIVACY_UPDATED = "24 December 2026"
+# The full version (not on Google Play) has its own page since 2 Jan 2027, /privacy/full: there, calls
+# count for other people when the person says yes on the app's card. On Google Play's version they never do.
+
+PRIVACY_UPDATED = "2 January 2027"
 
 
-def privacy_body(settings) -> str:
+def privacy_body(settings, full: bool = False) -> str:
     who = html.escape(settings.publisher_name or "the WhoHas team")
     email = html.escape(settings.contact_email)
     write = f'<a href="mailto:{email}">{email}</a>' if email else "the contact address on our Google Play listing"
     days = settings.inactive_days
     log_days = settings.lookup_log_days
     tomb = settings.tombstone_days
+    if full:
+        scope = """This page is for the full version of WhoHas, the one that asks for your call log. It is not on Google Play.
+The version on Google Play has <a href="/privacy">its own policy</a>."""
+        does = """<p>For any phone number, WhoHas shows how many people on WhoHas have it, in their contacts or, if they agreed to
+that, in their call log, and which of them you know. To do that, it compares the numbers on your phone with those of other
+WhoHas users.</p>"""
+        calls = """<li><b>The numbers of your calls</b>, after you allow your <b>call log</b>. WhoHas sends the numbers to its server,
+also when the app is closed, to show you who has each one: as a call starts, after the call, and later when that changes. The
+times and lengths of your calls stay on your phone.
+<b>If you say yes to "Your calls count too"</b>, these numbers also count for other people who use this version and said yes
+themselves, the same way your contacts do (see "What other people can see"). If you say no, or turn it off in Settings,
+they are only for you and nobody else can see them. WhoHas never blocks, silences, answers, hears or records a call.</li>"""
+        phone = "to know when a call starts, is picked up and ends, and to call a\nnumber when you tap Call"
+        counts = """Anyone on WhoHas who looks up a number sees how many people on WhoHas have it. You are counted for every number
+in your contacts. If you let your calls count, people who use this version and let theirs count see you counted for the numbers
+you had calls with too. Nobody on the version from Google Play sees that."""
+        name_when = "a number in your contacts, or one you had a call with if you let your calls count"
+        have = "People whose number is in your contacts, or in your calls if you let them count, can see that you have it, if your number is"
+        choices = "\n<li>Whether your calls count for other people: in the app, Settings › Your calls count too.</li>"
+    else:
+        scope = "This policy is for the WhoHas app on Google Play."
+        does = """<p>For any phone number, WhoHas shows how many people on WhoHas have it in their contacts, and which of them you
+know. To do that, it compares the numbers on your phone with the contacts of other WhoHas users.</p>"""
+        calls = """<li><b>The numbers of your calls</b>, in one of two ways, and only after you agree. If you set WhoHas as your <b>caller ID</b>
+app, Android tells it the number of each call you get or make. Some versions of the app ask for your <b>call log</b> instead.
+WhoHas sends the numbers to its server, also when the app is closed, to show you who has each one: while the phone rings,
+after the call, and later when that changes. The times and lengths of your calls stay on your phone.
+These numbers are only for you: they never count for other people, nobody else can see them, and having a call with someone
+doesn't make them "someone you know". WhoHas never blocks, silences, answers, hears or records a call.</li>"""
+        phone = "to know when a call is picked up and ends, and to call a\nnumber when you tap Call"
+        counts = """Anyone on WhoHas who looks up a number sees how many people on WhoHas have it in their contacts. You
+are counted for every number in your contacts, never for your calls."""
+        name_when = "a number in your contacts"
+        have = "People whose number is in your contacts can see that you have it, if your number is"
+        choices = ""
     return f"""
 <div class="logo" aria-hidden="true">W</div>
-<h1>WhoHas privacy policy</h1>
-<p>Last updated {PRIVACY_UPDATED}. WhoHas is run by {who}. Questions or requests: {write}.</p>
+<h1>WhoHas privacy policy{": the full version" if full else ""}</h1>
+<p>Last updated {PRIVACY_UPDATED}. {scope} WhoHas is run by {who}. Questions or requests: {write}.</p>
 
 <h2>What WhoHas does</h2>
-<p>For any phone number, WhoHas shows how many people on WhoHas have it in their contacts, and which of them you
-know. To do that, it compares the numbers on your phone with the contacts of other WhoHas users.</p>
+{does}
 
 <h2>What we collect</h2>
 <ul>
@@ -380,14 +417,8 @@ know. To do that, it compares the numbers on your phone with the contacts of oth
 <li><b>Your name</b>, if you add one.</li>
 <li><b>Your contacts</b>, after you allow it: each phone number. The names you saved stay on your phone. WhoHas sends
 changes too, also when the app is closed.</li>
-<li><b>The numbers of your calls</b>, in one of two ways, and only after you agree. If you set WhoHas as your <b>caller ID</b>
-app, Android tells it the number of each call you get or make. Some versions of the app ask for your <b>call log</b> instead.
-WhoHas sends the numbers to its server, also when the app is closed, to show you who has each one: while the phone rings,
-after the call, and later when that changes. The times and lengths of your calls stay on your phone.
-These numbers are only for you: they never count for other people, nobody else can see them, and having a call with someone
-doesn't make them "someone you know". WhoHas never blocks, silences, answers, hears or records a call.</li>
-<li><b>Phone</b> (after you allow it): used only on your phone, to know when a call is picked up and ends, and to call a
-number when you tap Call. Nothing from it is sent to WhoHas.</li>
+{calls}
+<li><b>Phone</b> (after you allow it): used only on your phone, {phone}. Nothing from it is sent to WhoHas.</li>
 <li><b>Numbers you search</b> and numbers WhoHas checks when a call comes or ends, with the time of the check.</li>
 <li><b>People you block</b>, numbers you hide, and reports you make.</li>
 <li><b>Numbers you tell about WhoHas</b> (Tell), so that person sees who told them when they join, and whether
@@ -407,13 +438,12 @@ encrypted connections.</p>
 
 <h2>What other people can see</h2>
 <ul>
-<li><b>Counts.</b> Anyone on WhoHas who looks up a number sees how many people on WhoHas have it in their contacts. You
-are counted for every number in your contacts, never for your calls.</li>
-<li><b>Your name.</b> When someone looks up a number in your contacts, they see your name only if your number is in their
+<li><b>Counts.</b> {counts}</li>
+<li><b>Your name.</b> When someone looks up {name_when}, they see your name only if your number is in their
 contacts (so they already know you). Everyone else sees you only as part of the count.</li>
 <li><b>Your WhoHas name, on your own number.</b> Anyone on WhoHas who looks up your number sees the name you
 chose in WhoHas ("Their own name"), if you added one. You can change or remove it in Settings.</li>
-<li><b>That you have their number.</b> People whose number is in your contacts can see that you have it, if your number is
+<li><b>That you have their number.</b> {have}
 in their contacts.</li>
 <li><b>That you saved a number, when they ask you about it.</b> The picture WhoHas makes for someone who asks you says
 "Known to you", because that number is in your contacts. They send you the picture, so they see it too.</li>
@@ -443,7 +473,7 @@ same time. If the account had been suspended, the suspension is remembered for l
 
 <h2>Your choices</h2>
 <ul>
-<li>Contacts and your calls are your choice. Without them you can still search numbers.</li>
+<li>Contacts and your calls are your choice. Without them you can still search numbers.</li>{choices}
 <li>Download your data, or delete your account, in the app: Settings › Your data.</li>
 <li>Delete your account without the app: <a href="/delete">Delete my account</a>.</li>
 <li>Not on WhoHas but want your number out: <a href="/out">Remove your number</a>.</li>
@@ -553,6 +583,12 @@ acknowledge complaints within 24 hours and resolve them within 15 days.</p>
 async def terms_page(request: Request) -> HTMLResponse:
     settings = request.app.state.settings
     return _page("Terms of use · WhoHas", terms_body(settings))
+
+
+async def privacy_full_page(request: Request) -> HTMLResponse:
+    """The full version's own policy (2 Jan 2027): its calls can count for other people."""
+    settings = request.app.state.settings
+    return _page("Privacy policy, full version · WhoHas", privacy_body(settings, full=True) + '<p><a href="/terms">Terms of use</a></p>')
 
 
 async def privacy_page(request: Request) -> HTMLResponse:

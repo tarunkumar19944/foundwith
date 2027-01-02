@@ -121,14 +121,15 @@ object HolderText {
         return if (isNow != was) "$isNow now" else null
     }
 
-    /** The "What does this mean?" sheet, as (bold, rest) lines. */
-    fun meaning(total: Int, knownCount: Int, lowerBound: Boolean = false, mine: Boolean = false): List<Pair<String, String>> {
+    /** The "What does this mean?" sheet, as (bold, rest) lines. [calls]: calls count too ([DataNotice.CALLS_COUNT]). */
+    fun meaning(total: Int, knownCount: Int, lowerBound: Boolean = false, mine: Boolean = false, calls: Boolean = false): List<Pair<String, String>> {
         if (total <= 0) {
             return listOf((if (mine) "No one on WhoHas has your number yet." else "No one on WhoHas has this number yet.") to
                 "When someone who has it joins, it shows here.")
         }
         val lines = mutableListOf<Pair<String, String>>()
-        lines += ((if (mine) haveYours(total, lowerBound) else haveThis(total, lowerBound)) + ".") to "It's in their contacts."
+        lines += ((if (mine) haveYours(total, lowerBound) else haveThis(total, lowerBound)) + ".") to
+            if (calls) "It's in their contacts, or they had a call with it." else "It's in their contacts."
         if (knownCount > 0) lines += "${youKnowCount(knownCount)}." to "They're in your contacts, so you see their names."
         val unknown = total - knownCount
         if (unknown > 0) lines += "${grouped(unknown)}${if (lowerBound) "+" else ""} you don't know." to "You only see how many."

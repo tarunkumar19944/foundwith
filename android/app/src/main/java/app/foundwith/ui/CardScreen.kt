@@ -252,7 +252,7 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
 
     if (showMeaning) {
         ModalBottomSheet(onDismissRequest = { showMeaning = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = Features.circle)) {
-            Meaning(card, name, mine, state.cards?.mine?.total ?: 0, onDone = { showMeaning = false })
+            Meaning(card, name, mine, state.cards?.mine?.total ?: 0, onDone = { showMeaning = false }, calls = state.callsCount == true)
         }
     }
     if (confirmBlock) {
@@ -580,11 +580,12 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
 
 /** "What does this mean?": the card explained line by line, in the order it's read. */
 @Composable
-internal fun Meaning(card: Card?, name: ShownName, mine: Boolean, mineTotal: Int, onDone: () -> Unit, compare: Boolean = Features.circle) {
+internal fun Meaning(card: Card?, name: ShownName, mine: Boolean, mineTotal: Int, onDone: () -> Unit, compare: Boolean = Features.circle,
+                     calls: Boolean = false) {
     Column((if (compare) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 24.dp).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("What does this mean?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        for ((bold, rest) in HolderText.meaning(card?.total ?: 0, card?.knownTotal ?: 0, card?.totalIsLowerBound == true, mine)) {
+        for ((bold, rest) in HolderText.meaning(card?.total ?: 0, card?.knownTotal ?: 0, card?.totalIsLowerBound == true, mine, calls)) {
             MeaningRow(bold, rest)
         }
         // How popular it is beside yours: on the Circle's page it stands here, where the levels are explained.

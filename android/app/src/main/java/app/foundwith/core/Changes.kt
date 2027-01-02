@@ -115,6 +115,21 @@ object Changes {
             tracked ?: log.tracked, now, contacts ?: log.contacts, saved)
     }
 
+    /**
+     * What counts has changed: the person answered whether calls count too (2 Jan 2027), and every count can
+     * jump at once. That is no news. The new counts are where the next look starts from, and what happened
+     * before stays as it was told: "2 more people have it", now up to the new count.
+     */
+    fun rebase(log: ChangeLog, totals: Map<String, Int>, now: Long, known: Map<String, Set<String>>? = null, tracked: Set<String>? = null): ChangeLog {
+        val changes = HashMap<String, CountChange>()
+        for ((ref, change) in log.changes) {
+            val total = totals[ref] ?: continue
+            val before = total - change.delta
+            if (before >= 0) changes[ref] = change.copy(before = before, now = total)
+        }
+        return log.copy(baseline = totals, changes = changes, known = known ?: log.known, tracked = tracked ?: log.tracked, checkedAt = now)
+    }
+
     /** Whether a change happened on the same day as [now] (for the green "Today" line). */
     fun isToday(change: CountChange, now: Long, startOfToday: Long): Boolean = change.at in startOfToday..now
 }

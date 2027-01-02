@@ -603,7 +603,8 @@ internal fun PeopleList(info: NumberInfo, onAsk: ((KnownPerson) -> Unit)?, onOpe
             NumberRow(
                 leading = { RingAvatar(person.name, colours[i], 44.dp) },
                 name = ShownName(person.name, NameSource.CONTACT),
-                line = if (person.id in info.newPeople) "New · ${why.hint}" else why.hint,
+                // Someone who only had a call with the number says so here (2 Jan 2027): a spammer may have rung them too.
+                line = (if (person.id in info.newPeople) "New · " else "") + why.hint + (if (person.saved == false) " · only had a call with it" else ""),
                 trailing = onAsk?.let { ask ->
                     {
                         OutlinedButton(onClick = { ask(person) }, shape = RoundedCornerShape(22.dp), modifier = Modifier.heightIn(min = 44.dp)) { Text("Ask") }

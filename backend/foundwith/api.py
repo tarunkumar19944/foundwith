@@ -189,30 +189,37 @@ async def set_sync(request: Request, svc: Service, ident: Identity, user: Row) -
     return JSONResponse(await svc.profile(user, ident))
 
 
+def _with_calls(request: Request, user: Row) -> bool:
+    """Calls that other people share are shown only in the app's full version, which asks for them on every
+    request, and only to someone who shares their own (2 Jan 2027). The version on Google Play does neither."""
+    return request.headers.get("x-calls-count") == "1" and user["calls_shared_at"] is not None
+
+
 async def sync_numbers(request: Request, svc: Service, ident: Identity, user: Row) -> Response:
     body = await read_body(request, NumbersIn)
-    return JSONResponse(await svc.sync_numbers(user, body.contacts, body.call_log))
+    return JSONResponse(await svc.sync_numbers(user, body.contacts, body.call_log, body.calls_count))
 
 
 async def change_numbers(request: Request, svc: Service, ident: Identity, user: Row) -> Response:
     body = await read_body(request, NumberChangesIn)
     return JSONResponse(await svc.apply_changes(user, body.contacts_added, body.contacts_removed,
-                                                body.call_log_added, body.call_log_removed))
+                                                body.call_log_added, body.call_log_removed, body.calls_count))
 
 
 async def get_cards(request: Request, svc: Service, ident: Identity, user: Row) -> Response:
     limit = int_param(request, "limit", 1, svc.settings.cards_page_max)
-    return JSONResponse(await svc.cards(user, request.query_params.get("cursor"), limit))
+    return JSONResponse(await svc.cards(user, request.query_params.get("cursor"), limit, _with_calls(request, user)))
 
 
 async def lookup(request: Request, svc: Service, ident: Identity, user: Row) -> Response:
     body = await read_body(request, LookupIn)
-    return JSONResponse(await svc.lookup(user, body.number, body.context))
+    return JSONResponse(await svc.lookup(user, body.number, body.context, _with_calls(request, user)))
 
 
 async def get_holders(request: Request, svc: Service, ident: Identity, user: Row) -> Response:
     limit = int_param(request, "limit", 1, 100)
-    return JSONResponse(await svc.holders(user, request.path_params["ref"], request.query_params.get("cursor"), limit))
+    return JSONResponse(await svc.holders(user, request.path_params["ref"], request.query_params.get("cursor"), limit,
+                                          _with_calls(request, user)))
 
 
 async def get_circle(request: Request, svc: Service, ident: Identity, user: Row) -> Response:
@@ -494,6 +501,7 @@ def create_app(settings: Settings | None = None, *, db: Database | None = None, 
         Route("/out", web.opt_out_page, methods=["GET"]),
         Route("/delete", web.delete_page, methods=["GET"]),
         Route("/privacy", web.privacy_page, methods=["GET"]),
+        Route("/privacy/full", web.privacy_full_page, methods=["GET"]),
         Route("/", web.home_page, methods=["GET"]),
         Route("/terms", web.terms_page, methods=["GET"]),
         Route("/v1/me/device", signed_in(put_device), methods=["PUT"]),

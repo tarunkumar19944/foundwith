@@ -19,7 +19,7 @@ from .db import Conn, Row
 
 USER_COLUMNS = """id, public_id::text AS public_id, auth_uid, phone_hmac, display_name, sync_enabled,
     consent_version, consent_at, first_sync_at, created_at, suspended_at, suspended_reason, admit_tokens, evening_note,
-    test_run,
+    test_run, calls_shared_at,
     EXTRACT(EPOCH FROM (now() - admit_tokens_at))::float8 AS admit_age_s,
     EXTRACT(EPOCH FROM (now() - last_seen_at))::float8    AS seen_age_s,
     EXTRACT(EPOCH FROM (now() - name_changed_at))::float8 AS name_age_s,
@@ -210,9 +210,21 @@ async def disable_sync(conn: Conn, user_id: int) -> Row:
     Hidden-number choices are kept (with no address-book flags) so they survive a re-enable."""
     await conn.execute("DELETE FROM user_numbers WHERE user_id = $1 AND NOT hidden", user_id)
     await conn.execute(
-        "UPDATE user_numbers SET in_contacts = FALSE, in_call_log = FALSE WHERE user_id = $1 AND hidden", user_id)
+        """UPDATE user_numbers SET in_contacts = FALSE, in_call_log = FALSE, call_shared = FALSE
+           WHERE user_id = $1 AND hidden""", user_id)
     return await conn.fetchrow(
-        f"UPDATE users SET sync_enabled = FALSE, updated_at = now() WHERE id = $1 RETURNING {USER_COLUMNS}", user_id)
+        f"""UPDATE users SET sync_enabled = FALSE, calls_shared_at = NULL, updated_at = now()
+            WHERE id = $1 RETURNING {USER_COLUMNS}""", user_id)
+
+
+async def set_calls_shared(conn: Conn, user_id: int, on: bool) -> None:
+    """What the person said on the full version's card (2 Jan 2027): whether their calls count for other
+    people who said yes too. No takes effect at once, for every call that was sent before."""
+    await conn.execute(
+        """UPDATE users SET calls_shared_at = CASE WHEN $2 THEN COALESCE(calls_shared_at, now()) END
+           WHERE id = $1 AND (calls_shared_at IS NOT NULL) <> $2""", user_id, on)
+    if not on:
+        await conn.execute("UPDATE user_numbers SET call_shared = FALSE WHERE user_id = $1 AND call_shared", user_id)
 
 
 async def mark_synced(conn: Conn, user_id: int, admit_tokens: float) -> None:
@@ -245,14 +257,14 @@ async def suspend_phone(conn: Conn, phone_hmac: bytes, reason: str) -> None:
 
 async def own_numbers(conn: Conn, user_id: int) -> Sequence[Row]:
     return await conn.fetch(
-        "SELECT number_hmac, in_contacts, in_call_log, hidden FROM user_numbers WHERE user_id = $1", user_id)
+        "SELECT number_hmac, in_contacts, in_call_log, hidden, call_shared FROM user_numbers WHERE user_id = $1", user_id)
 
 
 async def own_numbers_among(conn: Conn, user_id: int, hmacs: Sequence[bytes]) -> Sequence[Row]:
     if not hmacs:
         return []
     return await conn.fetch(
-        """SELECT number_hmac, in_contacts, in_call_log, hidden FROM user_numbers
+        """SELECT number_hmac, in_contacts, in_call_log, hidden, call_shared FROM user_numbers
            WHERE user_id = $1 AND number_hmac = ANY($2::bytea[])""",
         user_id, list(hmacs))
 
@@ -270,17 +282,17 @@ async def suppressed_among(conn: Conn, hmacs: Sequence[bytes]) -> Sequence[Row]:
         "SELECT number_hmac FROM suppressed_numbers WHERE number_hmac = ANY($1::bytea[])", list(hmacs))
 
 
-async def upsert_numbers(conn: Conn, user_id: int, hmacs: Sequence[bytes],
-                         in_contacts: Sequence[bool], in_call_log: Sequence[bool]) -> None:
+async def upsert_numbers(conn: Conn, user_id: int, hmacs: Sequence[bytes], in_contacts: Sequence[bool],
+                         in_call_log: Sequence[bool], call_shared: Sequence[bool]) -> None:
     """Insert or update address-book flags. `hidden` is never touched here."""
     if not hmacs:
         return
     await conn.execute(
-        """INSERT INTO user_numbers (user_id, number_hmac, in_contacts, in_call_log)
-           SELECT $1, t.h, t.c, t.l FROM unnest($2::bytea[], $3::bool[], $4::bool[]) AS t(h, c, l)
+        """INSERT INTO user_numbers (user_id, number_hmac, in_contacts, in_call_log, call_shared)
+           SELECT $1, t.h, t.c, t.l, t.s FROM unnest($2::bytea[], $3::bool[], $4::bool[], $5::bool[]) AS t(h, c, l, s)
            ON CONFLICT (user_id, number_hmac) DO UPDATE
-              SET in_contacts = EXCLUDED.in_contacts, in_call_log = EXCLUDED.in_call_log""",
-        user_id, list(hmacs), list(in_contacts), list(in_call_log))
+              SET in_contacts = EXCLUDED.in_contacts, in_call_log = EXCLUDED.in_call_log, call_shared = EXCLUDED.call_shared""",
+        user_id, list(hmacs), list(in_contacts), list(in_call_log), list(call_shared))
 
 
 async def lock_counts(conn: Conn, hmacs: Sequence[bytes]) -> None:
@@ -302,7 +314,7 @@ async def clear_flags_of_hidden(conn: Conn, user_id: int, hmacs: Sequence[bytes]
     if not hmacs:
         return
     await conn.execute(
-        """UPDATE user_numbers SET in_contacts = FALSE, in_call_log = FALSE
+        """UPDATE user_numbers SET in_contacts = FALSE, in_call_log = FALSE, call_shared = FALSE
            WHERE user_id = $1 AND number_hmac = ANY($2::bytea[]) AND hidden""",
         user_id, list(hmacs))
 
@@ -344,11 +356,17 @@ async def excluded_ids(conn: Conn, viewer_id: int, viewer_phone_hmac: bytes) -> 
     return [r["id"] for r in rows]
 
 
+# Who counts as having a number (`un`): its contacts, and, for a viewer who shares their own calls
+# ({calls}, a boolean parameter), the calls of others who do (2 Jan 2027, migration 0011).
+HAS_IT = "(un.in_contacts OR ({calls} AND un.in_call_log AND un.call_shared)) AND NOT un.hidden"
+
+
 async def holder_totals(conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
-                        excluded: Sequence[int]) -> Sequence[Row]:
+                        excluded: Sequence[int], calls: bool = False) -> Sequence[Row]:
     """How many holders each number has, other than the viewer and anyone blocked either way.
     Read from the stored counts (number_stats), so the cost doesn't grow with how popular a
-    number is. Numbers with no holders, and numbers whose owners opted out, are left out."""
+    number is. Numbers with no holders, and numbers whose owners opted out, are left out.
+    [calls]: people who only have it in calls they share are added; few, and read from their own index."""
     if not hmacs:
         return []
     rows = await conn.fetch(
@@ -370,34 +388,44 @@ async def holder_totals(conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
                    GROUP BY number_hmac""",
                 list(excluded), list(totals)):
             totals[bytes(r["number_hmac"])] -= r["n"]
+    if calls:
+        for r in await conn.fetch(
+                """SELECT un.number_hmac, count(*)::int AS n FROM user_numbers un
+                   WHERE un.number_hmac = ANY($2::bytea[])
+                     AND un.in_call_log AND un.call_shared AND NOT un.in_contacts AND NOT un.hidden
+                     AND un.user_id <> $1 AND un.user_id <> ALL($3::bigint[])
+                     AND NOT EXISTS (SELECT 1 FROM suppressed_numbers p WHERE p.number_hmac = un.number_hmac)
+                   GROUP BY un.number_hmac""",
+                viewer_id, list(hmacs), list(excluded)):
+            totals[bytes(r["number_hmac"])] = totals.get(bytes(r["number_hmac"]), 0) + r["n"]
     return [{"number_hmac": h, "total": n} for h, n in totals.items() if n > 0]
 
 
 async def known_holders(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], excluded: Sequence[int],
-                        consent_version: str) -> Sequence[Row]:
+                        consent_version: str, calls: bool = False) -> Sequence[Row]:
     """For each number, the holders the viewer knows: people whose own number is in the viewer's
     contacts. Not the viewer's calls (24 Dec 2026): Google Play doesn't allow the call log for working
     out who knows whom. Only people who accepted the current terms are named; anyone else
     still counts, but as a number. `saved`: they have the number in their contacts, so the Ask photo
-    can say "Known to you" to them. Every holder has, now that call logs never count; app 1.0.249
-    still reads it.
+    can say "Known to you" to them. Every holder has, except, with [calls], those who only had a call
+    with it and share that (2 Jan 2027).
 
     The LATERAL ... LIMIT 1 makes Postgres look each of the viewer's contacts up in the users
     index one by one. Left to itself the planner prefers a hash join that reads the whole users
     table, which is cheap at a few thousand users and grows with every sign-up; this plan grows
     only with the size of the viewer's own address book."""
     return await conn.fetch(
-        """SELECT un.number_hmac, u.id, u.public_id, u.display_name, u.phone_hmac, un.in_contacts AS saved
+        f"""SELECT un.number_hmac, u.id, u.public_id, u.display_name, u.phone_hmac, un.in_contacts AS saved
            FROM user_numbers vc
            CROSS JOIN LATERAL (
                SELECT x.id, x.public_id::text AS public_id, x.display_name, x.phone_hmac
                FROM users x WHERE x.phone_hmac = vc.number_hmac AND x.consent_version = $4 LIMIT 1
            ) u
-           JOIN user_numbers un ON un.user_id = u.id AND un.in_contacts AND NOT un.hidden
+           JOIN user_numbers un ON un.user_id = u.id AND {HAS_IT.format(calls="$5::boolean")}
            WHERE vc.user_id = $1 AND vc.in_contacts AND NOT vc.hidden
              AND un.number_hmac = ANY($2::bytea[])
              AND u.id <> $1 AND u.id <> ALL($3::bigint[])""",
-        viewer_id, list(hmacs), list(excluded), consent_version)
+        viewer_id, list(hmacs), list(excluded), consent_version, calls)
 
 
 async def owners(conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
@@ -487,19 +515,19 @@ async def set_contact_names(conn: Conn, user_id: int, hmacs: Sequence[bytes],
 
 
 async def holder_samples(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], sample_size: int,
-                         excluded: Sequence[int]) -> Sequence[Row]:
+                         excluded: Sequence[int], calls: bool = False) -> Sequence[Row]:
     """The first few holder ids of each number, in index order."""
     return await conn.fetch(
-        """SELECT t.h AS number_hmac, s.user_id
+        f"""SELECT t.h AS number_hmac, s.user_id
            FROM unnest($2::bytea[]) AS t(h)
            CROSS JOIN LATERAL (
                SELECT un.user_id FROM user_numbers un
-               WHERE un.number_hmac = t.h AND un.in_contacts AND NOT un.hidden
+               WHERE un.number_hmac = t.h AND {HAS_IT.format(calls="$5::boolean")}
                  AND un.user_id <> $1 AND un.user_id <> ALL($4::bigint[])
                ORDER BY un.user_id
                LIMIT $3
            ) s""",
-        viewer_id, list(hmacs), sample_size, list(excluded))
+        viewer_id, list(hmacs), sample_size, list(excluded), calls)
 
 
 async def users_by_ids(conn: Conn, ids: Sequence[int]) -> Sequence[Row]:
@@ -511,36 +539,36 @@ async def users_by_ids(conn: Conn, ids: Sequence[int]) -> Sequence[Row]:
 
 
 async def holders_cutoff(conn: Conn, viewer_id: int, number_hmac: bytes, cap: int,
-                         excluded: Sequence[int]) -> tuple[int, bool]:
+                         excluded: Sequence[int], calls: bool = False) -> tuple[int, bool]:
     """Only the first `cap` holders of a number can be paged. Returns the highest user id that
     may be listed and whether there are more holders beyond it."""
     rows = await conn.fetch(
-        """SELECT un.user_id FROM user_numbers un
-           WHERE un.number_hmac = $2::bytea AND un.in_contacts AND NOT un.hidden
+        f"""SELECT un.user_id FROM user_numbers un
+           WHERE un.number_hmac = $2::bytea AND {HAS_IT.format(calls="$5::boolean")}
              AND un.user_id <> $1 AND un.user_id <> ALL($4::bigint[])
            ORDER BY un.user_id
            OFFSET $3 LIMIT 2""",
-        viewer_id, number_hmac, cap - 1, list(excluded))
+        viewer_id, number_hmac, cap - 1, list(excluded), calls)
     if not rows:
         return MAX_BIGINT, False
     return rows[0]["user_id"], len(rows) > 1
 
 
 async def holders_page(conn: Conn, viewer_id: int, number_hmac: bytes, after_id: int, limit: int,
-                       up_to_id: int, excluded: Sequence[int]) -> Sequence[Row]:
+                       up_to_id: int, excluded: Sequence[int], calls: bool = False) -> Sequence[Row]:
     return await conn.fetch(
-        """SELECT u.id, u.public_id::text AS public_id, u.display_name, u.phone_hmac,
+        f"""SELECT u.id, u.public_id::text AS public_id, u.display_name, u.phone_hmac,
                   EXISTS (SELECT 1 FROM user_numbers vc
                           WHERE vc.user_id = $1 AND vc.number_hmac = u.phone_hmac
                             AND vc.in_contacts AND NOT vc.hidden) AS known
            FROM user_numbers un
            JOIN users u ON u.id = un.user_id
-           WHERE un.number_hmac = $2::bytea AND un.in_contacts AND NOT un.hidden
+           WHERE un.number_hmac = $2::bytea AND {HAS_IT.format(calls="$7::boolean")}
              AND un.user_id <> $1 AND un.user_id <> ALL($6::bigint[])
              AND un.user_id > $3 AND un.user_id <= $5
            ORDER BY un.user_id
            LIMIT $4""",
-        viewer_id, number_hmac, after_id, limit, up_to_id, list(excluded))
+        viewer_id, number_hmac, after_id, limit, up_to_id, list(excluded), calls)
 
 
 # ---------------------------------------------------------------- lookups: record and entitlement
@@ -1049,10 +1077,11 @@ async def purge_push_tokens(conn: Conn, days: int) -> int:
 
 
 async def queue_card_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes], gap_s: int,
-                            limit: int = 5000) -> int:
+                            limit: int = 5000, calls: bool = False) -> int:
     """Everyone else who has one of these numbers on their phone, in contacts or call log, gets a
     push for their own cards, at most every gap_s.
-    Only people with the app installed (a push token) are queued."""
+    Only people with the app installed (a push token) are queued. [calls]: only calls changed, which
+    nobody is shown but those who share theirs."""
     if not numbers:
         return 0
     return _count(await conn.execute(
@@ -1064,15 +1093,16 @@ async def queue_card_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes],
                JOIN users u ON u.id = un.user_id AND u.sync_enabled
                WHERE un.number_hmac = ANY($2::bytea[]) AND (un.in_contacts OR un.in_call_log) AND NOT un.hidden AND un.user_id <> $1
                  AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = un.user_id)
+                 AND (NOT $5::boolean OR u.calls_shared_at IS NOT NULL)
                  AND {MAY_BE_TOLD}
                ORDER BY un.user_id
                LIMIT $4) x
            ON CONFLICT (user_id) DO UPDATE SET why = q.why | EXCLUDED.why, due_at = LEAST(q.due_at, EXCLUDED.due_at)""",
-        actor_id, list(numbers), float(gap_s), limit))
+        actor_id, list(numbers), float(gap_s), limit, calls))
 
 
 async def queue_owner_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes], gap_s: int,
-                             limit: int = 5000) -> int:
+                             limit: int = 5000, calls: bool = False) -> int:
     """The owners of these numbers get a push too (7 Dec 2026): someone saving your number changes
     your own count ("1 more person has your number"), and the owner never holds their own number,
     so queue_card_pushes never reached them. Same gap, same rules: sync on and a push token."""
@@ -1086,11 +1116,12 @@ async def queue_owner_pushes(conn: Conn, actor_id: int, numbers: Sequence[bytes]
                FROM users u
                WHERE u.phone_hmac = ANY($2::bytea[]) AND u.sync_enabled AND u.id <> $1
                  AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = u.id)
+                 AND (NOT $5::boolean OR u.calls_shared_at IS NOT NULL)
                  AND {MAY_BE_TOLD}
                ORDER BY u.id
                LIMIT $4) x
            ON CONFLICT (user_id) DO UPDATE SET why = q.why | EXCLUDED.why, due_at = LEAST(q.due_at, EXCLUDED.due_at)""",
-        actor_id, list(numbers), float(gap_s), limit))
+        actor_id, list(numbers), float(gap_s), limit, calls))
 
 
 async def held_push_due_in(conn: Conn, actor_id: int, numbers: Sequence[bytes], gap_s: int) -> float | None:
