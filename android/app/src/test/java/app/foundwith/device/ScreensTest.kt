@@ -388,6 +388,14 @@ class ScreensTest {
         compose.onNodeWithText("Allow call log").assertExists()
     }
 
+    /** A new account on a phone whose call log WhoHas may read already never sees that card: the first one says it (2 Jan 2027). */
+    @Test
+    fun theFirstCardSaysThatCallsCountWhenTheCallLogIsAllowedAlready() {
+        shot("10-allow-contacts-and-calls") { AllowCard(onAllow = {}, onHowItWorks = {}, calls = true, onNotNow = {}) }
+        compose.onNodeWithText(DataNotice.BOTH_SEEN).assertExists()
+        compose.onAllNodesWithText(DataNotice.CONTACTS_SEEN).assertCountEquals(0)
+    }
+
     /** On the Contacts tab the same card has no "Not now": the other tabs are open beside it. */
     @Test
     fun theCardOnTheContactsTabHasOnlyAllow() {
