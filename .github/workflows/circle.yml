@@ -1,0 +1,47 @@
+# Only on the branch circle-page: does the list in baseline-prof.txt reach the release build? Not merged into main.
+name: Circle
+on:
+  push:
+    branches: [circle-page]
+permissions:
+  contents: write
+concurrency:
+  group: circle
+  cancel-in-progress: true
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleFullRelease -Pfoundwith.apiUrl=https://found-with-api-lg62ek6lma-el.a.run.app -Pfoundwith.publicUrl=https://whohas-app.web.app 2>&1 | tee "$RUNNER_TEMP/gradle.txt"
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/screens"; rm -rf "$out"; mkdir -p "$out"
+          {
+            grep -iE "art.?profile|baseline|ArtProfile" "$RUNNER_TEMP/gradle.txt" | head -60
+            find app/build/intermediates -iname "*prof*" | head -60
+            for f in $(find app/build/intermediates -iname "*prof*.txt" -type f); do echo "$f: $(wc -l < "$f") lines, ours $(grep -c foundwith "$f")"; grep foundwith "$f" | head -5; done
+            find app/build/outputs app/build/intermediates -name "baseline.prof*" -type f | xargs ls -l
+            unzip -l "$(find app/build/outputs/apk/full/release -name '*.apk' | head -1)" | grep dexopt
+          } > "$out/gradle.txt" 2>&1
+          cp "$(find app/build/outputs/mapping/fullRelease -name mapping.txt | head -1)" "$out/mapping.txt" || true
+          for f in $(find app/build/intermediates -iname "*prof*.txt" -type f); do cp "$f" "$out/$(echo "$f" | tr '/' '_')"; done
+          cd "$out"; git init -q -b screens-circle; git add .
+          git -c user.name="WhoHas CI" -c user.email="ci@users.noreply.github.com" commit -qm "Profile from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" screens-circle
