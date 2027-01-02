@@ -33,16 +33,19 @@ import app.foundwith.ui.NumberPage
 import java.io.File
 import java.util.Collections
 import org.junit.Assume.assumeTrue
+import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
 
 /**
  * How smoothly the Circle opens on a real phone (Y: "Modern and smooth"). No sign-in: the page with
- * sample names, opened [ROUNDS] times, then a tap on each face. Every frame's time goes to motion.txt;
+ * sample names, opened [ROUNDS] times, then a tap on each face. Every frame's time goes to motion-*.txt;
  * Test Lab films it. Only from .github/workflows/motion.yml (fwCircle=1), with a build as fast as the one
  * people get. Test Lab's phones have animations off: they are turned on for this.
  */
 @RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class CircleMotionTest {
     private val people = listOf("Kiran Sir", "Arjun", "Meena", "Priya", "Ravi").mapIndexed { i, name ->
         KnownPerson(id = "m$i-$name", name = name, e164 = "+9198450000%02d".format(i), inContacts = true, starred = i == 0)
@@ -54,8 +57,37 @@ class CircleMotionTest {
             people = AskOrder.order(people), calls = listOf(CallEvent(1, "984507712$round", CallType.MISSED, at = now), CallEvent(2, "984507712$round", CallType.MISSED, at = now - 3 * 86_400_000L)))
     }
 
+    /** Just installed from a file: Android prepares nothing ahead. */
     @Test
-    fun opensSmoothly() {
+    fun a_justInstalled() = measure("just-installed")
+
+    /**
+     * What Google Play does while it installs, and a phone at night with an app installed from a file: the code listed
+     * in baseline-prof.txt is prepared ahead. The next test runs in a new process (the orchestrator), with that code.
+     */
+    @Test
+    fun b_prepare() {
+        assumeTrue("only when asked", InstrumentationRegistry.getArguments().getString("fwCircle") == "1")
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+        val said = listOf("am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE $app/androidx.profileinstaller.ProfileInstallReceiver",
+            "cmd package compile -f -m speed-profile $app", "dumpsys package dexopt").joinToString("\n") { command ->
+            val answer = device.executeShellCommand(command)
+            Thread.sleep(2_000)
+            "$command\n" + if (command.startsWith("dumpsys")) answer.substringAfter("[$app]").lines().take(6).joinToString("\n") else answer.trim()
+        }
+        write("prepared-how", said)
+    }
+
+    @Test
+    fun c_prepared() = measure("prepared")
+
+    private fun write(name: String, text: String) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        File(context.getExternalFilesDir(null), "motion-$name.txt").writeText(text + "\n")
+    }
+
+    private fun measure(name: String) {
         val args: Bundle = InstrumentationRegistry.getArguments()
         assumeTrue("only when asked", args.getString("fwCircle") == "1")
         val frames = Collections.synchronizedList(ArrayList<Pair<Long, Float>>())      // when each frame was due, and how long it took
@@ -98,8 +130,7 @@ class CircleMotionTest {
             }
         }
         thread.quitSafely()
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        File(context.getExternalFilesDir(null), "motion.txt").writeText(lines.joinToString("\n") + "\n")
+        write(name, lines.joinToString("\n"))
     }
 
     private companion object { const val ROUNDS = 8 }

@@ -1,6 +1,7 @@
 # How smoothly a number's page with the Circle opens on real phones (2 Jan 2027, Y: "Modern and smooth").
 # Builds the full version as fast as the one people get, opens the page with sample names on Test Lab's phones
-# (CircleMotionTest), prints the time of the frames and keeps the videos in the Test Lab bucket.
+# (CircleMotionTest), prints the time of the frames and keeps the videos in the Test Lab bucket. Twice: as just
+# installed from a file, and with the app's code prepared ahead (baseline-prof.txt), as from Google Play.
 name: Motion
 
 on:
@@ -45,9 +46,9 @@ jobs:
           apks=android/app/build/outputs/apk; args=(); for d in $PHONES; do args+=(--device "$d"); done
           gcloud firebase test android run --project=$PROJECT --type=instrumentation \
             --app "$apks/full/measure/app-full-measure.apk" --test "$apks/androidTest/full/measure/app-full-measure-androidTest.apk" \
-            "${args[@]}" --test-targets "class app.foundwith.CircleMotionTest" --environment-variables fwCircle=1 \
+            "${args[@]}" --use-orchestrator --test-targets "class app.foundwith.CircleMotionTest" --environment-variables fwCircle=1 \
             --results-bucket=$PROJECT-test-lab --results-dir="motion-$GITHUB_RUN_ID" \
             --directories-to-pull=/sdcard/Android/data/com.foundinn.paladres/files --timeout=5m --num-flaky-test-attempts=0
           status=$?
-          for f in $(gcloud storage ls "gs://$PROJECT-test-lab/motion-$GITHUB_RUN_ID/**/motion.txt"); do echo "== $f"; gcloud storage cat "$f"; done
+          for f in $(gcloud storage ls "gs://$PROJECT-test-lab/motion-$GITHUB_RUN_ID/**/motion-*.txt"); do echo "== $f"; gcloud storage cat "$f"; done
           exit $status
