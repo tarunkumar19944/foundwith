@@ -34,6 +34,7 @@ from .identity import GoogleIdentityAdmin, IdentityAdmin, NoopIdentityAdmin
 from .logs import setup_logging
 from .numbers import NumberHasher, normalise
 from .ratelimit import RateLimiter
+from .repo import Calls
 from .schemas import (BlockIn, DeviceIn, HealthIn, InviteIn, LookupIn, TellIn, NewProfileIn, NumberChangesIn, NumbersIn,
                       OptOutIn, ProfileIn, ReportIn, SettingsIn, SyncSettingIn)
 from .service import Service
@@ -189,10 +190,14 @@ async def set_sync(request: Request, svc: Service, ident: Identity, user: Row) -
     return JSONResponse(await svc.profile(user, ident))
 
 
-def _with_calls(request: Request, user: Row) -> bool:
+def _with_calls(request: Request, user: Row) -> Calls:
     """Calls that other people share are shown only in the app's full version, which asks for them on every
-    request, and only to someone who shares their own (2 Jan 2027). The version on Google Play does neither."""
-    return request.headers.get("x-calls-count") == "1" and user["calls_shared_at"] is not None
+    request, and only to someone who shares their own (2 Jan 2027). The version on Google Play does neither.
+    "2", from 1.0.267 on: people in the viewer's call log are named too, as that app's cards say; "1" before it."""
+    asked = request.headers.get("x-calls-count")
+    if asked not in ("1", "2") or user["calls_shared_at"] is None:
+        return Calls.NONE
+    return Calls.NAMED if asked == "2" else Calls.COUNTED
 
 
 async def sync_numbers(request: Request, svc: Service, ident: Identity, user: Row) -> Response:

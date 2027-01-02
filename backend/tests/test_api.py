@@ -624,6 +624,11 @@ def test_calls_count_only_between_full_versions_that_said_yes(client):
     assert client.get("/v1/cards", headers=arjun).json()["cards"] == []
     people = client.get(f"/v1/numbers/{refs[PLUMBER_E164]}/holders", headers={**arjun, **full})
     assert [h["name"] for h in people.json()["holders"]] == ["Ravi Kumar"]
+    # "2" also names people who are only in the viewer's call log; "1", from before that, doesn't (and "3" is nothing).
+    assert sync(arjun, contacts=[], call_log=[RAVI, PLUMBER], calls_count=True).status_code == 200
+    known = lambda value: [h["name"] for h in look({**arjun, "X-Calls-Count": value})["known"]]   # noqa: E731
+    assert known("2") == ["Ravi Kumar"] and known("1") == known("3") == []
+    assert look({**arjun, "X-Calls-Count": "3"})["total"] == 0
     # No again: gone for everyone at once.
     assert client.post("/v1/me/numbers/changes", json={"calls_count": False}, headers=ravi).status_code == 200
     assert look({**arjun, **full})["total"] == 0

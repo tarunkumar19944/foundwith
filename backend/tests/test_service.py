@@ -8,7 +8,8 @@ from foundwith.auth import Identity
 from foundwith.errors import (AccountExists, AccountSuspended, ApiError, ConsentRequired, InvalidNumber, LimitReached,
                               NameChangeTooSoon, NameNotAllowed, NotFound, NotRegistered, QuotaExceeded,
                               RateLimited, ReauthRequired, SyncRequired)
-from foundwith.numbers import NumberHasher, to_ref
+from foundwith.numbers import NumberHasher, normalise, to_ref
+from foundwith.repo import Calls
 from foundwith.service import Service, retry_sign_in_deletions
 from tests.conftest import People, make_settings
 
@@ -136,6 +137,46 @@ async def test_calls_count_between_people_who_said_yes(db, identity):
         await service.block(arjun, str(ravi["public_id"]))
         found = await service.lookup(arjun, PLUMBER, "call", True)
         assert found["total"] == 1 and "Ravi Kumar" not in names(found["known"] + found["others"])
+
+
+async def test_people_in_the_call_log_are_named_too(db, identity):
+    """2 Jan 2027, the full version (Y: "It's not showing with call log person"): someone in your call log is
+    someone you know, when their calls count too. Never someone who has the version from Google Play."""
+    for visibility in ("known", "everyone"):
+        db.conn.run("TRUNCATE users CASCADE; TRUNCATE number_stats")
+        service = service_with(db, identity, visibility=visibility, call_daily_limit=200)
+        people = People(service)
+        ravi, ravi_id, _ = await people.add(RAVI, "Ravi Kumar", sync=True)
+        await service.sync_numbers(ravi, [CLINIC], [PLUMBER, ARJUN], True)                         # the clinic saved, a call with the plumber
+        await people.add(PRIYA, "Priya Sharma", contacts=[PLUMBER, CLINIC, ARJUN])                  # Google Play's version
+        arjun, arjun_id, _ = await people.add(ARJUN, "Arjun Rao")
+        sync = await service.sync_numbers(arjun, [], [RAVI, PRIYA, PLUMBER, CLINIC], True)          # Arjun saved nobody
+        for number, saved in ((PLUMBER, False), (CLINIC, True)):
+            found = await service.lookup(arjun, number, "call", Calls.NAMED)
+            assert found["total"] == 2 and names(found["known"]) == ["Ravi Kumar"] and found["known_count"] == 1
+            assert found["known"][0]["saved"] is saved
+            # The app's versions that didn't say so on their cards, and the one on Google Play: only how many.
+            assert names((await service.lookup(arjun, number, "call", Calls.COUNTED))["known"]) == []
+            assert names((await service.lookup(arjun, number, "call"))["known"]) == []
+            # Priya is in Arjun's call log too, and was promised that this never makes her someone he knows.
+            listed = (await service.holders(arjun, sync["refs"][normalise(number)], None, None, Calls.NAMED))["holders"]
+            assert [h["name"] for h in listed if h["known"]] == ["Ravi Kumar"]
+        mine = (await service.cards(arjun, None, None, Calls.NAMED))["mine"]
+        assert mine["total"] == 2 and names(mine["known"]) == ["Ravi Kumar"]
+        # Ravi never saved Arjun either: he had a call with him, and sees him by name in the same way.
+        ravi = await service.current_user(ravi_id)
+        await service.sync_numbers(arjun, [CLINIC], [RAVI], True)
+        assert names((await service.lookup(ravi, CLINIC, "call", Calls.NAMED))["known"]) == ["Arjun Rao"]
+        # Ravi turns it off: no longer named through a call, nor counted for one.
+        await service.apply_changes(ravi, [], [], [], [], False)
+        found = await service.lookup(arjun, CLINIC, "call", Calls.NAMED)
+        assert found["total"] == 2 and names(found["known"]) == []
+        assert (await service.lookup(arjun, PLUMBER, "call", Calls.NAMED))["total"] == 1
+        # Blocked people stay out of it, also through a call.
+        await service.apply_changes(ravi, [], [], [], [], True)
+        await service.sync_numbers(ravi, [CLINIC], [PLUMBER, ARJUN], True)
+        await service.block(arjun, str(ravi["public_id"]))
+        assert names((await service.lookup(arjun, CLINIC, "call", Calls.NAMED))["known"]) == []
 
 
 async def test_saying_no_to_calls_takes_them_back_at_once(db, identity):

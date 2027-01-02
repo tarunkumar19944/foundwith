@@ -48,6 +48,7 @@ from .identity import IdentityAdmin
 from .contact_names import NameCipher, tidy_contact_name
 from .names import clean_display_name
 from .numbers import NumberHasher, from_ref, is_indian_mobile, normalise, to_ref
+from .repo import Calls
 
 log = logging.getLogger("foundwith")
 
@@ -709,9 +710,9 @@ class Service:
     # ---------- matching
 
     async def _summaries(self, conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
-                         excluded: Sequence[int], calls: bool = False) -> dict[bytes, Match]:
-        """Totals and known holders for every number that has at least one holder. [calls]: for a viewer who
-        shares their calls, a call others share counts like a contact."""
+                         excluded: Sequence[int], calls: Calls = Calls.NONE) -> dict[bytes, Match]:
+        """Totals and known holders for every number that has at least one holder. [calls]: for a viewer whose
+        own calls count, a call of others whose calls do counts like a contact (see [Calls])."""
         if not hmacs:
             return {}
         s = self.settings
@@ -753,7 +754,7 @@ class Service:
                 m.popular_name_people = people
 
     async def _add_samples(self, conn: Conn, viewer_id: int, matches: Sequence[Match],
-                           excluded: Sequence[int], calls: bool = False) -> None:
+                           excluded: Sequence[int], calls: Calls = Calls.NONE) -> None:
         """Name a few holders the viewer doesn't know. Skipped entirely when visibility is "known"."""
         s = self.settings
         if s.visibility != "everyone":
@@ -781,7 +782,7 @@ class Service:
             m.others = [Holder(people[uid]["public_id"], people[uid]["display_name"], False)
                         for uid in picks[m.number_hmac] if uid in people]
 
-    async def cards(self, user: Row, cursor: str | None, limit: int | None, calls: bool = False) -> dict[str, Any]:
+    async def cards(self, user: Row, cursor: str | None, limit: int | None, calls: Calls = Calls.NONE) -> dict[str, Any]:
         """The person's own number first, then a card for every number on their phone that someone
         else has. Before they allow WhoHas to use their phone, only their own number: the count
         of people who have it is the first thing they see."""
@@ -822,7 +823,7 @@ class Service:
             "next": encode_cursor(list(keys[start + limit - 1])) if has_more else None,
         }
 
-    async def lookup(self, user: Row, raw_number: str, context: str, calls: bool = False) -> dict[str, Any]:
+    async def lookup(self, user: Row, raw_number: str, context: str, calls: Calls = Calls.NONE) -> dict[str, Any]:
         s = self.settings
         e164 = normalise(raw_number, s.country_code)
         # Every kind of number can be looked up (Y, 23 Nov 2026), not only Indian mobiles.
@@ -991,7 +992,7 @@ class Service:
         }
 
     async def holders(self, user: Row, ref: str, cursor: str | None, limit: int | None,
-                      calls: bool = False) -> dict[str, Any]:
+                      calls: Calls = Calls.NONE) -> dict[str, Any]:
         """Page through the people who have a number saved. Allowed for the viewer's own cards and
         for numbers they searched in the last 24 hours; at most holders_list_cap names per number."""
         if not user["sync_enabled"]:

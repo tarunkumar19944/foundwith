@@ -295,6 +295,9 @@ def test_privacy_page_states_what_is_kept(db, settings, identity):
         assert "turn that off any time in the app, Settings › Your calls count too" in full and "say yes" not in full
         assert "never count for other people" not in full and "caller ID" not in full
         assert "they see your name only if your number is in their contacts" in full and "up to 14 days" in full
+        # Someone in your call log is someone you know there, and is named (Y, 2 Jan 2027); never on Google Play's page.
+        assert full.count("or, while your calls and theirs count, in their call log.") == 2 and "sees your number" in full
+        assert "in their call log" not in plain and "sees your number" not in plain
 
 
 # ---------------------------------------------------------------- live updates

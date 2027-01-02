@@ -13,6 +13,7 @@ Vocabulary used below:
 from __future__ import annotations
 
 from collections.abc import Sequence
+from enum import IntEnum
 from typing import Any
 
 from .db import Conn, Row
@@ -356,13 +357,25 @@ async def excluded_ids(conn: Conn, viewer_id: int, viewer_phone_hmac: bytes) -> 
     return [r["id"] for r in rows]
 
 
-# Who counts as having a number (`un`): its contacts, and, for a viewer who shares their own calls
-# ({calls}, a boolean parameter), the calls of others who do (2 Jan 2027, migration 0011).
+class Calls(IntEnum):
+    """How far calls count in what someone is shown (2 Jan 2027). Only ever in the app's full version, which asks
+    for it, and only for someone whose own calls count."""
+    NONE = 0       # contacts only: the version on Google Play, and whoever turned it off
+    COUNTED = 1    # others whose calls count have a number they had a call with, like one in their contacts
+    NAMED = 2      # and those of them who are in the viewer's own call log are people the viewer knows
+
+
+# Who counts as having a number (`un`): its contacts, and, for a viewer whose own calls count
+# ({calls}, a boolean parameter), the calls of others whose do (2 Jan 2027, migration 0011).
 HAS_IT = "(un.in_contacts OR ({calls} AND un.in_call_log AND un.call_shared)) AND NOT un.hidden"
+# Whom the viewer knows: the people (`u`) whose own number is in the viewer's contacts (`vc`), and, from
+# Calls.NAMED on ({named}, a boolean parameter), in their call log (Y, 2 Jan 2027). Then only people whose own
+# calls count: everyone else was promised that a call never makes them someone you know.
+KNOWS = "(vc.in_contacts OR ({named} AND vc.in_call_log AND vc.call_shared AND u.calls_shared_at IS NOT NULL)) AND NOT vc.hidden"
 
 
 async def holder_totals(conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
-                        excluded: Sequence[int], calls: bool = False) -> Sequence[Row]:
+                        excluded: Sequence[int], calls: Calls = Calls.NONE) -> Sequence[Row]:
     """How many holders each number has, other than the viewer and anyone blocked either way.
     Read from the stored counts (number_stats), so the cost doesn't grow with how popular a
     number is. Numbers with no holders, and numbers whose owners opted out, are left out.
@@ -402,15 +415,16 @@ async def holder_totals(conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
 
 
 async def known_holders(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], excluded: Sequence[int],
-                        consent_version: str, calls: bool = False) -> Sequence[Row]:
+                        consent_version: str, calls: Calls = Calls.NONE) -> Sequence[Row]:
     """For each number, the holders the viewer knows: people whose own number is in the viewer's
     contacts. Not the viewer's calls (24 Dec 2026): Google Play doesn't allow the call log for working
-    out who knows whom. Only people who accepted the current terms are named; anyone else
+    out who knows whom. Only the full version, which isn't there, asks for those too ([Calls.NAMED]).
+    Only people who accepted the current terms are named; anyone else
     still counts, but as a number. `saved`: they have the number in their contacts, so the Ask photo
     can say "Known to you" to them. Every holder has, except, with [calls], those who only had a call
     with it and share that (2 Jan 2027).
 
-    The LATERAL ... LIMIT 1 makes Postgres look each of the viewer's contacts up in the users
+    The LATERAL ... LIMIT 1 makes Postgres look each of the viewer's numbers up in the users
     index one by one. Left to itself the planner prefers a hash join that reads the whole users
     table, which is cheap at a few thousand users and grows with every sign-up; this plan grows
     only with the size of the viewer's own address book."""
@@ -418,14 +432,14 @@ async def known_holders(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], excl
         f"""SELECT un.number_hmac, u.id, u.public_id, u.display_name, u.phone_hmac, un.in_contacts AS saved
            FROM user_numbers vc
            CROSS JOIN LATERAL (
-               SELECT x.id, x.public_id::text AS public_id, x.display_name, x.phone_hmac
+               SELECT x.id, x.public_id::text AS public_id, x.display_name, x.phone_hmac, x.calls_shared_at
                FROM users x WHERE x.phone_hmac = vc.number_hmac AND x.consent_version = $4 LIMIT 1
            ) u
            JOIN user_numbers un ON un.user_id = u.id AND {HAS_IT.format(calls="$5::boolean")}
-           WHERE vc.user_id = $1 AND vc.in_contacts AND NOT vc.hidden
+           WHERE vc.user_id = $1 AND {KNOWS.format(named="$6::boolean")}
              AND un.number_hmac = ANY($2::bytea[])
              AND u.id <> $1 AND u.id <> ALL($3::bigint[])""",
-        viewer_id, list(hmacs), list(excluded), consent_version, calls)
+        viewer_id, list(hmacs), list(excluded), consent_version, bool(calls), calls >= Calls.NAMED)
 
 
 async def owners(conn: Conn, viewer_id: int, hmacs: Sequence[bytes],
@@ -515,7 +529,7 @@ async def set_contact_names(conn: Conn, user_id: int, hmacs: Sequence[bytes],
 
 
 async def holder_samples(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], sample_size: int,
-                         excluded: Sequence[int], calls: bool = False) -> Sequence[Row]:
+                         excluded: Sequence[int], calls: Calls = Calls.NONE) -> Sequence[Row]:
     """The first few holder ids of each number, in index order."""
     return await conn.fetch(
         f"""SELECT t.h AS number_hmac, s.user_id
@@ -527,7 +541,7 @@ async def holder_samples(conn: Conn, viewer_id: int, hmacs: Sequence[bytes], sam
                ORDER BY un.user_id
                LIMIT $3
            ) s""",
-        viewer_id, list(hmacs), sample_size, list(excluded), calls)
+        viewer_id, list(hmacs), sample_size, list(excluded), bool(calls))
 
 
 async def users_by_ids(conn: Conn, ids: Sequence[int]) -> Sequence[Row]:
@@ -539,7 +553,7 @@ async def users_by_ids(conn: Conn, ids: Sequence[int]) -> Sequence[Row]:
 
 
 async def holders_cutoff(conn: Conn, viewer_id: int, number_hmac: bytes, cap: int,
-                         excluded: Sequence[int], calls: bool = False) -> tuple[int, bool]:
+                         excluded: Sequence[int], calls: Calls = Calls.NONE) -> tuple[int, bool]:
     """Only the first `cap` holders of a number can be paged. Returns the highest user id that
     may be listed and whether there are more holders beyond it."""
     rows = await conn.fetch(
@@ -548,19 +562,19 @@ async def holders_cutoff(conn: Conn, viewer_id: int, number_hmac: bytes, cap: in
              AND un.user_id <> $1 AND un.user_id <> ALL($4::bigint[])
            ORDER BY un.user_id
            OFFSET $3 LIMIT 2""",
-        viewer_id, number_hmac, cap - 1, list(excluded), calls)
+        viewer_id, number_hmac, cap - 1, list(excluded), bool(calls))
     if not rows:
         return MAX_BIGINT, False
     return rows[0]["user_id"], len(rows) > 1
 
 
 async def holders_page(conn: Conn, viewer_id: int, number_hmac: bytes, after_id: int, limit: int,
-                       up_to_id: int, excluded: Sequence[int], calls: bool = False) -> Sequence[Row]:
+                       up_to_id: int, excluded: Sequence[int], calls: Calls = Calls.NONE) -> Sequence[Row]:
     return await conn.fetch(
         f"""SELECT u.id, u.public_id::text AS public_id, u.display_name, u.phone_hmac,
                   EXISTS (SELECT 1 FROM user_numbers vc
                           WHERE vc.user_id = $1 AND vc.number_hmac = u.phone_hmac
-                            AND vc.in_contacts AND NOT vc.hidden) AS known
+                            AND {KNOWS.format(named="$8::boolean")}) AS known
            FROM user_numbers un
            JOIN users u ON u.id = un.user_id
            WHERE un.number_hmac = $2::bytea AND {HAS_IT.format(calls="$7::boolean")}
@@ -568,7 +582,7 @@ async def holders_page(conn: Conn, viewer_id: int, number_hmac: bytes, after_id:
              AND un.user_id > $3 AND un.user_id <= $5
            ORDER BY un.user_id
            LIMIT $4""",
-        viewer_id, number_hmac, after_id, limit, up_to_id, list(excluded), calls)
+        viewer_id, number_hmac, after_id, limit, up_to_id, list(excluded), bool(calls), calls >= Calls.NAMED)
 
 
 # ---------------------------------------------------------------- lookups: record and entitlement

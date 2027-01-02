@@ -357,7 +357,7 @@ async def delete_page(request: Request) -> HTMLResponse:
 
 # The full version (not on Google Play) has its own page since 2 Jan 2027, /privacy/full: there, calls
 # count for other people as soon as the call log is allowed (its card says so), until that is turned off in
-# Settings. On Google Play's version they never do.
+# Settings; and people in your call log are then people you know. On Google Play's version neither ever happens.
 
 PRIVACY_UPDATED = "2 January 2027"
 
@@ -386,6 +386,8 @@ WhoHas never blocks, silences, answers, hears or records a call.</li>"""
 in your contacts and, unless you turned that off, for the numbers you had calls with. Only people who use this version, and
 whose own calls count, see you counted for a call. Nobody on the version from Google Play does."""
         name_when = "a number in your contacts, or one you had a call with (unless you turned that off)"
+        by_call = " or, while your calls and theirs count, in their call log"
+        no_name = "\nIf you added no name, someone who only had a call with you sees your number, which is on their phone already."
         have = "People whose number is in your contacts, or in your calls unless you turned that off, can see that you have it, if your number is"
         choices = "\n<li>Whether your calls count for other people: in the app, Settings › Your calls count too.</li>"
     else:
@@ -402,6 +404,7 @@ doesn't make them "someone you know". WhoHas never blocks, silences, answers, he
         counts = """Anyone on WhoHas who looks up a number sees how many people on WhoHas have it in their contacts. You
 are counted for every number in your contacts, never for your calls."""
         name_when = "a number in your contacts"
+        by_call = no_name = ""
         have = "People whose number is in your contacts can see that you have it, if your number is"
         choices = ""
     return f"""
@@ -441,11 +444,11 @@ encrypted connections.</p>
 <ul>
 <li><b>Counts.</b> {counts}</li>
 <li><b>Your name.</b> When someone looks up {name_when}, they see your name only if your number is in their
-contacts (so they already know you). Everyone else sees you only as part of the count.</li>
+contacts (so they already know you){by_call}. Everyone else sees you only as part of the count.{no_name}</li>
 <li><b>Your WhoHas name, on your own number.</b> Anyone on WhoHas who looks up your number sees the name you
 chose in WhoHas ("Their own name"), if you added one. You can change or remove it in Settings.</li>
 <li><b>That you have their number.</b> {have}
-in their contacts.</li>
+in their contacts{by_call}.</li>
 <li><b>That you saved a number, when they ask you about it.</b> The picture WhoHas makes for someone who asks you says
 "Known to you", because that number is in your contacts. They send you the picture, so they see it too.</li>
 </ul>
