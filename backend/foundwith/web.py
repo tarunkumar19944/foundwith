@@ -356,7 +356,8 @@ async def delete_page(request: Request) -> HTMLResponse:
 # (https://firebase.google.com/support/privacy).
 
 # The full version (not on Google Play) has its own page since 2 Jan 2027, /privacy/full: there, calls
-# count for other people when the person says yes on the app's card. On Google Play's version they never do.
+# count for other people as soon as the call log is allowed (its card says so), until that is turned off in
+# Settings. On Google Play's version they never do.
 
 PRIVACY_UPDATED = "2 January 2027"
 
@@ -371,21 +372,21 @@ def privacy_body(settings, full: bool = False) -> str:
     if full:
         scope = """This page is for the full version of WhoHas, the one that asks for your call log. It is not on Google Play.
 The version on Google Play has <a href="/privacy">its own policy</a>."""
-        does = """<p>For any phone number, WhoHas shows how many people on WhoHas have it, in their contacts or, if they agreed to
-that, in their call log, and which of them you know. To do that, it compares the numbers on your phone with those of other
-WhoHas users.</p>"""
+        does = """<p>For any phone number, WhoHas shows how many people on WhoHas have it, in their contacts or in their call log,
+and which of them you know. To do that, it compares the numbers on your phone with those of other WhoHas users.</p>"""
         calls = """<li><b>The numbers of your calls</b>, after you allow your <b>call log</b>. WhoHas sends the numbers to its server,
 also when the app is closed, to show you who has each one: as a call starts, after the call, and later when that changes. The
 times and lengths of your calls stay on your phone.
-<b>If you say yes to "Your calls count too"</b>, these numbers also count for other people who use this version and said yes
-themselves, the same way your contacts do (see "What other people can see"). If you say no, or turn it off in Settings,
-they are only for you and nobody else can see them. WhoHas never blocks, silences, answers, hears or records a call.</li>"""
+<b>These numbers also count for other people</b> who use this version, the same way your contacts do (see "What other
+people can see"), from the moment you allow the call log. You can turn that off any time in the app, Settings › Your calls
+count too: they are then only for you, nobody else can see them, and you no longer see the calls of others.
+WhoHas never blocks, silences, answers, hears or records a call.</li>"""
         phone = "to know when a call starts, is picked up and ends, and to call a\nnumber when you tap Call"
         counts = """Anyone on WhoHas who looks up a number sees how many people on WhoHas have it. You are counted for every number
-in your contacts. If you let your calls count, people who use this version and let theirs count see you counted for the numbers
-you had calls with too. Nobody on the version from Google Play sees that."""
-        name_when = "a number in your contacts, or one you had a call with if you let your calls count"
-        have = "People whose number is in your contacts, or in your calls if you let them count, can see that you have it, if your number is"
+in your contacts and, unless you turned that off, for the numbers you had calls with. Only people who use this version, and
+whose own calls count, see you counted for a call. Nobody on the version from Google Play does."""
+        name_when = "a number in your contacts, or one you had a call with (unless you turned that off)"
+        have = "People whose number is in your contacts, or in your calls unless you turned that off, can see that you have it, if your number is"
         choices = "\n<li>Whether your calls count for other people: in the app, Settings › Your calls count too.</li>"
     else:
         scope = "This policy is for the WhoHas app on Google Play."

@@ -291,7 +291,8 @@ def test_privacy_page_states_what_is_kept(db, settings, identity):
         # The full version, which isn't on Google Play, has its own page (2 Jan 2027): there calls can count.
         full = " ".join(client.get("/privacy/full").text.split())
         assert "the full version of WhoHas" in full and "It is not on Google Play" in full and 'href="/privacy"' in full
-        assert "If you say yes to \"Your calls count too\"" in full and "Settings › Your calls count too" in full
+        assert "These numbers also count for other people" in full and "from the moment you allow the call log" in full
+        assert "turn that off any time in the app, Settings › Your calls count too" in full and "say yes" not in full
         assert "never count for other people" not in full and "caller ID" not in full
         assert "they see your name only if your number is in their contacts" in full and "up to 14 days" in full
 

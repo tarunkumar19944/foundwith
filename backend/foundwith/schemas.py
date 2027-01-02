@@ -52,8 +52,8 @@ class NumbersIn(_Body):
     # so there is no per-entry length rule: anything unusable is skipped during normalisation.
     contacts: list[Any] = Field(default_factory=list, max_length=20_000)
     call_log: list[Any] = Field(default_factory=list, max_length=20_000)
-    # Only the full version sends this (2 Jan 2027): what the person said on its card, whether the numbers
-    # in their call log count for other people. Left out by the version on Google Play: they never do.
+    # Only the full version sends this (2 Jan 2027): whether the numbers in this call log count for other
+    # people. Left out by the version on Google Play: they never do.
     calls_count: bool | None = None
 
 

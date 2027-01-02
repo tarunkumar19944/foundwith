@@ -304,18 +304,15 @@ class LocalStore(context: Context) {
     var notifyOtherCalls: Boolean
         get() = prefs.getBoolean("n_other_calls", true)
         set(value) { prefs.edit().putBoolean("n_other_calls", value).apply() }
-    /**
-     * The full version (2 Jan 2027): whether the person's calls count for other people, as they answered on the
-     * card that explains it ([app.foundwith.core.DataNotice.CALLS_COUNT]) or in Settings; null until they did.
-     */
-    var callsCount: Boolean?
-        get() = answer("calls_count")
-        set(value) = keepAnswer("calls_count", value)
-    /** The answer the server has, sent with the whole phone. */
+    /** The full version (2 Jan 2027): "Your calls count too" was turned off in Settings. See [DeviceBook.callsCount]. */
+    var callsOff: Boolean
+        get() = prefs.getBoolean("calls_off", false)
+        set(value) { prefs.edit().putBoolean("calls_off", value).apply() }
+    /** What the server knows about it ([DeviceBook.callsCount]), sent with the whole phone. */
     var callsCountSent: Boolean?
         get() = answer("calls_count_sent")
         set(value) = keepAnswer("calls_count_sent", value)
-    /** The answer that the counts on this phone follow: until it is the same, a count that jumps is no news. */
+    /** What the counts on this phone follow: until it is the same, a count that jumps is no news. */
     var callsCountSeen: Boolean?
         get() = answer("calls_count_seen")
         set(value) = keepAnswer("calls_count_seen", value)

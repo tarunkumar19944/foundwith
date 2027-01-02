@@ -98,7 +98,6 @@ import app.foundwith.BuildConfig
 import app.foundwith.Features
 import app.foundwith.core.AccountText
 import app.foundwith.ui.AllowCallLogCard
-import app.foundwith.ui.CallsCountCard
 import app.foundwith.ui.CALLER_ID_NEXT
 import app.foundwith.ui.CALLS_TAB
 import app.foundwith.ui.CallerIdCard
@@ -387,18 +386,6 @@ class ScreensTest {
         for (line in listOf(DataNotice.CONTACTS_SENT, DataNotice.CALLS_SENT)) assertTrue(line, "to its server" in line && "also when the app is closed" in line)
         compose.onNodeWithText("Allow contacts").assertExists()
         compose.onNodeWithText("Allow call log").assertExists()
-    }
-
-    /** The call log was allowed when its card said "only you see this": what changes is asked first (2 Jan 2027). */
-    @Test
-    fun peopleWhoAllowedTheirCallLogBeforeAreAsked() {
-        val answers = ArrayList<Boolean>()
-        shot("10-count-your-calls") { CallsCountCard { answers += it } }
-        for (line in listOf("Count your calls too?", "You also see who only had a call with a number", DataNotice.CALLS_COUNT, DataNotice.CALLS_COUNT_WHO))
-            compose.onNodeWithText(line).assertExists()
-        compose.onNodeWithText("Yes, count my calls").performClick()
-        compose.onNodeWithText("Not now").performClick()
-        assertEquals(listOf(true, false), answers)
     }
 
     /** On the Contacts tab the same card has no "Not now": the other tabs are open beside it. */

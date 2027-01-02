@@ -54,6 +54,14 @@ class DeviceBook(private val context: Context, private val store: LocalStore) {
     fun seesCalls(): Boolean = Features.calls &&
         (if (Features.callLog) granted(Manifest.permission.READ_CALL_LOG) else store.callsAgreed && RingPopup.isCallerId(context))
 
+    /**
+     * Whether this person's calls count for other people like contacts do, in the full version. On as soon as the call
+     * log is allowed, without a question of its own (Y, 2 Jan 2027: "Don't ask user for yes, it's default yes"): the
+     * card before Android's question says it ([app.foundwith.core.DataNotice.CALLS_COUNT]). Off once it is turned off in
+     * Settings. Null where there is nothing to say: no call log, or another version, whose calls never count.
+     */
+    fun callsCount(): Boolean? = if (Features.callsCanCount && seesCalls()) !store.callsOff else null
+
     /** Phone: Android tells WhoHas at once when a call is picked up and ends ([app.foundwith.call.CallEndedReceiver]). */
     fun hasPhonePermission(): Boolean = Features.calls && granted(Manifest.permission.READ_PHONE_STATE)
 

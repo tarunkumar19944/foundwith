@@ -1,6 +1,5 @@
 package app.foundwith.data
 
-import app.foundwith.Features
 import app.foundwith.core.ContactEntry
 import app.foundwith.core.PhoneNumbers
 import app.foundwith.core.Snapshot
@@ -49,7 +48,7 @@ class SyncEngine(
         if (SnapshotDiff.needsFullSync(changes)) return@withLock fullSyncLocked()
 
         val result = try {
-            api.sendChanges(changes, callsCount())
+            api.sendChanges(changes, book.callsCount())
         } catch (e: ApiException) {
             if (e.code == "full_sync_required") return@withLock fullSyncLocked()
             throw e
@@ -63,7 +62,7 @@ class SyncEngine(
 
     private suspend fun fullSyncLocked(): SyncOutcome {
         val phone = readPhone()
-        val answer = callsCount()
+        val answer = book.callsCount()                        // whether its calls count goes with every sync
         val result = api.syncNumbers(phone.snapshot.contacts, phone.snapshot.callLog, answer)
         store.callsCountSent = answer
         mergeIndex(result.refs, phone.names, replace = true)
@@ -74,9 +73,6 @@ class SyncEngine(
         if (store.firstUploadAt == 0L) store.firstUploadAt = store.lastFullSyncAt
         return SyncOutcome(SyncOutcome.Kind.FULL, result.stats)
     }
-
-    /** The answer to "Your calls count too" goes with every sync: what is sent follows it from the first number on. */
-    private fun callsCount(): Boolean? = if (Features.callsCanCount) store.callsCount else null
 
     private class PhoneState(val snapshot: Snapshot, val names: Map<String, String>)
 

@@ -23,9 +23,8 @@ class AppGraph(val context: Context) {
 
     val store = LocalStore(context)
     val auth = AuthManager(context, store)
-    val api = ApiClient(BuildConfig.API_BASE_URL, auth, seesCalls = { Features.callsCanCount && store.callsCount == true },
-        testRun = { BuildConfig.DEBUG && store.testRun })
     val book = DeviceBook(context, store)
+    val api = ApiClient(BuildConfig.API_BASE_URL, auth, seesCalls = { book.callsCount() == true }, testRun = { BuildConfig.DEBUG && store.testRun })
     val sync = SyncEngine(api, book, store, auth)
     val notifier = Notifier(context)
     val model = AppModel(this)
@@ -48,15 +47,18 @@ class AppGraph(val context: Context) {
     /**
      * Sign out on this phone and forget everything stored for this account. Signed out, the account stays, and so does
      * its yes to contacts: signing in again shows them as before. [deleted]: the next account is asked anew.
+     * Calls turned off in Settings stay off: Android doesn't ask for the call log again, so nothing would say they count.
      */
     suspend fun forgetEverything(deleted: Boolean = false) {
         val contactsAgreed = store.contactsAgreed && !deleted
+        val callsOff = store.callsOff
         Scheduling.cancelAll(context)
         runCatching { store.pushTokenSent?.let { api.forgetDevice(it) } }
         auth.signOut()
         model.settle()                                        // a refresh on its way saves before the clear
         store.clear()
         store.contactsAgreed = contactsAgreed
+        store.callsOff = callsOff
         searches.forget()
         lookups.clear()
         PersonPhoto.folder(context).deleteRecursively()       // photos sent with Ask and Tell: they show numbers

@@ -144,11 +144,11 @@ fun SettingsScreen(graph: AppGraph, onBack: () -> Unit, onPage: (String) -> Unit
                 }
             }
         }
-        // The full version (2 Jan 2027): the answer of the card on the Call log tab, to change any time.
+        // The full version (2 Jan 2027): on from the start, and here to turn off any time.
         if (Features.callsCanCount && callsOn) ToggleRow("Your calls count too",
             if (state.callsCount == true) "${DataNotice.CALLS_COUNT.substringAfter(": ").replaceFirstChar { it.uppercase() }} ${DataNotice.CALLS_COUNT_WHO.substringBefore(". ")}."
             else "Off: your calls are only for you, and you see who has a number in contacts.", state.callsCount == true) {
-            graph.model.answerCallsCount(it)
+            graph.model.turnCallsCount(it)
         }
         SettingRow(Icons.Filled.Notifications, "Notifications", if (notesOn) "On" else "Off", notesOn) { onPage("notifications") }
         if (Features.calls) {
@@ -451,7 +451,7 @@ fun HowItWorksScreen(onBack: () -> Unit, callsCount: Boolean = false) {
             Explain("3. Others see you the same way.", "If someone who knows you looks up a number you have, they see your name.")
             // The shared-names feature is switched off, so its line is gone (23 Dec 2026).
             when (Features.callsFrom) {
-                CallsFrom.CALL_LOG -> if (callsCount) Explain("4. Your calls count too.", "A number you had a call with counts like one in your contacts, for people who said yes to this too. Change it any time in Settings.")
+                CallsFrom.CALL_LOG -> if (callsCount) Explain("4. Your calls count too.", "A number you had a call with counts like one in your contacts, for people whose calls count too. Turn it off any time in Settings.")
                     else Explain("4. Your call log is only for you.", "It shows you who called. It never counts for other people.")
                 CallsFrom.CALLER_ID -> Explain("4. Your calls are only for you.", "They show you who called. They never count for other people.")
                 CallsFrom.NOWHERE -> Unit

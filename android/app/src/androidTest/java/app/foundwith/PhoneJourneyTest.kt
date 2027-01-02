@@ -140,9 +140,6 @@ class PhoneJourneyTest {
             compose.waitUntil(15_000) { book.hasContactsPermission() }
             if (Features.calls) tap(if (Features.callLog) "Call log" else "Calls")
         }
-        // The test run allows the call log itself, without its card, so WhoHas asks whether calls count too (2 Jan 2027).
-        // No: the counts in the steps that follow are of contacts only.
-        if (Features.callsCanCount && exists("Count your calls too?")) tap("Not now")
         // The notification and name cards wait until names have shown; put both off.
         repeat(2) { if (exists("Later")) runCatching { tap("Later") } }
         // Your number sits above the tabs, the same on every tab (Y, 22 Nov).

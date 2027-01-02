@@ -140,8 +140,6 @@ data class Profile(
     /** People on WhoHas who tapped Tell for this person's number, newest first (at most 3 names). */
     @SerialName("invited_by") val invitedBy: List<String> = emptyList(),
     @SerialName("invited_by_count") val invitedByCount: Int = 0,
-    /** They said yes to "Your calls count too" in the full version, on this phone or another (2 Jan 2027). */
-    @SerialName("calls_count") val callsCount: Boolean = false,
 )
 
 @Serializable

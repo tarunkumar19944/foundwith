@@ -49,16 +49,18 @@ Updated the same night after talking it through: "has" instead of "saved", conta
 
 ### The full version: calls count too (Y, 2 Jan 2027)
 
-Mixed with contacts, with names, as before 23 December: "Known to Priya and 2 more" also when Priya only had a call with the number. Only among people who have the full version and said yes. People you know are still the people in your contacts.
+Mixed with contacts, with names, as before 23 December: "Known to Priya and 2 more" also when Priya only had a call with the number. Only among people who have the full version. People you know are still the people in your contacts.
+
+**On from the start, with no question of its own** (Y, 2 Jan 2027, 9:10 pm: "Don't ask user for yes, it's default yes"): calls count as soon as the call log is allowed, and the Allow call log card says so. 1.0.264 asked on a card over the Call log (**Count your calls too?**); gone in 1.0.265. Turned off in Settings, it stays off on that phone, also after signing out.
 
 | Where | Words |
 |---|---|
-| Allow call log card, in place of "Only you see this…" | 👤 Your calls count too: if someone who knows you looks up a number you had a call with, they see your name. Others see only how many. · 🔒 Only between people who said yes to this. You can change it any time in Settings. · **Allow call log** |
-| Over the Call log, for people who allowed it before | **Count your calls too?** · ✓ You also see who only had a call with a number · the same two lines · **Yes, count my calls** · **Not now** |
-| Settings, under Call log | **Your calls count too** (a switch) · on: If someone who knows you looks up a number you had a call with, they see your name. Others see only how many. Only between people who said yes to this. · off: Off: your calls are only for you, and you see who has a number in contacts. |
+| Allow call log card, in place of "Only you see this…" | 👤 Your calls count too: if someone who knows you looks up a number you had a call with, they see your name. Others see only how many. · 🔒 Only between people whose calls count too. You can turn this off any time in Settings. · **Allow call log** |
+| First screen of a new account, when this phone's call log is allowed already (another number was signed in before) | 👤 If someone who knows you looks up a number you have or had a call with, they see your name. |
+| Settings, under Call log | **Your calls count too** (a switch) · on: If someone who knows you looks up a number you had a call with, they see your name. Others see only how many. Only between people whose calls count too. · off: Off: your calls are only for you, and you see who has a number in contacts. |
 | The list of people you know who have it | In your contacts · **only had a call with it** |
 | What does this mean? | **12 people have this number.** It's in their contacts, or they had a call with it. |
-| How WhoHas works | 1. … against other people's contacts and calls. · **4. Your calls count too.** A number you had a call with counts like one in your contacts, for people who said yes to this too. Change it any time in Settings. |
+| How WhoHas works | 1. … against other people's contacts and calls. · **4. Your calls count too.** A number you had a call with counts like one in your contacts, for people whose calls count too. Turn it off any time in Settings. |
 | Privacy policy | its own page, whohas-app.web.app/privacy/full |
 
 Turning it on or off makes counts jump; that is never told as news.

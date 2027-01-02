@@ -41,7 +41,7 @@ class OfflineException(cause: Throwable?) :
 
 /**
  * [testRun]: the automatic tests are driving this phone, so its requests say so (the server keeps their accounts apart).
- * [seesCalls]: the person said yes to "Your calls count too", so what comes back includes the calls of others who did.
+ * [seesCalls]: this person's calls count for other people, so what comes back includes the calls of others whose calls do.
  */
 class ApiClient(private val baseUrl: String, private val auth: AuthManager, private val seesCalls: () -> Boolean = { false },
                 private val testRun: () -> Boolean = { false }) {
@@ -114,7 +114,7 @@ class ApiClient(private val baseUrl: String, private val auth: AuthManager, priv
 
     /**
      * [contacts] are snapshot entries (see [ContactEntry]); only the numbers are sent, names stay on the phone.
-     * [callsCount]: the answer to "Your calls count too"; null where it isn't asked, and the calls then never count.
+     * [callsCount]: whether the calls count for other people ([DeviceBook.callsCount]); null: nothing is said, and they never do.
      */
     suspend fun syncNumbers(contacts: Collection<String>, callLog: Collection<String>, callsCount: Boolean? = null): SyncResult =
         decode(send("PUT", "/v1/me/numbers", buildJsonObject {

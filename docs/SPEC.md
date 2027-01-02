@@ -6,7 +6,7 @@
 
 **v0.6 (24 Dec 2026): the version for Google Play doesn't ask for the call log at all.** As the phone's caller ID app, WhoHas gets each call's number from Android and keeps its own list. And only your contacts are people you know, never your callers (section 10).
 
-**v0.7 (2 Jan 2027): in the full version, which isn't on Google Play, calls can count too**, among people who said yes to it (section 10). For everyone else, and on Google Play, v0.5 stands.
+**v0.7 (2 Jan 2027): in the full version, which isn't on Google Play, calls count too**, unless the person turned that off (section 10). For everyone else, and on Google Play, v0.5 stands.
 
 v0.4 (16 Nov 2026) follows the final design (90 screens): contact names are stored encrypted for the popular name, every number looks the same everywhere, sign-in comes before a name, WhoHas is never the caller ID app (it tells people after a call, from the call log), the evening note and wake-ups come by push, phone health is reported by brand, and the invite and opt-out web pages are served by the API. Section 10 lists the changes; sections below describe v0.4. **The design that the app follows is in `docs/DESIGN.md` (project doc `claude/found-with-design.md`).**
 
@@ -32,7 +32,7 @@ v0.4 (16 Nov 2026) follows the final design (90 screens): contact names are stor
 ## 2. Matching rules
 
 1. A user takes part (their numbers count for others) only after they allow it and accept the current consent text. Before that they see their own number's count and can search, by count. When the consent version changes, syncing stops until they accept again.
-2. A user is a *holder* of a number when it is in their **contacts** (v0.5). A number they only had a call with gives them their own card for it and nothing else: it never counts, names or notifies anyone else. (v0.4 counted call logs too; v0.1 to v0.3 didn't.) Except among people who said yes to **Your calls count too** in the full version (v0.7): for them, a number in the call log of another of them counts like one in contacts.
+2. A user is a *holder* of a number when it is in their **contacts** (v0.5). A number they only had a call with gives them their own card for it and nothing else: it never counts, names or notifies anyone else. (v0.4 counted call logs too; v0.1 to v0.3 didn't.) Except among people who have the full version with **Your calls count too** on (v0.7): for them, a number in the call log of another of them counts like one in contacts.
 3. **Only people you know are named** (`HOLDER_VISIBILITY = known`). A holder is named only if their own number is in the viewer's **contacts** (v0.6; until then also in their call log). Everyone else is a count, also people who called the viewer.
 4. **Every number looks the same everywhere.** Its name, in order: the viewer's contact name (on the phone), the owner's own WhoHas name ("name they gave"), the popular name, the number. Left out of the owner name: blocked people, opted-out numbers, suspended people and people not taking part.
 5. **Popular name**: the name at least 3 people saved for a number in their contacts, counted nightly from established accounts (7 days old, used in the last 30 days, syncing, not suspended). Names are compared loosely (case, spacing, dots). No word filter (decided 16 Nov 2026).
@@ -102,7 +102,7 @@ The app in `android/` does all six; `android/README.md` says how. It runs on And
 | Data | Stored? | How long |
 |---|---|---|
 | The user's own phone number | Keyed hash only: `HMAC-SHA256(pepper, E.164)` | Until the account is deleted |
-| Numbers from contacts and calls | Keyed hash only, with two flags: in contacts, in calls (`in_call_log`). Rows with only the second flag are for that person's own cards, unless `call_shared` says the person let their calls count (v0.7) | Until removed from the phone, sync is turned off, or the account is deleted or inactive for 90 days |
+| Numbers from contacts and calls | Keyed hash only, with two flags: in contacts, in calls (`in_call_log`). Rows with only the second flag are for that person's own cards, unless `call_shared` says the person's calls count (v0.7) | Until removed from the phone, sync is turned off, or the account is deleted or inactive for 90 days |
 | Contact names (how the user saved a number) | Encrypted (AES-GCM, key derived from `NAME_KEY` in Secret Manager, bound to the number) plus a keyed hash of the tidied name for counting | Like the number they belong to |
 | Popular names | The encrypted name at least 3 established people saved for a number, and how many | Recomputed nightly; removed at once on opt-out |
 | Holder count at the start of the day | One number per hashed number | Reset nightly; for the evening note |
@@ -253,8 +253,8 @@ A **ref** is an opaque 43-character handle for a hashed number. The sync respons
 
 ### v0.7 (2 Jan 2027)
 
-- **Calls can count too, in the full version only** (Y's choice: mixed with contacts, with names, as before v0.5). The app asks on a card: on the Allow call log card, or, where the call log was allowed earlier, on a card over the Call log. The answer goes with every sync as `calls_count`; the numbers of those calls are stored with `call_shared`, and the account with `calls_shared_at`, so signing in again doesn't ask again. No, in Settings, takes every one of them back at once.
-- **Who sees them**: only someone who said yes too (`calls_shared_at`) and whose app asks for them on the request (`X-Calls-Count: 1`, sent by the full version alone). The version on Google Play does neither, so its users' calls never count and it never shows anyone else's; a full sync from it stores that phone's calls as private again. `number_stats` still holds contacts only; shared calls are counted apart, from their own small index (migration 0011).
+- **Calls count too, in the full version only** (Y's choice: mixed with contacts, with names, as before v0.5). On as soon as the call log is allowed, which the Allow call log card says, with no question of its own (Y: "it's default yes"); off in Settings, for good on that phone. It goes with every sync as `calls_count`; the numbers of those calls are stored with `call_shared`, and the account with `calls_shared_at`. Turned off, every one of them is taken back at once.
+- **Who sees them**: only someone whose own calls count (`calls_shared_at`) and whose app asks for them on the request (`X-Calls-Count: 1`, sent by the full version alone). The version on Google Play does neither, so its users' calls never count and it never shows anyone else's; a full sync from it stores that phone's calls as private again. `number_stats` still holds contacts only; shared calls are counted apart, from their own small index (migration 0011).
 - `saved` is false for a known holder who only had a call with the number. Who is *known* hasn't changed: people in the viewer's contacts. Pushes about a call go only to people who can see it.
 - Its own privacy page: `/privacy/full`. `/privacy` is for the version on Google Play.
 

@@ -152,7 +152,7 @@ class AppModel(private val graph: AppGraph) {
                 callsTabSeenAt = store.callsTabSeenAt,
                 contactsTabSeenAt = store.contactsTabSeenAt,
                 seenNumbers = store.seenNumbers(),
-                callsCount = store.callsCount,
+                callsCount = graph.book.callsCount(),
                 loaded = true,
             )
         }
@@ -171,7 +171,7 @@ class AppModel(private val graph: AppGraph) {
         if (!force && freshlyRead()) return@withLock          // just read by load(): don't read it again
         val contacts = graph.book.contacts()
         val calls = graph.book.calls()
-        _state.update { it.copy(contacts = contacts, calls = calls) }
+        _state.update { it.copy(contacts = contacts, calls = calls, callsCount = graph.book.callsCount()) }
         phoneReadAt = SystemClock.elapsedRealtime()
         Log.i(TAG, "read the phone again: ${contacts.size} contacts, ${calls.size} calls")
     }
@@ -195,7 +195,7 @@ class AppModel(private val graph: AppGraph) {
         _state.update { it.copy(refreshing = true) }
         try {
             val profile = ensureProfile()
-            sendCallsAnswer()
+            sendCallsCount()
             var cards = fetchCards()
             // The number rules changed (Indian numbers only; extensions, labels and two numbers in a
             // field): send the whole book again once, so the server drops foreign numbers and picks
@@ -307,31 +307,26 @@ class AppModel(private val graph: AppGraph) {
     }
 
     /**
-     * The person answered "Your calls count too" on its card or in Settings (2 Jan 2027). It is kept first, so
+     * The person turned "Your calls count too" on or off in Settings (2 Jan 2027). It is kept first, so
      * without internet it goes with the next look.
      */
-    fun answerCallsCount(yes: Boolean) {
-        agreeCallsCount(yes)
-        graph.scope.launch { runCatching { refresh() }.onFailure { Log.w(TAG, "sending the answer about calls failed", it) } }
+    fun turnCallsCount(on: Boolean) {
+        store.callsOff = !on
+        _state.update { it.copy(callsCount = graph.book.callsCount()) }
+        graph.scope.launch { runCatching { refresh() }.onFailure { Log.w(TAG, "sending whether calls count failed", it) } }
     }
 
-    /** The same, when what follows sends it anyway: the call log was allowed on the card that says it. */
-    fun agreeCallsCount(yes: Boolean) {
-        if (!Features.callsCanCount) return
-        store.callsCount = yes
-        _state.update { it.copy(callsCount = yes) }
-    }
-
-    /** The answer goes with the whole phone, so every call from before follows it too. Once; a failure is tried again at the next look. */
-    private suspend fun sendCallsAnswer() {
-        if (!Features.callsCanCount || store.callsCount == null || store.callsCountSent == store.callsCount) return
+    /** It goes with the whole phone, so every call from before follows it too. Once; a failure is tried again at the next look. */
+    private suspend fun sendCallsCount() {
+        val count = graph.book.callsCount()
+        if (count == null || store.callsCountSent == count) return
         if (store.snapshot() == null || !(graph.book.hasContactsPermission() || graph.book.seesCalls())) return   // the first upload takes it along
         try {
             graph.sync.fullSync()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "the answer about calls wasn't sent", e)
+            Log.w(TAG, "whether calls count wasn't sent", e)
         }
     }
 
@@ -492,9 +487,7 @@ class AppModel(private val graph: AppGraph) {
         // Agreement lives with the account on the server: someone who agreed on another phone, or
         // before reinstalling, is still agreed here (and someone who turned sync off is not).
         store.syncEnabledHint = agreed(profile)
-        // So does the yes to "Your calls count too": signing in again doesn't ask again.
-        if (Features.callsCanCount && profile.callsCount && store.callsCount == null) store.callsCount = true
-        _state.update { it.copy(profile = profile, callsCount = store.callsCount) }
+        _state.update { it.copy(profile = profile) }
     }
 
     /** The person agreed to the Allow card's notice, in its current version, and has sync on. */
@@ -504,8 +497,8 @@ class AppModel(private val graph: AppGraph) {
     /** Loads up to [MAX_CACHED_CARDS] cards, keeps them, and notes which counts went up. */
     private suspend fun fetchCards(first: Boolean = false): CachedCards {
         val sent = store.snapshot()                           // what the server has of this phone as it answers
-        val answer = if (Features.callsCanCount) store.callsCount else null
-        val recounted = answer != store.callsCountSeen       // calls count from now on, or no more: counts jump, and that's no news
+        val count = graph.book.callsCount()
+        val recounted = count != store.callsCountSeen        // calls count from now on, or no more: counts jump, and that's no news
         val cards = ArrayList<Card>()
         var cursor: String? = null
         var total = 0
@@ -566,7 +559,7 @@ class AppModel(private val graph: AppGraph) {
             store.saveChangeLog(updated)
             if (old != null && !first && !recounted) notifyNews(old, updated, mine, unique, index)
             notifyLevel(mine?.total, first || recounted)
-            if (recounted && answer == store.callsCountSent) store.callsCountSeen = answer
+            if (recounted && (count == null || count == store.callsCountSent)) store.callsCountSeen = count
         }
         return cached
     }

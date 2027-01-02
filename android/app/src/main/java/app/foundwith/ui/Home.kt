@@ -278,8 +278,6 @@ fun HomeScreen(
         asking = null
         if (permission != null) { if (granted) graph.store.clearDenials(permission) else graph.store.addDenial(permission) }
         answers++
-        // The card before this question says that calls count too: allowing it is the yes (2 Jan 2027).
-        if (granted && permission == Manifest.permission.READ_CALL_LOG && graph.store.callsCount == null) graph.model.agreeCallsCount(true)
         if (granted) goOn()
         else if (permission == Manifest.permission.READ_CONTACTS && Features.calls && !tabsOpen) {
             tabsAnyway = true                      // on to the Call log tab, with its own card
@@ -500,7 +498,7 @@ fun HomeScreen(
                     // Your number and your level first, even at 0: "Not popular · 10 more people and you're Popular".
                     if (!(short && invited)) item { HeroBefore(state, "Allow contacts to see who they are.", level = !short) }
                     item {
-                        AllowCard(allowContacts, onHowItWorks, short = short, onNotNow = {
+                        AllowCard(allowContacts, onHowItWorks, short = short, calls = graph.book.callsCount() == true, onNotNow = {
                             graph.store.contactsLater = true
                             graph.store.contactsAgreed = false      // also when Android still allows contacts from before
                             tabsAnyway = true
@@ -526,13 +524,8 @@ fun HomeScreen(
                     Tab.UPDATES -> updatesTab(graph, state, updates, onNumber, onInvite, shareGroup, turnOnNotifications)
                     Tab.CONTACTS -> if (graph.book.hasContactsPermission()) contactsTab(state, marks, onNumber)
                         else allowContactsItem(contactsOff, allowContacts, onHowItWorks)
-                    Tab.CALLS -> if (graph.book.seesCalls()) {
-                        // The call log was allowed when its card still said "only you see this": asked first (2 Jan 2027).
-                        if (Features.callsCanCount && state.loaded && state.callsCount == null) item(key = "calls-count") {
-                            CallsCountCard { graph.model.answerCallsCount(it) }
-                        }
-                        callsTab(state, marks, onNumber)
-                    } else allowCallsItem(callsOff, allowCalls)
+                    Tab.CALLS -> if (graph.book.seesCalls()) callsTab(state, marks, onNumber)
+                        else allowCallsItem(callsOff, allowCalls)
                 }
             }
         }
@@ -769,9 +762,10 @@ internal fun InvitedCard(names: List<String>, count: Int, total: Int) {
  * and brings up Android's question (Google Play's prominent disclosure; words approved by Y, 23 Dec 2026).
  * [onNotNow]: the first screen, where nothing else is open yet, also offers a way to say no there (Google's
  * advice for such cards, 28 Dec 2026). On the Contacts tab the other tabs are that way. [short]: see [shortPhone].
+ * [calls]: see [DataNotice.BOTH_SEEN].
  */
 @Composable
-internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit, short: Boolean = false, onNotNow: (() -> Unit)? = null) {
+internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit, short: Boolean = false, calls: Boolean = false, onNotNow: (() -> Unit)? = null) {
     WhCard(padding = 20.dp) {
         Text("See who has each number", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         // Only the core points (Y, 24 Nov 2026).
@@ -780,7 +774,7 @@ internal fun AllowCard(onAllow: () -> Unit, onHowItWorks: () -> Unit, short: Boo
         TickLine("Find out who has your number")
         TickLine("See who has each of your contacts")
         NoticeLine(Icons.Filled.Lock, DataNotice.CONTACTS_SENT)
-        NoticeLine(Icons.Filled.Person, DataNotice.CONTACTS_SEEN)
+        NoticeLine(Icons.Filled.Person, if (calls) DataNotice.BOTH_SEEN else DataNotice.CONTACTS_SEEN)
         // Side by side, so both show without scrolling on a small phone; with large text one under the other.
         val notNow: @Composable (Modifier) -> Unit = { modifier ->
             if (onNotNow != null) OutlinedButton(onClick = onNotNow, modifier = modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(8.dp),
@@ -815,25 +809,6 @@ internal fun AllowCallLogCard(onAllow: () -> Unit, count: Boolean = Features.cal
             NoticeLine(Icons.Filled.Lock, DataNotice.CALLS_COUNT_WHO)
         } else NoticeLine(Icons.Filled.Lock, DataNotice.CALLS_SEEN)
         PrimaryButton("Allow call log", onAllow)
-    }
-}
-
-/**
- * For people who allowed the call log when its card said "Only you see this" (Y, 2 Jan 2027: the call log should
- * count too): what changes, before anything does. Until they say yes, their calls stay theirs alone, and they
- * see who has a number in contacts, as before. Stands over the Call log until it is answered.
- */
-@Composable
-internal fun CallsCountCard(onAnswer: (Boolean) -> Unit) {
-    WhCard(padding = 20.dp) {
-        Text("Count your calls too?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        TickLine("You also see who only had a call with a number")
-        NoticeLine(Icons.Filled.Person, DataNotice.CALLS_COUNT)
-        NoticeLine(Icons.Filled.Lock, DataNotice.CALLS_COUNT_WHO)
-        PrimaryButton("Yes, count my calls", { onAnswer(true) })
-        OutlinedButton(onClick = { onAnswer(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(8.dp)) {
-            Text("Not now", fontWeight = FontWeight.Bold)
-        }
     }
 }
 

@@ -8,7 +8,7 @@ What the Android app shows and says, screen by screen. Agreed with Y over the de
 
 For any phone number, WhoHas shows who on WhoHas has it in their contacts. People you know are named; everyone else is a count. English only. Android only for now.
 
-WhoHas tells you about a call **the moment it starts**, coming in or dialled, with one notification that stays (since 2 Jan 2027, the full version; no caller ID there any more). What can't be told then is told right after the call. Phone is asked only so Android says at once when a call starts and ends. Your calls are only for you: they never count or show for anyone else (23 Dec 2026), unless you say yes to **Your calls count too** in the full version: then they count like contacts, among people who said yes as well (2 Jan 2027; never on Google Play).
+WhoHas tells you about a call **the moment it starts**, coming in or dialled, with one notification that stays (since 2 Jan 2027, the full version; no caller ID there any more). What can't be told then is told right after the call. Phone is asked only so Android says at once when a call starts and ends. Your calls are only for you: they never count or show for anyone else (23 Dec 2026), except in the full version, where they count like contacts unless you turn **Your calls count too** off in Settings (2 Jan 2027; never on Google Play).
 
 **In the version for Google Play (24 Dec 2026)** WhoHas never reads the call log. It is the caller ID app, with a small card over the ringing screen and a notification after the call, and keeps its own list of calls from the moment you turn that on.
 

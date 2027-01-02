@@ -30,8 +30,8 @@ object Features {
     const val tellsAtStart: Boolean = BuildConfig.CALLS && BuildConfig.CALL_LOG
 
     /**
-     * Calls can count for other people like contacts do, when the person says yes on the card that explains it
-     * (Y, 2 Jan 2027). Never in the version for Google Play: it promises that they don't, and Google's rules
+     * Calls can count for other people like contacts do, once the call log is allowed on the card that says so,
+     * until it is turned off in Settings (Y, 2 Jan 2027). Never in the version for Google Play: it promises that they don't, and Google's rules
      * for the call log don't allow it. The server keeps the two apart (migration 0011).
      */
     const val callsCanCount: Boolean = BuildConfig.CALLS && BuildConfig.CALL_LOG
