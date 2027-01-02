@@ -269,8 +269,7 @@ class FeaturesTest {
         tap("FWBadge67")
         waitFor("person has this number", 20_000)
         shot("g1-contact-card")
-        // The count is big on its own line: "1", then "person has this number".
-        check("g1 card says 1 person has this number", existsExact("1") && exists("person has this number"))
+        check("g1 card says 1 person has this number", existsExact("1 person has this number"))
         check("g1 card names BalaTest, whom you know", exists("BalaTest"))
         check("g1 card shows Your calls section or level", exists("Not popular") || exists("Your calls"))
         tap("What does this mean?")
@@ -312,8 +311,8 @@ class FeaturesTest {
         shot("g2-caller-card")
         check("g2 Open card shows the caller's card with your calls", card)
         check("g2 the caller's card names BalaTest", exists("BalaTest"))
-        check("g2 the caller's card has Ask beside the person you know", exists("Ask"))
-        check("g2 the caller's card has Call", existsExact("Call"))
+        check("g2 the caller's card asks the person you know", exists("Ask BalaTest"))
+        check("g2 the caller's card has Call back, as they called last", existsExact("Call back"))
         device.pressBack()
         compose.waitForIdle()
         // The repeat caller's card lists all three calls.

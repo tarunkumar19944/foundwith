@@ -3,6 +3,8 @@
 # Play (24 Dec 2026): no call log permission. Its release APK is started on a Test Lab phone first
 # (Robo), so a build that crashes on start is never published.
 # The bundles go to the GitHub release "play-build", for whoever uploads them to Play Console.
+# By hand with "full" (2 Jan 2027): only the full version's APK, for Y's own phone, at the release
+# "full-build". What is there for Google Play stays as it is.
 name: Release
 
 on:
@@ -10,6 +12,12 @@ on:
     branches: [main]
     paths: ["android/**", ".github/workflows/release.yml"]
   workflow_dispatch:
+    inputs:
+      only:
+        description: "everything, or only the full version for Y's own phone (the Google Play files stay as they are)"
+        type: choice
+        options: [everything, full]
+        default: everything
 
 permissions:
   contents: write
@@ -72,7 +80,19 @@ jobs:
           echo "VC=$vc" >> "$GITHUB_ENV"
           echo "Version code $vc, name 1.0.$vc"
 
+      - name: Build only the full version
+        if: inputs.only == 'full'
+        run: >
+          ./gradlew --no-daemon testFullDebugUnitTest assembleFullRelease
+          -Pfoundwith.versionCode=$VC
+          -Pfoundwith.versionName=1.0.$VC
+          -Pfoundwith.apiUrl=$API_URL
+          -Pfoundwith.publicUrl=https://whohas-app.web.app
+          -Pwhohas.uploadKeystore=$RUNNER_TEMP/upload.jks
+          -Pwhohas.uploadPassword=$UPLOAD_PASSWORD
+
       - name: Build the bundles and a release APK
+        if: inputs.only != 'full'
         run: >
           ./gradlew --no-daemon bundleCallerIdRelease bundleFullRelease bundleContactsOnlyRelease assembleCallerIdRelease assembleFullRelease
           -Pfoundwith.versionCode=$VC
@@ -89,7 +109,7 @@ jobs:
       - name: The release build starts on a phone (Test Lab, Robo)
         run: |
           set -uo pipefail
-          apk="$(find app/build/outputs/apk/callerId/release -name '*.apk' | head -1)"
+          apk="$(find app/build/outputs/apk/${{ inputs.only == 'full' && 'full' || 'callerId' }}/release -name '*.apk' | head -1)"
           gcloud firebase test android run --project=$PROJECT --type=robo --app="$apk" \
             --device model=MediumPhone.arm,version=34,locale=en,orientation=portrait \
             --timeout=3m --results-bucket=$PROJECT-test-lab --results-dir="release-$GITHUB_RUN_ID" \
@@ -99,7 +119,25 @@ jobs:
           # 10 = a test failed (crash); 0 = passed. Anything else is Test Lab itself, not the app.
           if [ "$status" = 10 ]; then echo "::error::The release build crashed on Test Lab"; exit 1; fi
 
+      - name: Publish the full version for Y's phone
+        if: inputs.only == 'full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/full"; mkdir -p "$out"
+          cp "$(find app/build/outputs/apk/full/release -name '*.apk' | head -1)" "$out/WhoHas-full.apk"
+          cp app/build/outputs/mapping/fullRelease/mapping.txt "$out/mapping-full.txt"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/aapt2" dump badging "$out/WhoHas-full.apk" | grep -E "^package|READ_CALL_LOG"
+          "$tools/apksigner" verify --print-certs "$out/WhoHas-full.apk" | grep -m1 "SHA-1"
+          gh release delete full-build --yes 2>/dev/null || true
+          gh release create full-build "$out"/* --prerelease --target main --title "Full version 1.0.$VC (${GITHUB_SHA::7})" \
+            --notes "For Y's own phone: WhoHas-full.apk, version 1.0.$VC, with the call log. Not for Google Play: that version is at the release play-build."
+          if [ "$(gh release view full-build --json isDraft --jq .isDraft)" = "true" ]; then gh release edit full-build --draft=false; fi
+
       - name: Publish for Play Console
+        if: inputs.only != 'full'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

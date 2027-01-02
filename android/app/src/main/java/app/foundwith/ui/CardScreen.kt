@@ -45,6 +45,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.foundwith.AppGraph
+import app.foundwith.Features
 import app.foundwith.core.UpdateWhat
 import app.foundwith.core.UpdatesOrder
 import app.foundwith.core.AskOrder
@@ -67,6 +69,7 @@ import app.foundwith.core.CallType
 import app.foundwith.core.Naming
 import app.foundwith.core.Changes
 import app.foundwith.core.HolderText
+import app.foundwith.core.KnownPerson
 import app.foundwith.core.Level
 import app.foundwith.core.Levels
 import app.foundwith.core.Messages
@@ -75,7 +78,6 @@ import app.foundwith.core.PhoneNumbers
 import app.foundwith.core.ReportText
 import app.foundwith.core.ShownName
 import app.foundwith.data.ApiException
-import app.foundwith.data.AppState
 import app.foundwith.data.Card
 import app.foundwith.data.Invites
 import app.foundwith.data.LookupResult
@@ -84,8 +86,10 @@ import kotlinx.coroutines.launch
 
 /**
  * One number's card, the same wherever it was opened from (Updates, Calls, Contacts, search, a
- * notification). Order (docs/WHOHAS_COPY.md): who it is → how many have it → people you know →
- * one main action → the list → "What does this mean?".
+ * notification). The full version shows it as the Circle (2 Jan 2027, [NumberPage]); what follows the
+ * sheets and dialogs here is the page of the other versions ([Features.circle]). The order
+ * (docs/WHOHAS_COPY.md): who it is → how many have it → people you know → one main action → the list →
+ * "What does this mean?".
  *  - Ask only on numbers you haven't saved; it picks someone in your contacts first. They get a
  *    photo of the number with the question (ui/SendPhoto).
  *  - Tell only on saved mobile numbers whose owner isn't on WhoHas: a photo of how many have theirs.
@@ -113,6 +117,9 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
     var showAll by remember { mutableStateOf(false) }
     var showAllCalls by remember { mutableStateOf(false) }
     var invited by remember { mutableStateOf(false) }
+    var showPeople by remember { mutableStateOf(false) }
+    // Today's searches are over: Check again can't help.
+    var overToday by remember { mutableStateOf(false) }
 
     val mine = state.isMine(e164)
     val card: Card? = if (mine) state.cards?.mine else state.cardFor(e164) ?: looked?.asCard()
@@ -142,9 +149,34 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
         } catch (e: OfflineException) {
             problem = if (looked != null) "No internet. This shows what WhoHas knew last." else "No internet. Connect and try again."
         } catch (e: ApiException) {
-            problem = if (e.code == "quota_exceeded") "Today's searches are over. Try again tomorrow." else e.message
+            overToday = e.code == "quota_exceeded"
+            problem = if (overToday) "Today's searches are over. Try again tomorrow." else e.message
         } finally {
             checking = false
+        }
+    }
+    // Asks again: a number you searched, or one whose first look failed.
+    val checkAgain: () -> Unit = {
+        rechecking = true
+        problem = null
+        scope.launch {
+            try {
+                val kind = if (onPhone && searchedAt == null) "call" else "search"
+                val result = graph.api.lookup(e164, kind)
+                graph.lookups[e164] = result
+                if (kind == "search") {
+                    graph.searches.add(e164, result)
+                    searchedAt = System.currentTimeMillis()
+                }
+                looked = result
+            } catch (e: OfflineException) {
+                problem = if (looked != null) "No internet. This shows what WhoHas found last time." else "No internet. Connect and try again."
+            } catch (e: ApiException) {
+                overToday = e.code == "quota_exceeded"
+                problem = if (overToday) "Today's searches are over. Try again tomorrow." else e.message
+            } finally {
+                rechecking = false
+            }
         }
     }
 
@@ -186,30 +218,105 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
         reach = runCatching { InviteList.rank(graph.book.contactsForInvite(), onWhoHas).size }.getOrDefault(0)
     }
     val shareGroup = { context.shareImage(app.foundwith.R.drawable.share_whohas, Messages.groupShare(link), "Share WhoHas") }
+    val tell = {
+        scope.launch { context.tellPerson(e164, total, lowerBound, link, state.profile?.name) }
+        invited = true
+        scope.launch { graph.model.recordTell(e164) }
+        Unit
+    }
+    val unblock = {
+        val ref = card?.ref ?: looked?.ref
+        if (ref != null) scope.launch { problem = graph.model.unblock(ref) }
+        Unit
+    }
+    val more: @Composable () -> Unit = {
+        if (!mine && !takenOut) Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Share number") }, onClick = {
+                    menu = false
+                    context.shareText(Messages.share(name.text, e164, total, link, lowerBound))
+                })
+                if (!saved) DropdownMenuItem(text = { Text("Save to contacts") }, onClick = { menu = false; context.saveContact(e164) })
+                if (card?.onFoundWith == true && card.ownerId != null && !blocked) {
+                    DropdownMenuItem(text = { Text("Block ${name.text}", color = MaterialTheme.colorScheme.error) },
+                        onClick = { menu = false; confirmBlock = true })
+                    // Beside Block (23 Dec 2026): Google Play wants both inside the app.
+                    DropdownMenuItem(text = { Text(ReportText.menu(name.text), color = MaterialTheme.colorScheme.error) },
+                        onClick = { menu = false; reporting = true })
+                }
+            }
+        }
+    }
+
+    if (showMeaning) {
+        ModalBottomSheet(onDismissRequest = { showMeaning = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = Features.circle)) {
+            Meaning(card, name, mine, state.cards?.mine?.total ?: 0, onDone = { showMeaning = false })
+        }
+    }
+    if (confirmBlock) {
+        ConfirmDialog(
+            title = "Block ${name.text}?",
+            text = "You won't see each other on WhoHas. Calls and messages still work.",
+            confirm = "Block",
+            danger = true,
+            onConfirm = {
+                confirmBlock = false
+                card?.ownerId?.let { id -> scope.launch { problem = graph.model.block(id) } }
+            },
+            onDismiss = { confirmBlock = false },
+        )
+    }
+    if (reporting) {
+        ReportDialog(name.text, onDismiss = { reporting = false }, onReport = { reason ->
+            reporting = false
+            card?.ownerId?.let { id ->
+                scope.launch {
+                    problem = graph.model.report(id, reason)
+                    if (problem == null) android.widget.Toast.makeText(context, ReportText.SENT, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        })
+    }
+
+    if (Features.circle) {
+        val isStranger = !saved && !mine
+        val info = NumberInfo(
+            e164 = e164, name = name, saved = saved, mine = mine, card = card, people = people, newPeople = newPeople,
+            checking = checking || (rechecking && card == null),
+            problem = problem, canCheckAgain = problem != null && !overToday, rechecking = rechecking,
+            searchedAt = searchedAt?.takeIf { !mine && state.cardFor(e164) == null },
+            takenOut = takenOut, blocked = blocked,
+            news = opened?.let { (item, news) -> news.text + ((item.change?.at ?: item.at)?.let { " · " + whenText(it) } ?: "") },
+            joined = opened?.second?.what == UpdateWhat.JOINED,
+            up = if (mine) card?.let { state.changes.changes[it.ref] }?.delta?.takeIf { it > 0 }?.let(HolderText::thisWeek)
+                else change?.let { HolderText.today(it.delta) },
+            calls = if (mine) emptyList() else state.callsWith(e164),
+            canTell = saved && !mine && PhoneNumbers.isIndianMobile(e164) && !state.onWhoHas(e164, card), told = invited,
+            joins = joins, reach = reach,
+        )
+        val ask: (KnownPerson) -> Unit = { person -> scope.launch { context.askPerson(e164, person, card) } }
+        NumberPage(
+            info,
+            NumberActions(
+                back = onBack, copy = { context.copyNumber(e164) }, ask = ask, call = rememberCaller(e164), open = onNumber,
+                people = { showPeople = true }, meaning = { showMeaning = true }, checkAgain = checkAgain, unblock = unblock,
+                tell = tell, share = shareGroup, invite = onInviteFriends,
+            ),
+            menu = more,
+        )
+        if (showPeople) ModalBottomSheet(onDismissRequest = { showPeople = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            PeopleList(info, onAsk = if (isStranger) ({ person -> showPeople = false; ask(person) }) else null,
+                onOpen = { showPeople = false; onNumber(it) })
+        }
+        return
+    }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
             Spacer(Modifier.weight(1f))
-            if (!mine && !takenOut) {
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Share number") }, onClick = {
-                            menu = false
-                            context.shareText(Messages.share(name.text, e164, total, link, lowerBound))
-                        })
-                        if (!saved) DropdownMenuItem(text = { Text("Save to contacts") }, onClick = { menu = false; context.saveContact(e164) })
-                        if (card?.onFoundWith == true && card.ownerId != null && !blocked) {
-                            DropdownMenuItem(text = { Text("Block ${name.text}", color = MaterialTheme.colorScheme.error) },
-                                onClick = { menu = false; confirmBlock = true })
-                            // Beside Block (23 Dec 2026): Google Play wants both inside the app.
-                            DropdownMenuItem(text = { Text(ReportText.menu(name.text), color = MaterialTheme.colorScheme.error) },
-                                onClick = { menu = false; reporting = true })
-                        }
-                    }
-                }
-            }
+            more()
         }
 
         // Who it is.
@@ -265,25 +372,7 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(4.dp))
                     if (rechecking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else androidx.compose.material3.TextButton(onClick = {
-                        rechecking = true
-                        problem = null
-                        scope.launch {
-                            try {
-                                val result = graph.api.lookup(e164, "search")
-                                graph.lookups[e164] = result
-                                graph.searches.add(e164, result)
-                                looked = result
-                                searchedAt = System.currentTimeMillis()
-                            } catch (e: OfflineException) {
-                                problem = "No internet. This shows what WhoHas found last time."
-                            } catch (e: ApiException) {
-                                problem = if (e.code == "quota_exceeded") "Today's searches are over. Try again tomorrow." else e.message
-                            } finally {
-                                rechecking = false
-                            }
-                        }
-                    }) { Text("Check again") }
+                    else androidx.compose.material3.TextButton(onClick = checkAgain) { Text("Check again") }
                 }
             }
         }
@@ -312,10 +401,7 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 }
                 Text("You don't see each other on WhoHas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PrimaryButton("Unblock", {
-                    val ref = card?.ref ?: looked?.ref
-                    if (ref != null) scope.launch { problem = graph.model.unblock(ref) }
-                })
+                PrimaryButton("Unblock", unblock)
             }
             else -> {
                 // How many have it, and right under it the people you know who have it.
@@ -442,11 +528,7 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
                                 Text(if (total > 0) "${theirNumberLine(total, lowerBound)}. Let them know."
                                     else "Tell them about WhoHas, so you can ask each other about unknown callers.",
                                     color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                PrimaryButton(if (invited) "Told" else "Tell $who on WhatsApp", {
-                                    scope.launch { context.tellPerson(e164, total, lowerBound, link, state.profile?.name) }
-                                    invited = true
-                                    scope.launch { graph.model.recordTell(e164) }
-                                }, saffron = true, icon = Icons.Filled.Send)
+                                PrimaryButton(if (invited) "Told" else "Tell $who on WhatsApp", tell, saffron = true, icon = Icons.Filled.Send)
                             }
                         }
                     }
@@ -493,45 +575,21 @@ fun CardScreen(graph: AppGraph, e164: String, onBack: () -> Unit, onNumber: (Str
         }
         Spacer(Modifier.height(16.dp))
     }
-
-    if (showMeaning) {
-        ModalBottomSheet(onDismissRequest = { showMeaning = false }) {
-            Meaning(card, name, mine, onDone = { showMeaning = false })
-        }
-    }
-    if (confirmBlock) {
-        ConfirmDialog(
-            title = "Block ${name.text}?",
-            text = "You won't see each other on WhoHas. Calls and messages still work.",
-            confirm = "Block",
-            danger = true,
-            onConfirm = {
-                confirmBlock = false
-                card?.ownerId?.let { id -> scope.launch { problem = graph.model.block(id) } }
-            },
-            onDismiss = { confirmBlock = false },
-        )
-    }
-    if (reporting) {
-        ReportDialog(name.text, onDismiss = { reporting = false }, onReport = { reason ->
-            reporting = false
-            card?.ownerId?.let { id ->
-                scope.launch {
-                    problem = graph.model.report(id, reason)
-                    if (problem == null) android.widget.Toast.makeText(context, ReportText.SENT, android.widget.Toast.LENGTH_LONG).show()
-                }
-            }
-        })
-    }
 }
 
 /** "What does this mean?": the card explained line by line, in the order it's read. */
 @Composable
-private fun Meaning(card: Card?, name: ShownName, mine: Boolean, onDone: () -> Unit) {
-    Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+internal fun Meaning(card: Card?, name: ShownName, mine: Boolean, mineTotal: Int, onDone: () -> Unit, compare: Boolean = Features.circle) {
+    Column((if (compare) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 24.dp).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("What does this mean?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         for ((bold, rest) in HolderText.meaning(card?.total ?: 0, card?.knownTotal ?: 0, card?.totalIsLowerBound == true, mine)) {
             MeaningRow(bold, rest)
+        }
+        // How popular it is beside yours: on the Circle's page it stands here, where the levels are explained.
+        if (compare && !mine && card != null && card.total > 0) Column(Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(18.dp)).padding(2.dp)) {
+            CompareBox(Levels.of(card.total, card.totalIsLowerBound), mineTotal, plain = true)
         }
         for (level in Level.values()) MeaningRow(level.label, level.why)
         when (name.source) {
@@ -539,7 +597,7 @@ private fun Meaning(card: Card?, name: ShownName, mine: Boolean, onDone: () -> U
             NameSource.THEIR_OWN -> MeaningRow("Their own name: ${name.text}", "The name they typed into WhoHas. Anyone can type any name.")
             else -> Unit
         }
-        PrimaryButton("OK", onDone)
+        if (compare) PillButton("OK", onDone, Modifier.fillMaxWidth(), blue = true) else PrimaryButton("OK", onDone)
     }
 }
 
@@ -562,14 +620,7 @@ private const val KEPT_FRESH_MS = 30 * 60 * 1000L
  */
 @Composable
 internal fun CallBackLine(call: app.foundwith.core.CallEvent?, e164: String) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val store = remember { app.foundwith.data.LocalStore(context) }
-    val permission = android.Manifest.permission.CALL_PHONE
-    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) context.callNow(e164) else { store.addDenial(permission); context.dial(e164) }
-    }
+    val callThem = rememberCaller(e164)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         // No calls with this number yet: the same line, "No calls yet", so Call is always in one place
         // on every card (Y, 24 Nov 2026, option C).
@@ -584,15 +635,7 @@ internal fun CallBackLine(call: app.foundwith.core.CallEvent?, e164: String) {
             modifier = Modifier.weight(1f), maxLines = 2)
         Spacer(Modifier.width(8.dp))
         androidx.compose.material3.Surface(
-            onClick = {
-                val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, permission) ==
-                    android.content.pm.PackageManager.PERMISSION_GRANTED
-                when {
-                    granted -> context.callNow(e164)
-                    store.denials(permission) > 0 -> context.dial(e164)
-                    else -> ask.launch(permission)
-                }
-            },
+            onClick = callThem,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
             color = LiveGreen.copy(alpha = 0.14f),
             contentColor = MaterialTheme.colorScheme.tertiary,
@@ -603,6 +646,31 @@ internal fun CallBackLine(call: app.foundwith.core.CallEvent?, e164: String) {
                 Spacer(Modifier.width(4.dp))
                 Text("Call", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
             }
+        }
+    }
+}
+
+/**
+ * Calls [e164] at once. Android asks for the call permission the first time; if that is refused, the
+ * dialer opens with the number instead and it never asks again.
+ */
+@Composable
+internal fun rememberCaller(e164: String): () -> Unit {
+    val context = LocalContext.current
+    val store = remember { app.foundwith.data.LocalStore(context) }
+    val permission = android.Manifest.permission.CALL_PHONE
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) context.callNow(e164) else { store.addDenial(permission); context.dial(e164) }
+    }
+    return {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, permission) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        when {
+            granted -> context.callNow(e164)
+            store.denials(permission) > 0 -> context.dial(e164)
+            else -> ask.launch(permission)
         }
     }
 }

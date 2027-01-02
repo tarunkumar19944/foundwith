@@ -17,6 +17,12 @@ object Features {
 
     val callsFrom: CallsFrom get() = if (!calls) CallsFrom.NOWHERE else if (callLog) CallsFrom.CALL_LOG else CallsFrom.CALLER_ID
 
+    /**
+     * A number's page with the Circle (Y, 2 Jan 2027, ui/NumberPage). Only the full version has it until Y has
+     * tried it on his phone; the version for Google Play keeps the page it was tested and sent with.
+     */
+    const val circle: Boolean = BuildConfig.CIRCLE
+
     /** Stands for being the phone's caller ID app where the other versions have a permission's name. */
     const val CALLER_ID_APP = "caller_id_app"
 

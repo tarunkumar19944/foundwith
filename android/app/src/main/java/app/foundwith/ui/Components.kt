@@ -945,6 +945,16 @@ fun ProgressLine(done: Float, modifier: Modifier = Modifier, track: Color = Mate
  */
 @Composable
 fun LevelProgress(total: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LevelLine(total)
+        Text(Levels.progress(total)?.replaceFirstChar { it.uppercase() } ?: Levels.topLine(total),
+            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Your tag, the line to the next level and its tag. */
+@Composable
+fun LevelLine(total: Int) {
     val level = Levels.of(total)
     val step = Levels.step(total)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -961,8 +971,6 @@ fun LevelProgress(total: Int) {
                 LevelTag(step.next)
             }
         }
-        Text(Levels.progress(total)?.replaceFirstChar { it.uppercase() } ?: Levels.topLine(total),
-            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1146,10 +1154,10 @@ fun LevelUpBanner(total: Int, onShare: () -> Unit) {
 
 /** On a card: this number's level beside yours, with where it stands. */
 @Composable
-fun CompareBox(theirs: app.foundwith.core.Level, mineTotal: Int) {
+fun CompareBox(theirs: app.foundwith.core.Level, mineTotal: Int, plain: Boolean = false) {
     val mine = app.foundwith.core.Levels.of(mineTotal)
     val result = app.foundwith.core.Levels.compare(theirs, mineTotal)
-    Surface(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(14.dp)) {
+    Surface(color = if (plain) Color.Transparent else MaterialTheme.colorScheme.background, shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("This number", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp))

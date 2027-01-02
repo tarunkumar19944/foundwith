@@ -127,8 +127,8 @@ fun durationText(seconds: Long): String = when {
     else -> "${seconds / 3600} hr" + (seconds % 3600 / 60).let { if (it > 0) " $it min" else "" }
 }
 
-/** "today, 10:42 am", "yesterday, 6:15 pm", "Fri, 5:40 pm", "12 Nov, 5:40 pm". */
-fun callWhen(at: Long, now: Long = System.currentTimeMillis()): String {
+/** "today, 10:42 am", "yesterday, 6:15 pm", "Fri, 5:40 pm" (with [longDay] "Friday, 5:40 pm"), "12 Nov, 5:40 pm". */
+fun callWhen(at: Long, now: Long = System.currentTimeMillis(), longDay: Boolean = false): String {
     val time = Instant.ofEpochMilli(at).atZone(IST)
     val today = Instant.ofEpochMilli(now).atZone(IST).toLocalDate()
     val day = time.toLocalDate()
@@ -136,7 +136,7 @@ fun callWhen(at: Long, now: Long = System.currentTimeMillis()): String {
     val date = when {
         day == today -> "today"
         day == today.minusDays(1) -> "yesterday"
-        day.isAfter(today.minusDays(7)) -> time.format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH))
+        day.isAfter(today.minusDays(7)) -> time.format(DateTimeFormatter.ofPattern(if (longDay) "EEEE" else "EEE", Locale.ENGLISH))
         else -> time.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
     }
     return "$date, $clock"

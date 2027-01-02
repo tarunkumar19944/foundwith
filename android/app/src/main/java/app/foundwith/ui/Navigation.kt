@@ -1,5 +1,12 @@
 package app.foundwith.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import app.foundwith.Features
 import androidx.activity.compose.ReportDrawn
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
@@ -133,7 +140,10 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
             composable(Routes.LOGIN) {
                 LoginScreen(graph, onDone = { signedIn++; nav.startOver(Routes.HOME) })
             }
-            composable(Routes.HOME) {
+            composable(Routes.HOME,
+                exitTransition = { if (Features.circle && targetState.destination.route == Routes.NUMBER) fadeOut(tween(200)) else null },
+                popEnterTransition = { if (Features.circle && initialState.destination.route == Routes.NUMBER) fadeIn(tween(200)) else null },
+            ) {
                 // Until the saved data is read: never a first-time Home that then changes, and never an
                 // empty page (3 Dec 2026) — "Opening WhoHas…", with Try again if it takes long.
                 if (!state.loaded) { Opening(graph); return@composable }
@@ -149,7 +159,11 @@ fun AppRoot(graph: AppGraph, openNumber: Flow<String?>) {
                     onFix = { nav.navigate(Routes.FIX) { launchSingleTop = true } },
                 )
             }
-            composable(Routes.NUMBER, arguments = listOf(navArgument("e164") { type = NavType.StringType })) { entry ->
+            // A number's page with the Circle opens quickly, growing a little, and goes the same way back (2 Jan 2027).
+            composable(Routes.NUMBER, arguments = listOf(navArgument("e164") { type = NavType.StringType }),
+                enterTransition = { if (Features.circle) fadeIn(tween(200)) + scaleIn(tween(300, easing = FastOutSlowInEasing), 0.94f) else null },
+                popExitTransition = { if (Features.circle) fadeOut(tween(180)) + scaleOut(tween(220, easing = FastOutSlowInEasing), 0.94f) else null },
+            ) { entry ->
                 val e164 = entry.arguments?.getString("e164").orEmpty()
                 CardScreen(graph, e164, onBack = { nav.popBackStack() },
                     onNumber = { nav.navigate(Routes.number(it)) },

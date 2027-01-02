@@ -88,16 +88,19 @@ android {
             dimension = "permissions"
             buildConfigField("boolean", "CALLS", "true")
             buildConfigField("boolean", "CALL_LOG", "true")
+            buildConfigField("boolean", "CIRCLE", "true")
         }
         create("callerId") {
             dimension = "permissions"
             buildConfigField("boolean", "CALLS", "true")
             buildConfigField("boolean", "CALL_LOG", "false")
+            buildConfigField("boolean", "CIRCLE", "false")
         }
         create("contactsOnly") {
             dimension = "permissions"
             buildConfigField("boolean", "CALLS", "false")
             buildConfigField("boolean", "CALL_LOG", "false")
+            buildConfigField("boolean", "CIRCLE", "false")
         }
     }
 
