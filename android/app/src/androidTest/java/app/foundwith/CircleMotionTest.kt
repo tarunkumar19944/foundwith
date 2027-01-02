@@ -39,7 +39,8 @@ import org.junit.runner.RunWith
 /**
  * How smoothly the Circle opens on a real phone (Y: "Modern and smooth"). No sign-in: the page with
  * sample names, opened [ROUNDS] times, then a tap on each face. Every frame's time goes to motion.txt;
- * Test Lab films it. Only when asked (fwCircle=1). This is the debug build, slower than the one people get.
+ * Test Lab films it. Only from .github/workflows/motion.yml (fwCircle=1), with a build as fast as the one
+ * people get. Test Lab's phones have animations off: they are turned on for this.
  */
 @RunWith(AndroidJUnit4::class)
 class CircleMotionTest {
@@ -57,23 +58,29 @@ class CircleMotionTest {
     fun opensSmoothly() {
         val args: Bundle = InstrumentationRegistry.getArguments()
         assumeTrue("only when asked", args.getString("fwCircle") == "1")
-        val frames = Collections.synchronizedList(ArrayList<Pair<Long, Float>>())
+        val frames = Collections.synchronizedList(ArrayList<Pair<Long, Float>>())      // when each frame was due, and how long it took
         val thread = HandlerThread("frames").apply { start() }
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
-            frames += System.nanoTime() to metrics.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000f
+            frames += metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) to metrics.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000f
         }
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        for (scale in listOf("animator_duration_scale", "transition_animation_scale", "window_animation_scale")) device.executeShellCommand("settings put global $scale 1")
         val lines = ArrayList<String>()
+        var rate = 60f
         fun say(what: String) {
-            val all = frames.toList().map { it.second }; frames.clear()
+            val all = frames.toList(); frames.clear()
             val rest = all.drop(1)
-            val sorted = rest.sorted()
-            lines += "$what: first frame ${all.firstOrNull()?.toInt()} ms, then ${rest.size} frames, middle ${sorted.getOrNull(rest.size / 2)?.toInt()} ms, " +
-                "90% under ${sorted.getOrNull(rest.size * 9 / 10)?.toInt()} ms, slowest ${sorted.lastOrNull()?.toInt()} ms, over 32 ms: ${rest.count { it > 32f }}"
+            val sorted = rest.map { it.second }.sorted()
+            // Frames the phone should have shown and didn't, from the time between two frames.
+            val each = 1_000_000_000f / rate
+            val missed = rest.zipWithNext { a, b -> ((b.first - a.first) / each + 0.3f).toInt() - 1 }.filter { it > 0 }
+            lines += "$what: first frame ${all.firstOrNull()?.second?.toInt()} ms, then ${rest.size} frames at ${rate.toInt()} Hz, half under ${sorted.getOrNull(rest.size / 2)?.toInt()} ms, " +
+                "90% under ${sorted.getOrNull(rest.size * 9 / 10)?.toInt()} ms, slowest ${sorted.lastOrNull()?.toInt()} ms, left out ${missed.sum()} (most at once ${missed.maxOrNull() ?: 0})"
             Log.i("CircleMotion", lines.last())
         }
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.enableEdgeToEdge(); it.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
+            @Suppress("DEPRECATION")
+            scenario.onActivity { rate = it.windowManager.defaultDisplay.refreshRate; it.enableEdgeToEdge(); it.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
             for (round in 0 until ROUNDS) {
                 // An empty page in between, so each opening starts from nothing, as from the call log.
                 scenario.onActivity { it.setContent { FoundWithTheme(dark = false) { Surface(Modifier.fillMaxSize()) {} } } }
@@ -95,5 +102,5 @@ class CircleMotionTest {
         File(context.getExternalFilesDir(null), "motion.txt").writeText(lines.joinToString("\n") + "\n")
     }
 
-    private companion object { const val ROUNDS = 5 }
+    private companion object { const val ROUNDS = 8 }
 }

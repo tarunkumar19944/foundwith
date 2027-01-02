@@ -29,6 +29,9 @@ val sharedDebugKeystore: String? = providers.gradleProperty("foundwith.debugKeys
 // The Play upload key, for release bundles: -Pwhohas.uploadKeystore=PATH -Pwhohas.uploadPassword=...
 val uploadKeystore: String? = providers.gradleProperty("whohas.uploadKeystore").orNull
 val uploadPassword: String = providers.gradleProperty("whohas.uploadPassword").getOrElse("")
+// -Pwhohas.measure: a build that runs as fast as the one people get, with its classes' names kept, so a test can
+// measure how smoothly a page moves (.github/workflows/motion.yml). Nobody installs it.
+val measuring: Boolean = providers.gradleProperty("whohas.measure").isPresent
 
 // A release build pointed at the emulator's laptop address (or any plain-http URL) would be a
 // broken app on every phone: refuse to build it.
@@ -136,7 +139,15 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        if (measuring) create("measure") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
+    if (measuring) testBuildType = "measure"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -199,4 +210,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.uiautomator)
     debugImplementation(libs.compose.ui.test.manifest)
+    if (measuring) add("measureImplementation", libs.compose.ui.test.manifest)
 }
