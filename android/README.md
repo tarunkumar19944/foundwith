@@ -14,10 +14,10 @@ Kotlin and Jetpack Compose. Runs on Android 8 and later, on phones, small phones
 There are three builds of the same app (`Features.kt` says what each can do):
 
 - **callerId** (24 Dec 2026) is the one for **Google Play**. It never asks for the call log. WhoHas is the phone's caller ID app: Android hands it each call's number as the call starts (`WhoHasScreeningService`), the phone's state tells when it is picked up and ends (`CallEndedReceiver`), and WhoHas keeps its own list (`core/OwnCalls.kt`, `call/CallRecorder.kt`). So it has the Calls tab, the notes after a call and the card while it rings, from the moment the person turns caller ID on. Needs Android 10; on Android 8 and 9 it is like contactsOnly.
-- **full** reads Android's call log instead, only for the person whose phone it is: also the calls from before, and whether a dialled call was answered. Google Play has to approve that permission (see below). Since 2 Jan 2027 it also has the new page of a number, with the Circle (`Features.circle`, `ui/NumberPage.kt`); the other two keep the page they had.
+- **full** reads Android's call log instead, only for the person whose phone it is: also the calls from before, and whether a dialled call was answered. Google Play has to approve that permission (see below). Since 2 Jan 2027 it also has the new page of a number, with the Circle (`Features.circle`, `ui/NumberPage.kt`); the other two keep the page they had. It has no caller ID (Y, 2 Jan 2027): it tells about a call as it starts, coming in or dialled, with a notification that stays (`Features.tellsAtStart`, `core/CallStart.kt`, `call/CallStart.kt`), and about every change in the call log and the contacts.
 - **contactsOnly** has no calls at all: two tabs, no caller ID and no after-call notifications.
 
-In the first two, WhoHas also asks for Phone, so the note after a call comes at once, and offers a small card over the ringing screen ("display over other apps"). Each is the person's choice, asked when it is first useful.
+In the first two, WhoHas also asks for Phone, so Android says at once when a call starts and ends; callerId also offers a small card over the ringing screen ("display over other apps"). Each is the person's choice, asked when it is first useful.
 
 ## 1. Try it on the emulator with your laptop's backend
 
@@ -137,6 +137,7 @@ Three notification channels, so people can quieten any of them in Android's sett
 - **Motion** (`CircleMotionTest`, `.github/workflows/motion.yml`, 2 Jan 2027) opens a number's page with the Circle on real phones with a build as fast as the real one (`-Pwhohas.measure`) and prints the time of every frame: as just installed from a file, and with the code listed in `app/src/main/baseline-prof.txt` prepared ahead, as Google Play does (a Galaxy A10 then shows the page in a third of the time).
 - **Android's own questions** (`app/src/androidTest/AllowTest.kt`, the end of `.github/scripts/features.sh`): a fresh install with nothing allowed, contacts refused, the call log allowed, contacts turned on in Android's settings. Every other test allows everything first.
 - **The version for Google Play with real calls** (`app/src/androidTest/OwnCallsTest.kt`, `.github/scripts/own-calls.sh`): emulators with Android 11, 14 and 16, a fresh install, everything allowed on Android's own questions, then missed, answered and dialled calls and one from a contact, a call with WhoHas closed, one without the Phone permission, and caller ID taken away again.
+- **Calls told as they start** (the full version, 2 Jan 2027): only the rules are tested (`CallStartTest`, and the note itself in `NotificationsTest`). Still to do before it goes to other people: real calls on emulators, above all whether each phone says the number of a dialled call as it starts.
 - **Not yet tried on real phones**: see SPEC section 9, item 4.
 
 ## 9. Where things are

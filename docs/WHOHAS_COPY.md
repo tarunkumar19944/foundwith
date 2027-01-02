@@ -12,6 +12,8 @@ Approved by Y on 17 Nov 2026 (with the starting screens below). Replaces every s
 
 **Updated 28 Dec 2026 (1.0.260):** the first Allow contacts card has a second button, **Not now**. Contacts are used only after a tap on **Allow contacts**, whatever Android already allows. On a short phone (360 x 800 with Android's three buttons) the first screen leaves off the level under your number and the line "Allow contacts. Then you can:", so both buttons show without scrolling. Someone who was invited sees the invite card there ("Ravi invited you", with how many have their number) in place of the Your number card, on most phones.
 
+**Updated 2 Jan 2027 (the full version, on Y's own phone):** no caller ID any more. Calls are told the moment they start, and every change in the call log and the contacts is told. The words are in **The full version: a call is told as it starts**, under Notifications. The version for Google Play stays as it is: caller ID is its only way to see calls.
+
 Updated the same night after talking it through: "has" instead of "saved", contacts before call-log people on a card, honest label text, the **Let them know who has their number** list (Share button), a **Share in group** button on the top line, counts that are always real, sign-in with a SIM in this phone only, charcoal and gold with Atkinson Hyperlegible Next, Updates that list everything found, three tabs (Updates, Contacts, Call log) with the call log's symbols, and Indian numbers only. The screens for all of this are on the WhoHas screens design canvas.
 
 ## The rules
@@ -349,7 +351,34 @@ Rules (Y, 21–22 Nov): a call (received, missed or dialled) is told only when s
 | Close to a level (at most once a week) | **2 more people and you're Popular** · 8 people have your number. Share WhoHas in a group. · Share in group |
 | Channels (Android settings) | Calls from unknown numbers (pops up, with sound) · Other calls (pops up, no sound) · Changes to your numbers (pops up, no sound) · Friends who join (pops up, no sound) · Your level |
 
-### The card while it rings (29 Nov; the name since 22 Dec)
+### The full version: a call is told as it starts (Y, 2 Jan 2027)
+
+"I don't want any caller id in this app, but he should get notification for each and every update including call logs and contacts" · "received, missed or dialled … Not at end, just start". So in the `full` build there is no card over the ringing screen, no caller ID setting and no question to show over other apps. In its place, one notification per call, and it stays:
+
+| When | Title · text |
+|---|---|
+| The phone rings | **Call from Raju Plumber** · Known to Priya, Meena and 10 more · or **Call from +91 98450 31207** · Their own name: Bala · Known to Priya and Meena |
+| You dial | **Call to +91 98450 31207** · 4 people on WhoHas have this number |
+| More people have it than last time | a contact: 3 more people have Raju Plumber's number · now 12 · marked **New** |
+| The call ends | nothing new |
+| It was missed | the same notification says **Missed call: Raju Plumber** (an unknown number that keeps calling: **3 missed calls: +91 …**), without popping up again. Opened or swiped away, it stays away. |
+| Nobody has the number | quietly, in the panel only: **Call from +91 98765 43210** · No one on WhoHas has this number yet · Share in group |
+
+It pops up for every call when someone has the number, also when nothing is new, and without sound, as the phone is ringing. What the phone already knows shows at once, also without internet; the server's answer corrects it a moment later. While the phone is in use Android keeps its own call banner on top and ours waits in the panel; on a locked phone it shows on the ringing screen. Without internet, without Phone, or on a phone that doesn't say a dialled number so early, it comes right after the call (then **You called …** and **Missed call: …** as in the table above; a missed call from an unknown number with sound). Nothing pops up over a call to 112, 100 and other numbers of up to 4 digits: those come after the call.
+
+Every change is told, popping up without sound (not while WhoHas is open: then it's in Updates):
+
+| Change | Title · text |
+|---|---|
+| More people have a number in your contacts or call log, also the first person | **+91 98450 31207** · 1 more person has this number · now 1 |
+| Someone you know now has a caller's number | **+91 90080 11223** · Now known to Kiran Sir |
+| You save a contact whom others have too | **New contact: Raju Plumber** · 5 people have this number · You know Priya. In Updates: **New contact** · 5 people have it · You know Priya |
+| More than three such contacts at once | **Others have 12 of your new contacts** · Raju Plumber, Asha and 10 more · opens Updates |
+| A contact joins WhoHas, or your own number | as in the table above |
+
+Settings › Notifications: **Calls from unknown numbers** · As the phone rings: who has the caller's number. Pops up. · **Other calls** · Calls from your contacts and calls you make, as they start. Pops up, no sound. · **Numbers nobody has** · These calls arrive quietly, in the notification panel. · **Changes to your numbers** · More people have a number in your contacts or call log, someone you know now has it, or others have a contact you save. Pops up, no sound. · **Not getting notifications for calls?** Without Phone: **Tell me the moment a call starts** · Needs Phone. Without it, notifications come after the call, sometimes a few minutes late. · Allow. Settings row: **Phone · told when a call starts**. Banner: … Get told the moment a call starts. Card: Get told who knows a caller the moment the phone rings.
+
+### The card while it rings (29 Nov; the name since 22 Dec; only in the version for Google Play since 2 Jan 2027)
 
 Over the ringing screen, when WhoHas is the caller ID app and may show over other apps.
 
