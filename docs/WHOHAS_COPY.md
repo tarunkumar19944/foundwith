@@ -201,7 +201,7 @@ Every number from your contacts and calls that someone on WhoHas has, each once,
 
 ### Call log
 
-Every call under its day (Today, Yesterday, Friday, 12 Nov), each with the phone's own call symbols.
+**Each number once** (Y, 2 Jan 2027: "No need of separate like this, second is good enough"), under the day of its latest call (Today, Yesterday, Friday, 12 Nov), with that call's own symbol, time and length, and no count. All its calls are on its page, under **Your calls with Ravi Kumar**. Private numbers, and numbers WhoHas can't check, keep a row per call: they have no page. (From 29 Nov only repeat calls of the same kind on the same day were one row.)
 
 | Symbol | Words |
 |---|---|

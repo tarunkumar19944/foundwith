@@ -121,9 +121,11 @@ class OwnCallsTest {
         assertEquals("calls older than three months go", 1, later.size)
     }
 
-    @Test fun aGroupedCallLogTreatsThemLikeAnyCall() {
+    @Test fun theCallsTabListsThemLikeAnyCall() {
         var calls = emptyList<OwnCall>()
         for (i in 0 until 3) calls = OwnCalls.ended(OwnCalls.started(calls, ravi, false, t + i * 60_000L), t + i * 60_000L + 9_000)
-        assertEquals(3, CallGroups.group(OwnCalls.events(calls, t + 600_000)).single().count)
+        val events = OwnCalls.events(calls, t + 600_000)
+        assertEquals(3, events.size)
+        assertEquals("one row, the latest", events.maxByOrNull { it.at }, CallRows.of(events).single())
     }
 }

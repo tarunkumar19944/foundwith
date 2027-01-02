@@ -1275,21 +1275,14 @@ private fun LazyListScope.callsTab(state: AppState, marks: Map<String, UpdateIte
         return
     }
     val now = System.currentTimeMillis()
-    // A number marked new is marked on its latest call only.
-    val markedCalls = HashMap<Long, UpdateItem>()
-    val markedNumbers = HashSet<String>()
-    for (call in state.calls.sortedByDescending { it.at }) {
-        val mark = call.e164?.let { marks[it] } ?: continue
-        if (markedNumbers.add(mark.e164)) markedCalls[call.id] = mark
-    }
-    // Repeat calls from one number are one row, the latest; every call is inside the card
-    // (Y, 29 Nov 2026: no count on the row).
-    app.foundwith.core.CallGroups.group(state.calls).groupBy { dayHeading(it.latest.at, now) }.forEach { (day, groups) ->
+    // Each number once, under the day of its latest call; all its calls are on its page (Y, 2 Jan 2027, and
+    // 29 Nov 2026: no count on the row).
+    app.foundwith.core.CallRows.of(state.calls).groupBy { dayHeading(it.at, now) }.forEach { (day, calls) ->
         item(key = "day:$day") { SectionLabel(day) }
-        itemsIndexed(groups, key = { _, it -> "c:" + it.latest.id }) { i, group ->
+        itemsIndexed(calls, key = { _, it -> "c:" + it.id }) { i, call ->
             Column {
-                CallRow(state, group.latest, group.ids.firstNotNullOfOrNull { markedCalls[it] }, onNumber)
-                if (i < groups.lastIndex) RowLine()
+                CallRow(state, call, call.e164?.let { marks[it] }, onNumber)
+                if (i < calls.lastIndex) RowLine()
             }
         }
     }
