@@ -48,6 +48,8 @@ Banners: offline, notifications off, and the phone fix (only after calls keep be
 
 Blocked and taken-out numbers have their own states.
 
+**The same page with the Circle** (Y, 2 Jan 2027, so far only in the full version: `Features.circle`). The number stands in the middle, the people you know who have it on a ring around it, people you don't know as small grey figures further out; under it how many, **Ask** and **Call back** side by side, and your calls. Where everyone stands is in `core/Circle.kt` (tested for every number of people, so nobody overlaps), the drawing in `ui/NumberCircle.kt`, the page in `ui/NumberPage.kt`. The words: [WHOHAS_COPY.md](WHOHAS_COPY.md), "A number's page with the Circle".
+
 **Invite friends.** Share your link, then your contacts who aren't on WhoHas, favourites first and then A to Z, each with Tell. Never sorted by calls (23 Dec 2026). No reward.
 
 **Settings.** Permissions, Notifications (the evening note on or off, Android's channel settings), Your name, Your data (download, blocked people, sign out, delete account), Help (email), How it works, Phone fix.

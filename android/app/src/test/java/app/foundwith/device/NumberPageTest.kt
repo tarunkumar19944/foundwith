@@ -183,7 +183,7 @@ class NumberPageTest {
     @Test
     fun onePersonYouKnow() {
         page("06-one-person") { NumberPage(info(people("BalaTest"), 0, missed(1)).copy(newPeople = setOf("p0-BalaTest"), news = "Now known to BalaTest · 10:42 am"), NumberActions(), dots) }
-        shows("1 person has this number"); shows("You know 1 of them"); shows("Ask BalaTest"); shows("Now known to BalaTest · 10:42 am")
+        shows("1 person has this number"); shows("You know 1 of them"); shows("Ask BalaTest"); shows("Now known to BalaTest · 10:42\u00A0am")
         compose.onNodeWithContentDescription("BalaTest, new", useUnmergedTree = true).assertExists()
     }
 
@@ -278,7 +278,7 @@ class NumberPageTest {
         now = now.copy(searchedAt = at(0, 0, 1), calls = emptyList(), name = ShownName("Ravi Kumar", NameSource.THEIR_OWN))
         compose.waitForIdle()
         draw("16-searched")
-        shows("Searched 12:01 am"); shows("Check again"); shows("Their own name: Ravi Kumar")
+        shows("Searched 12:01\u00A0am"); shows("Check again"); shows("Their own name: Ravi Kumar")
     }
 
     @Test

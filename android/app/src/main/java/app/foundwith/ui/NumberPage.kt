@@ -331,7 +331,7 @@ private fun Words(info: NumberInfo, actions: NumberActions) {
             color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp))
         if (!info.mine && (info.searchedAt != null || (info.unanswered && info.canCheckAgain))) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (info.searchedAt != null) {
-                Text("Searched " + whenText(info.searchedAt), fontSize = 15.sp, letterSpacing = 0.sp, color = muted)
+                Text(timesTogether("Searched " + whenText(info.searchedAt)), fontSize = 15.sp, letterSpacing = 0.sp, color = muted)
                 Spacer(Modifier.width(12.dp))
             }
             if (info.rechecking) CircularProgressIndicator(Modifier.padding(vertical = 11.dp).size(18.dp), strokeWidth = 2.dp)
@@ -344,7 +344,7 @@ private fun Words(info: NumberInfo, actions: NumberActions) {
         ) {
             NewDot()
             Spacer(Modifier.width(10.dp))
-            Text(info.news, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold,
+            Text(timesTogether(info.news), fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold,
                 color = if (info.joined) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
         }
         if (info.mine) {

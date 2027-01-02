@@ -221,6 +221,32 @@ Every call under its day (Today, Yesterday, Friday, 12 Nov), each with the phone
 | No internet | No internet · Search needs the internet. Home still shows your last update. | No internet · Search needs the internet. |
 | Any other number (23 Nov) | | A landline is searched as soon as its 10 digits are typed; a short number (121) or another country's (+971 50 123 4567) shows **121 · Search** and is looked up on the button, so a half-typed number never uses up a search. Not a number yet: **Type the number** · Like 98451 72046, 121 or +971 50 123 4567 |
 
+## A number's page with the Circle (Y, 2 Jan 2027: "I want this")
+
+Only in the full version until Y has tried it on his phone (`Features.circle`); the version for Google Play shows the card of the next section. The same page for an unknown number, a contact and your own number.
+
+**The Circle** (light blue, the top half): the number in the middle in two lines (98450 / 77120); a contact's name with the small number under it; on your own, **Your number** over it. Around it, on a ring, the people you know who have it, the one to ask first on top and a little bigger; further out, people you don't know as small grey figures, at most 8. Up to 6 faces; with more, five and **+7** · more. A name that doesn't fit loses its last words (Venkatesh Murthy → Venkatesh), and is cut with "…" only when that leaves nothing sensible. A light blue edge around the middle for Popular, gold for Highly popular. When the page opens, the people come out of the number one after the other, once. Above: ← · copy · ⋮ (as on the card).
+
+| Where | Words |
+|---|---|
+| Under the Circle | **7 people have this number** · You know 5 of them · [Not popular] (and **+3 today**) |
+| You know none | **14 people have this number** · You don't know any of them · [Popular] |
+| Nobody | **No one on WhoHas has this number yet** (a contact: No one else on WhoHas has it yet) · When someone who has it joins, it shows here. |
+| Their own name, when the number isn't saved | **Their own name: Ravi Kumar**, above the count |
+| Something new since you last looked | ● **Now known to Kiran Sir · 10:42 am** (light blue), and a blue dot on that person's face |
+| Buttons | **Ask Kiran Sir** (blue) · 📞 **Call back** (when the last call was from them, else **Call**). A tap on another face picks that person: **Ask Priya**. Nobody to ask: only Call |
+| A tap on a face on a contact's page or your own | opens that person's page (nobody is asked there) |
+| "You know 5 of them" or "+7" | The list: everyone you know who has it, each with **Ask**, then +52 more people you don't know |
+| A contact who isn't on WhoHas | As on the card: **Raju Plumber isn't on WhoHas yet** … **Tell Raju Plumber on WhatsApp** → Told |
+| Your own number | **23 people have your number** · You know 3 of them · **+5 this week** · [Popular] ━━░░ [Highly popular] · **27 more people and you're Highly popular** · **Share in group** · **Invite friends** · what grows your count |
+| Your own number before anyone has it | **10 more people and you're Popular** · Share WhoHas so people you know can find you. |
+| While looking it up | **Checking…**, and a light runs around the ring |
+| Couldn't look it up | **Couldn't check this number** · No internet. Connect and try again. · **Check again** (not when today's searches are over) |
+| A number you searched | Searched 10:42 am · **Check again** |
+| Hidden, blocked | The middle is grey, nobody around it · the words of the card, and **Unblock** |
+| Your calls with it | As on the card, without boxes: the symbol, the kind, **Today, 10:42 am** · **Monday, 4:05 pm** · See all 9 |
+| What does this mean? | The sheet below, now with "This number / You" (how popular it is beside yours) in it |
+
 ## A number's card
 
 Order on screen (22 Nov 2026): who it is, with a copy icon beside the number → one card: how many have it, then the people you know who have it → Truecaller · Call back → How popular it is → your calls with it → "What does this mean?". No big Ask button: Ask is on each person.

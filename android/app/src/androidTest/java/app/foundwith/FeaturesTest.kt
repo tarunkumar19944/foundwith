@@ -286,6 +286,16 @@ class FeaturesTest {
         }
         log("g1 copied: $copied")
         check("g1 copy puts the plain 10 digits on the clipboard", copied == "9000000067")
+        // The Circle (2 Jan 2027): on a contact's page a tap on a face opens that person's page, and Back returns.
+        tap("BalaTest")
+        val theirs = try { compose.waitUntil(10_000) { exists("90000 00003") && !exists("90000 00067") }; true } catch (e: ComposeTimeoutException) { false }
+        settle()
+        shot("g1-a-face-opens-their-page")
+        check("g1 a tap on a face opens that person's page", theirs)
+        device.pressBack()
+        val again = try { compose.waitUntil(10_000) { exists("90000 00067") && !exists("90000 00003") }; true } catch (e: ComposeTimeoutException) { false }
+        settle()
+        check("g1 Back from there returns to the contact", again)
         device.pressBack()
         compose.waitForIdle()
     }
@@ -313,6 +323,15 @@ class FeaturesTest {
         check("g2 the caller's card names BalaTest", exists("BalaTest"))
         check("g2 the caller's card asks the person you know", exists("Ask BalaTest"))
         check("g2 the caller's card has Call back, as they called last", existsExact("Call back"))
+        settle()
+        shot("g2-caller-card-settled")
+        tap("You know 1 of them")
+        val list = try { compose.waitUntil(10_000) { existsExact("Ask") && exists("In your contacts") }; true } catch (e: ComposeTimeoutException) { false }
+        settle()
+        shot("g2-people-list")
+        check("g2 You know 1 of them opens the list of people, with Ask", list)
+        device.pressBack()
+        runCatching { compose.waitUntil(5_000) { !existsExact("Ask") } }
         device.pressBack()
         compose.waitForIdle()
         // The repeat caller's card lists all three calls.
