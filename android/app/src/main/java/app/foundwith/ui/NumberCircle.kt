@@ -1,5 +1,6 @@
 package app.foundwith.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -273,8 +275,11 @@ private fun BoxScope.RingPlace(
     val tapped = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
     val tap = onClick?.let { go ->
         {
+            // A tiny tick under the finger, where the phone has touch feedback on.
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             scope.launch { tapped.snapTo(0.08f); tapped.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 500f)) }
             go()
         }

@@ -207,7 +207,8 @@ internal fun NumberPage(info: NumberInfo, actions: NumberActions, menu: @Composa
                 Words(info, actions)
                 Actions(info, actions, picked)
                 if (info.mine) Growth(info, actions)
-                if (info.canTell && !info.blocked && !info.takenOut) TellBlock(info, actions)
+                // Whether they are on WhoHas is known once the answer is in.
+                if (info.canTell && !info.unanswered && !info.blocked && !info.takenOut) TellBlock(info, actions)
                 if (!info.takenOut && !info.blocked) {
                     Calls(info)
                     Text(
@@ -402,17 +403,19 @@ private fun Pills(pills: List<Pill>, modifier: Modifier = Modifier) {
         val half = (all - GAP) / 2
         val theirs = need(second.text, second.icon)
         val room = maxOf(half, maxWidth - GAP - theirs)
-        val words = if (need(first.text, first.icon) <= room) first.text else first.short { need(it, first.icon) <= room }
+        // In a narrow room the words stay whole and the symbol goes ("Share in group"); then a name gets shorter.
+        val icon = first.icon?.takeIf { need(first.text, it) <= room }
+        val words = if (need(first.text, icon) <= room) first.text else first.short { need(it, icon) <= room }
         if (theirs > maxWidth * 0.56f || (words == null && bigText())) {
             Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
                 for (p in pills) PillButton(if (need(p.text, p.icon) <= all) p.text else p.short { need(it, p.icon) <= all } ?: p.text,
                     p.onClick, Modifier.fillMaxWidth(), p.blue, p.icon, p.iconTint)
             }
         } else {
-            val target = if (theirs > half) maxWidth - GAP - theirs else if (words != null && need(words, first.icon) <= half) half else room
+            val target = if (theirs > half) maxWidth - GAP - theirs else if (words != null && need(words, icon) <= half) half else room
             val width by animateDpAsState(target, spring(stiffness = 500f), label = "ask")
             Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                PillButton(words ?: first.text, first.onClick, Modifier.width(width), first.blue, first.icon, first.iconTint)
+                PillButton(words ?: first.text, first.onClick, Modifier.width(width), first.blue, icon, first.iconTint, lines = 1)
                 PillButton(second.text, second.onClick, Modifier.weight(1f), second.blue, second.icon, second.iconTint)
             }
         }
@@ -425,6 +428,7 @@ private val GAP = 10.dp
 @Composable
 internal fun PillButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, blue: Boolean = false, icon: ImageVector? = null, iconTint: Color = Color.Unspecified,
+    lines: Int = 2,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -445,7 +449,7 @@ internal fun PillButton(
             }
             AnimatedContent(text, transitionSpec = { fadeIn(tween(160, 60)) togetherWith fadeOut(tween(90)) using SizeTransform(clip = false) },
                 contentAlignment = Alignment.Center, label = "words") { words ->
-                Text(words, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                Text(words, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold, maxLines = lines,
                     overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
         }

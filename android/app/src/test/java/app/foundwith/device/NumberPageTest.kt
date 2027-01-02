@@ -262,6 +262,13 @@ class NumberPageTest {
         never("No one")
     }
 
+    /** Nobody is said not to be on WhoHas before the answer is in. */
+    @Test
+    fun aContactWhileChecking() {
+        page("24-contact-checking") { NumberPage(contact("Raju Plumber", emptyList(), 0, canTell = true).copy(card = null, checking = true), NumberActions(), dots) }
+        shows("Checking…"); never("isn't on WhoHas"); never("Tell ")
+    }
+
     /** While WhoHas looks, and when it couldn't: never that no one has the number. */
     @Test
     fun checkingThenTheAnswer() {
@@ -367,6 +374,15 @@ class NumberPageOnOtherPhonesTest {
     @Test fun aPhone360Wide() { draw("30-360x760", 1f, info("Kiran Sir", "Arjun", "Meena", "Priya Sharma", "Ravi")); inSight() }
 
     /** 360 x 640 with Android's three buttons and its status bar. */
+    /** Your own number on a narrow phone: "Share in group" on one line, without its symbol. */
+    @Config(qualifiers = "w360dp-h760dp-xhdpi")
+    @Test fun yourNumberOnANarrowPhone() {
+        draw("36-your-number-360", 1f, info("Priya Sharma", strangers = 2).copy(mine = true, calls = emptyList(), name = ShownName("Your number", NameSource.CONTACT), reach = 4))
+        val share = compose.onNodeWithText("Share in group").fetchSemanticsNode().size.height
+        val invite = compose.onNodeWithText("Invite friends").fetchSemanticsNode().size.height
+        assertEquals("one line each", invite, share)
+    }
+
     @Config(qualifiers = "w360dp-h568dp-xhdpi")
     @Test fun aShortPhone() { draw("31-360x568", 1f, info("Kiran Sir", "Arjun", "Meena", "Priya Sharma", "Ravi", "Venkatesh Murthy", strangers = 9)); inSight() }
 

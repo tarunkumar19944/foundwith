@@ -8,7 +8,7 @@
 # $1 per emulator-hour and $5 per phone-hour. A real-phone run of all 14 phones is roughly $5.
 name: Phone tests
 # Dot pictures (4 Dec 2026) use no test account, so the feature test doesn't wait for them.
-run-name: ${{ github.event.inputs.dotlook == 'yes' && 'Dot pictures on real phones' || github.event.head_commit.message || 'Phone tests' }}
+run-name: ${{ github.event.inputs.dotlook == 'yes' && 'Dot pictures on real phones' || github.event.inputs.circle == 'yes' && 'How smoothly the Circle opens' || github.event.head_commit.message || 'Phone tests' }}
 
 on:
   push:
@@ -32,6 +32,9 @@ on:
         default: ""
       dotlook:
         description: "yes: only pictures of the dot on WhoHas's icon on each phone's launcher (IconDotLookTest)"
+        default: ""
+      circle:
+        description: "yes: only how smoothly a number's page with the Circle opens (CircleMotionTest), filmed; no sign-in"
         default: ""
 
 permissions:
@@ -117,7 +120,7 @@ jobs:
           -Pfoundwith.versionCode=${{ github.run_number }}
 
       - name: The caller the tests expect is on WhoHas
-        if: github.event.inputs.dotlook != 'yes'
+        if: github.event.inputs.dotlook != 'yes' && github.event.inputs.circle != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -166,6 +169,7 @@ jobs:
           ONLY_PHONES: ${{ github.event.inputs.phone_models }}
           BIG: ${{ github.event.inputs.big }}
           DOTLOOK: ${{ github.event.inputs.dotlook }}
+          CIRCLE: ${{ github.event.inputs.circle }}
         run: |
           set -uo pipefail
           apks=android/app/build/outputs/apk
@@ -173,6 +177,9 @@ jobs:
           targets=()
           if [ "${DOTLOOK:-}" = yes ]; then
             targets=(--test-targets "class app.foundwith.IconDotLookTest"); FW_EXTRA="${FW_EXTRA:-},fwDotLook=1"
+          fi
+          if [ "${CIRCLE:-}" = yes ]; then
+            targets=(--test-targets "class app.foundwith.CircleMotionTest"); FW_EXTRA="${FW_EXTRA:-},fwCircle=1"
           fi
           failed=0; runs=()
           # Every set of devices starts at once, without waiting: emulators, the contacts-only
