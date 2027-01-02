@@ -79,7 +79,7 @@ data class AppState(
     val loaded: Boolean = false,
     /** Contacts or the call log were allowed a moment ago and their numbers are on the way to the server (23 Dec 2026). */
     val checkingNew: Boolean = false,
-    /** The answer to "Your calls count too" (the full version, 2 Jan 2027); null until the person gave one. */
+    /** Calls count for other people, and people in the call log are people you know ([DeviceBook.callsCount], 2 Jan 2027). */
     val callsCount: Boolean? = null,
 ) {
     val cardsByRef: Map<String, Card> by lazy(LazyThreadSafetyMode.NONE) {
@@ -90,6 +90,8 @@ data class AppState(
         for (c in contacts) c.e164?.let { if (it !in out) out[it] = c }
         out
     }
+    /** Every number in the call log. */
+    val callNumbers: Set<String> by lazy(LazyThreadSafetyMode.NONE) { calls.mapNotNullTo(HashSet()) { it.e164 } }
     val blockedRefs: Set<String> by lazy(LazyThreadSafetyMode.NONE) { blocks.mapNotNullTo(HashSet()) { it.ref } }
 }
 
@@ -609,7 +611,10 @@ class AppModel(private val graph: AppGraph) {
             val label = h.contactRef?.let { index.byRef[it] }
             holderNames[h.id] = Naming.person(label?.name, h.name, label?.e164)
         }
-        fun names(ids: List<String>) = ids.mapNotNull { holderNames[it] }.filterNot { Naming.looksLikeNumber(it) }
+        // Someone without a name is told by number only where people from the call log are people you know.
+        val numbersToo = graph.book.callsCount() == true
+        fun names(ids: List<String>) = ids.mapNotNull { holderNames[it] }.filter { numbersToo || !Naming.looksLikeNumber(it) }
+            .sortedBy { Naming.looksLikeNumber(it) }
         val byRef = cards.associateBy { it.ref }
         val notes = ChangeNotes.each(plan.rest,
             // A contact saved a moment ago is in the index before this process reads the contacts again.

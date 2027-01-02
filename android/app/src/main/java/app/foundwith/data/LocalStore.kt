@@ -314,8 +314,8 @@ class LocalStore(context: Context) {
         set(value) = keepAnswer("calls_count_sent", value)
     /** What the counts on this phone follow: until it is the same, a count that jumps is no news. */
     var callsCountSeen: Boolean?
-        get() = answer("calls_count_seen")
-        set(value) = keepAnswer("calls_count_seen", value)
+        get() = answer("calls_named_seen")           // a new name when people from the call log became people you know: that is no news either
+        set(value) = keepAnswer("calls_named_seen", value)
 
     private fun answer(key: String): Boolean? = if (prefs.contains(key)) prefs.getBoolean(key, false) else null
     private fun keepAnswer(key: String, value: Boolean?) =

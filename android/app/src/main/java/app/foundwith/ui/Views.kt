@@ -1,6 +1,7 @@
 package app.foundwith.ui
 
 import app.foundwith.core.AskOrder
+import app.foundwith.core.AskWhy
 import app.foundwith.core.CallEvent
 import app.foundwith.core.CallType
 import app.foundwith.core.HolderText
@@ -62,12 +63,12 @@ fun AppState.knownNames(card: Card): List<String> = card.known.map { personName(
 
 /**
  * Names of people the viewer knows who have the number, in Ask order (contacts first, then call
- * log), for one-line summaries. Someone with no name to show (only in the call log, no WhoHas
- * name) is left out here: a bare number in "You know …" means nothing. They still count, and
- * they are listed on the card.
+ * log), for one-line summaries. Someone from the call log without a WhoHas name is there by number
+ * (Y, 2 Jan 2027: "It's not showing with call log person"). Anyone else with no name to show is left
+ * out here; they still count, and they are listed on the card.
  */
 fun AppState.knownOrdered(card: Card): List<String> =
-    AskOrder.order(knownPeople(card)).map { it.first.name }.filterNot { Naming.looksLikeNumber(it) }
+    AskOrder.order(knownPeople(card)).filter { (person, why) -> why == AskWhy.CALL_LOG || !Naming.looksLikeNumber(person.name) }.map { it.first.name }
 
 /** A contact or search row: "5 people have it · You know Priya and Meena". */
 fun AppState.lineFor(card: Card?, onYourPhone: Boolean): String {
@@ -101,6 +102,7 @@ fun AppState.knownPeople(card: Card): List<KnownPerson> = card.known.map { holde
         starred = contact?.starred == true,
         ownName = holder.name,
         saved = holder.saved,
+        inCalls = contact == null && callsCount == true && e164 != null && e164 in callNumbers,
     )
 }
 

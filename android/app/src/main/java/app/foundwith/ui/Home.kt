@@ -160,7 +160,7 @@ fun HomeScreen(
     val updates = remember(state) { updateItems(state) }
     val marks = remember(updates, state.dotsSince, state.seenNumbers) { state.marked(updates) }
     // How many of them are in Call log and in Contacts, for the red counts on those tabs.
-    val callNumbers = remember(state.calls) { state.calls.mapNotNullTo(HashSet()) { it.e164 } }
+    val callNumbers = remember(state.calls) { state.callNumbers }
     // Opening a tab clears its own count (Y, 30 Nov 2026); only changes after that count again.
     val inCalls = marks.values.count { it.e164 in callNumbers && (it.at ?: 0L) > state.callsTabSeenAt }
     val inContacts = marks.values.count { state.isSaved(it.e164) && (it.at ?: 0L) > state.contactsTabSeenAt }

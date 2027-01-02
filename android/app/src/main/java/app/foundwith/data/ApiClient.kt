@@ -220,7 +220,8 @@ class ApiClient(private val baseUrl: String, private val auth: AuthManager, priv
             .header("Accept", "application/json")
             .header("X-App-Version", BuildConfig.VERSION_CODE.toString())
             .apply { if (testRun()) header("X-Test-Run", "1") }
-            .apply { if (seesCalls()) header("X-Calls-Count", "1") }
+            // "2": people in this phone's call log are named too, as the cards say ("1", until 1.0.266: only counted).
+            .apply { if (seesCalls()) header("X-Calls-Count", "2") }
             .method(method, requestBody)
             .build()
 

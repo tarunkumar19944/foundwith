@@ -6,7 +6,8 @@ data class ShownPerson(val name: String, val known: Boolean)
 /**
  * Every line that says who has a number, so WhoHas reads the same everywhere. The rules
  * (docs/WHOHAS_COPY.md): the number comes first, "has" means contacts (never "saved"), "you
- * know" means someone in your contacts (24 Dec 2026: no longer a caller), and counts are always real.
+ * know" means someone in your contacts (24 Dec 2026: no longer a caller, except in the full version since
+ * 2 Jan 2027), and counts are always real.
  * Counts never include the viewer.
  */
 object HolderText {
@@ -130,7 +131,8 @@ object HolderText {
         val lines = mutableListOf<Pair<String, String>>()
         lines += ((if (mine) haveYours(total, lowerBound) else haveThis(total, lowerBound)) + ".") to
             if (calls) "It's in their contacts, or they had a call with it." else "It's in their contacts."
-        if (knownCount > 0) lines += "${youKnowCount(knownCount)}." to "They're in your contacts, so you see their names."
+        if (knownCount > 0) lines += "${youKnowCount(knownCount)}." to
+            if (calls) "They're in your contacts or your call log, so you see who they are." else "They're in your contacts, so you see their names."
         val unknown = total - knownCount
         if (unknown > 0) lines += "${grouped(unknown)}${if (lowerBound) "+" else ""} you don't know." to "You only see how many."
         if (!mine) label(total, lowerBound)?.let { lines += "${it.substringBefore(" have this number")} have it." to "It's often a business, or someone who calls a lot of people." }

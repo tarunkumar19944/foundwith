@@ -451,7 +451,7 @@ fun HowItWorksScreen(onBack: () -> Unit, callsCount: Boolean = false) {
             Explain("3. Others see you the same way.", "If someone who knows you looks up a number you have, they see your name.")
             // The shared-names feature is switched off, so its line is gone (23 Dec 2026).
             when (Features.callsFrom) {
-                CallsFrom.CALL_LOG -> if (callsCount) Explain("4. Your calls count too.", "A number you had a call with counts like one in your contacts, for people whose calls count too. Turn it off any time in Settings.")
+                CallsFrom.CALL_LOG -> if (callsCount) Explain("4. Your calls count too.", "A number you had a call with counts like one in your contacts, and someone in your call log counts as someone you know. Only between people whose calls count too. Turn it off any time in Settings.")
                     else Explain("4. Your call log is only for you.", "It shows you who called. It never counts for other people.")
                 CallsFrom.CALLER_ID -> Explain("4. Your calls are only for you.", "They show you who called. They never count for other people.")
                 CallsFrom.NOWHERE -> Unit

@@ -262,7 +262,7 @@ object AfterCall {
         contactName = contactName,
         total = result.total,
         lowerBound = result.totalIsLowerBound,
-        knownNames = result.known.mapNotNull { holderName(context, it) },
+        knownNames = result.known.mapNotNull { holderName(context, it) }.sortedBy { Naming.looksLikeNumber(it) },
         ownerName = result.name,
         popularName = result.popularName,
         previousTotal = (ref ?: result.ref).let { baseline[it] },
@@ -270,10 +270,14 @@ object AfterCall {
         lastNotified = lastNotified,
     )
 
-    /** What you call someone who has the number; null without a name: "Known to +91 …" tells nobody anything. */
+    /**
+     * What you call someone who has the number; null without a name: "Known to +91 …" tells nobody anything. Except in the
+     * full version, where people from the call log are people you know: there it's their number (Y, 2 Jan 2027).
+     */
     internal suspend fun holderName(context: Context, holder: Holder): String? {
         val label = holder.contactRef?.let { context.graph.store.index().byRef[it] }
-        return Naming.person(label?.name, holder.name, label?.e164).takeUnless { Naming.looksLikeNumber(it) }
+        return Naming.person(label?.name, holder.name, label?.e164)
+            .takeUnless { Naming.looksLikeNumber(it) && context.graph.book.callsCount() != true }
     }
 
     private suspend fun sendHealth(context: Context, day: HealthDay) {
