@@ -74,7 +74,7 @@ class CircleMotionTest {
             // Frames the phone should have shown and didn't, from the time between two frames.
             val each = 1_000_000_000f / rate
             val missed = rest.zipWithNext { a, b -> ((b.first - a.first) / each + 0.3f).toInt() - 1 }.filter { it > 0 }
-            lines += "$what: first frame ${all.firstOrNull()?.second?.toInt()} ms, then ${rest.size} frames at ${rate.toInt()} Hz, half under ${sorted.getOrNull(rest.size / 2)?.toInt()} ms, " +
+            lines += "$what: first frames ${all.take(4).joinToString(", ") { it.second.toInt().toString() }} ms, then ${rest.size} frames at ${rate.toInt()} Hz, half under ${sorted.getOrNull(rest.size / 2)?.toInt()} ms, " +
                 "90% under ${sorted.getOrNull(rest.size * 9 / 10)?.toInt()} ms, slowest ${sorted.lastOrNull()?.toInt()} ms, left out ${missed.sum()} (most at once ${missed.maxOrNull() ?: 0})"
             Log.i("CircleMotion", lines.last())
         }

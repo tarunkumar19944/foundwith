@@ -55,12 +55,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -77,6 +81,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -156,7 +161,6 @@ internal class NumberActions(
  * how many, whom to ask, Call back, your calls with it. The same page for an unknown number, a contact
  * and your own number. The words are docs/WHOHAS_COPY.md's.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NumberPage(info: NumberInfo, actions: NumberActions, menu: @Composable () -> Unit = {}) {
     val colours = circleColours()
@@ -167,6 +171,10 @@ internal fun NumberPage(info: NumberInfo, actions: NumberActions, menu: @Composa
     var tapped by rememberSaveable(info.e164) { mutableStateOf<String?>(null) }
     val faces = if (info.takenOut || info.blocked || info.total <= 0) emptyList() else info.people.take(Circle.faces(info.people.size, info.known)).map { it.first }
     val picked = if (asking) faces.firstOrNull { it.id == tapped } ?: faces.firstOrNull() else null
+    // The page comes in over three frames, so a slow phone starts moving at once: the number in the middle, then the
+    // people and the words, then the rest. When you come back to the page it is whole from the start.
+    var parts by rememberSaveable(info.e164) { mutableIntStateOf(1) }
+    LaunchedEffect(info.e164) { while (parts < 3) { withFrameNanos { }; parts++ } }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)) {
         val top = with(density) { WindowInsets.statusBars.getTop(density).toDp() } + BAR
@@ -184,9 +192,9 @@ internal fun NumberPage(info: NumberInfo, actions: NumberActions, menu: @Composa
                     e164 = info.e164,
                     name = if (info.saved && !info.mine) info.name.text else null,
                     mine = info.mine,
-                    faces = faces.map { RingFace(it.id, it.name, it.id in info.newPeople) },
-                    more = if (info.takenOut || info.blocked || info.total <= 0) 0 else info.known - faces.size,
-                    strangers = if (info.takenOut || info.blocked) 0 else (info.total - info.known).coerceAtLeast(0),
+                    faces = if (parts < 2) emptyList() else faces.map { RingFace(it.id, it.name, it.id in info.newPeople) },
+                    more = if (parts < 2 || info.takenOut || info.blocked || info.total <= 0) 0 else info.known - faces.size,
+                    strangers = if (parts < 2 || info.takenOut || info.blocked) 0 else (info.total - info.known).coerceAtLeast(0),
                     level = if (info.total > 0) Levels.of(info.total, info.lowerBound) else null,
                     checking = (info.checking && info.card == null) || info.rechecking,
                     off = info.takenOut || info.blocked,
@@ -202,10 +210,13 @@ internal fun NumberPage(info: NumberInfo, actions: NumberActions, menu: @Composa
                 modifier = place,
             )
         }
+        // How wide the words and the buttons may be.
+        val room = (if (sideways) maxWidth - left else maxWidth) - 40.dp
         val words: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp)) {
-                Words(info, actions)
-                Actions(info, actions, picked)
+            if (parts >= 2) Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp)) {
+                Words(info, actions, room)
+                Actions(info, actions, picked, room)
+                if (parts < 3) return@Column
                 if (info.mine) Growth(info, actions)
                 // Whether they are on WhoHas is known once the answer is in.
                 if (info.canTell && !info.unanswered && !info.blocked && !info.takenOut) TellBlock(info, actions)
@@ -266,22 +277,20 @@ private const val SIDE = 0.47f
 
 /** The page's first line: on one line where it can be, a little smaller if need be, else on two even lines. */
 @Composable
-private fun Headline(text: String) {
+private fun Headline(text: String, room: Dp) {
     val wide = rememberWidths(FontWeight.Bold)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val unit = with(LocalDensity.current) { 25.sp.toDp().value / 25 }
-        val room = (maxWidth.value - 1) / (wide(text) * unit)
-        val size = if (room >= 25f || room < 20f) 25f else room
-        Text(text, fontSize = size.sp, lineHeight = (size * 1.2f).sp, letterSpacing = 0.sp, fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading, lineHeightStyle = EvenLines),
-            modifier = Modifier.semantics { heading() })
-    }
+    val unit = with(LocalDensity.current) { 25.sp.toDp().value / 25 }
+    val fits = (room.value - 1) / (wide(text) * unit)
+    val size = if (fits >= 25f || fits < 20f) 25f else fits
+    Text(text, fontSize = size.sp, lineHeight = (size * 1.2f).sp, letterSpacing = 0.sp, fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading, lineHeightStyle = EvenLines),
+        modifier = Modifier.semantics { heading() })
 }
 
 /** How many have it, how many of them you know, and what goes with that. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Words(info: NumberInfo, actions: NumberActions) {
+private fun Words(info: NumberInfo, actions: NumberActions, room: Dp) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().animateContentSize()) {
         // A name that isn't from your contacts always says whose word it is.
@@ -303,7 +312,8 @@ private fun Words(info: NumberInfo, actions: NumberActions) {
                 info.total <= 0 -> if (info.saved) HolderText.NO_ONE_ELSE else "No one on WhoHas has this number yet"
                 info.mine -> HolderText.haveYours(info.total, info.lowerBound)
                 else -> HolderText.haveThis(info.total, info.lowerBound)
-            }
+            },
+            room,
         )
         val line = when {
             info.takenOut -> "They removed this number from WhoHas."
@@ -359,7 +369,7 @@ private fun Words(info: NumberInfo, actions: NumberActions) {
 
 /** The one or two buttons under the count. */
 @Composable
-private fun Actions(info: NumberInfo, actions: NumberActions, picked: KnownPerson?) {
+private fun Actions(info: NumberInfo, actions: NumberActions, picked: KnownPerson?, room: Dp) {
     val last = info.calls.firstOrNull()
     // "Call back" when the last call was from them.
     val call = Pill(if (last != null && last.type != CallType.OUTGOING && last.type != CallType.OTHER) "Call back" else "Call", actions.call,
@@ -374,7 +384,7 @@ private fun Actions(info: NumberInfo, actions: NumberActions, picked: KnownPerso
         }
         else -> listOf(call)
     }
-    Pills(buttons, Modifier.padding(top = 18.dp, bottom = 20.dp))
+    Pills(buttons, room, Modifier.padding(top = 18.dp, bottom = 20.dp))
 }
 
 /** A button's words, what it does and how it looks. [short]: its words in less room, or null when there are none. */
@@ -388,47 +398,47 @@ private class Pill(
  * takes the room the second doesn't need, and after that the name gets shorter. Large text: one under the other.
  */
 @Composable
-private fun Pills(pills: List<Pill>, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val first = pills[0]
-        val second = pills.getOrNull(1)
-        if (second == null) {
-            PillButton(first.text, first.onClick, Modifier.fillMaxWidth(), first.blue, first.icon, first.iconTint)
-            return@BoxWithConstraints
+private fun Pills(pills: List<Pill>, all: Dp, modifier: Modifier = Modifier) {
+    val first = pills[0]
+    val second = pills.getOrNull(1)
+    if (second == null) {
+        PillButton(first.text, first.onClick, modifier.fillMaxWidth(), first.blue, first.icon, first.iconTint)
+        return
+    }
+    val wide = rememberWidths(FontWeight.SemiBold)
+    val letters = with(LocalDensity.current) { 17.sp.toDp().value }
+    fun need(text: String, icon: ImageVector?): Dp = (wide(text) * letters + 36f + if (icon != null) 27f else 0f).dp
+    val half = (all - GAP) / 2
+    val theirs = need(second.text, second.icon)
+    val room = maxOf(half, all - GAP - theirs)
+    // In a narrow room the words stay whole and the symbol goes ("Share in group"); then a name gets shorter.
+    val icon = first.icon?.takeIf { need(first.text, it) <= room }
+    val words = if (need(first.text, icon) <= room) first.text else first.short { need(it, icon) <= room }
+    if (theirs > all * 0.56f || (words == null && bigText())) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(GAP)) {
+            for (p in pills) PillButton(if (need(p.text, p.icon) <= all) p.text else p.short { need(it, p.icon) <= all } ?: p.text,
+                p.onClick, Modifier.fillMaxWidth(), p.blue, p.icon, p.iconTint)
         }
-        val wide = rememberWidths(FontWeight.SemiBold)
-        val letters = with(LocalDensity.current) { 17.sp.toDp().value }
-        fun need(text: String, icon: ImageVector?): Dp = (wide(text) * letters + 36f + if (icon != null) 27f else 0f).dp
-        val all = maxWidth
-        val half = (all - GAP) / 2
-        val theirs = need(second.text, second.icon)
-        val room = maxOf(half, maxWidth - GAP - theirs)
-        // In a narrow room the words stay whole and the symbol goes ("Share in group"); then a name gets shorter.
-        val icon = first.icon?.takeIf { need(first.text, it) <= room }
-        val words = if (need(first.text, icon) <= room) first.text else first.short { need(it, icon) <= room }
-        if (theirs > maxWidth * 0.56f || (words == null && bigText())) {
-            Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
-                for (p in pills) PillButton(if (need(p.text, p.icon) <= all) p.text else p.short { need(it, p.icon) <= all } ?: p.text,
-                    p.onClick, Modifier.fillMaxWidth(), p.blue, p.icon, p.iconTint)
-            }
-        } else {
-            val target = if (theirs > half) maxWidth - GAP - theirs else if (words != null && need(words, icon) <= half) half else room
-            val width by animateDpAsState(target, spring(stiffness = 500f), label = "ask")
-            Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                PillButton(words ?: first.text, first.onClick, Modifier.width(width), first.blue, icon, first.iconTint, lines = 1)
-                PillButton(second.text, second.onClick, Modifier.weight(1f), second.blue, second.icon, second.iconTint)
-            }
+    } else {
+        val target = if (theirs > half) all - GAP - theirs else if (words != null && need(words, icon) <= half) half else room
+        val width by animateDpAsState(target, spring(stiffness = 500f), label = "ask")
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP)) {
+            PillButton(words ?: first.text, first.onClick, Modifier.width(width), first.blue, icon, first.iconTint, lines = 1, changes = true)
+            PillButton(second.text, second.onClick, Modifier.weight(1f), second.blue, second.icon, second.iconTint)
         }
     }
 }
 
 private val GAP = 10.dp
 
-/** A round button, 50 dp high: blue for the page's main action, grey for the others. It gives a little when pressed. */
+/**
+ * A round button, 50 dp high: blue for the page's main action, grey for the others. It gives a little when
+ * pressed. [changes]: its words can change while you look ("Ask Priya"), and do so softly.
+ */
 @Composable
 internal fun PillButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, blue: Boolean = false, icon: ImageVector? = null, iconTint: Color = Color.Unspecified,
-    lines: Int = 2,
+    lines: Int = 2, changes: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -447,11 +457,13 @@ internal fun PillButton(
                     modifier = Modifier.size(symbol(20)))
                 Spacer(Modifier.width(7.dp))
             }
-            AnimatedContent(text, transitionSpec = { fadeIn(tween(160, 60)) togetherWith fadeOut(tween(90)) using SizeTransform(clip = false) },
-                contentAlignment = Alignment.Center, label = "words") { words ->
+            val label: @Composable (String) -> Unit = { words ->
                 Text(words, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold, maxLines = lines,
                     overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
+            if (!changes) label(text)
+            else AnimatedContent(text, transitionSpec = { fadeIn(tween(160, 60)) togetherWith fadeOut(tween(90)) using SizeTransform(clip = false) },
+                contentAlignment = Alignment.Center, label = "words") { label(it) }
         }
     }
 }
@@ -514,7 +526,6 @@ private fun Growth(info: NumberInfo, actions: NumberActions) {
 }
 
 /** Every call with this number, the newest first. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Calls(info: NumberInfo) {
     if (info.calls.isEmpty() || info.mine) return
@@ -528,9 +539,8 @@ private fun Calls(info: NumberInfo) {
                 val (icon, tint) = callSymbol(call)
                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(symbol(21)))
                 Spacer(Modifier.width(13.dp))
-                // The time beside the kind of call, or under it where both don't fit on one line.
-                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(callKind(call), fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp, modifier = Modifier.padding(end = 10.dp))
+                KindAndTime(Modifier.weight(1f)) {
+                    Text(callKind(call), fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp)
                     Text(timesTogether(callWhen(call.at, longDay = true).replaceFirstChar { it.uppercase() } +
                         (call.duration.takeIf { it > 0 && call.type != CallType.MISSED }?.let { " · ${durationText(it)}" } ?: "")),
                         fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, color = muted)
@@ -543,6 +553,24 @@ private fun Calls(info: NumberInfo) {
 }
 
 private const val SHOWN_CALLS = 5
+
+/** The kind of call and its time at the two ends of one line; where both don't fit, the time goes under the kind. */
+@Composable
+private fun KindAndTime(modifier: Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { parts, constraints ->
+    val wide = constraints.maxWidth
+    val oneLine = parts.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } + 10.dp.roundToPx() <= wide
+    val (kind, time) = parts.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+    if (oneLine) {
+        val tall = maxOf(kind.height, time.height)
+        layout(wide, tall) {
+            kind.placeRelative(0, (tall - kind.height) / 2)
+            time.placeRelative(wide - time.width, (tall - time.height) / 2)
+        }
+    } else layout(wide, kind.height + time.height) {
+        kind.placeRelative(0, 0)
+        time.placeRelative(0, kind.height)
+    }
+}
 
 /**
  * The people you know who have the number, in the order to ask them: from "You know 12 of them" and

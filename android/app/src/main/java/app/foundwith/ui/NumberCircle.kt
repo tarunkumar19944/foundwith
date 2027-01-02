@@ -1,5 +1,7 @@
 package app.foundwith.ui
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -62,14 +64,13 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -348,15 +349,19 @@ private fun ringNames(names: List<String>, places: Int, scale: Float): List<Stri
     }
 }
 
-/** How wide a text is, for each dp of text size. */
+/** How wide a text is, for each dp of text size. Asks the font itself: laying each text out first made the page slow to open. */
 @Composable
 internal fun rememberWidths(weight: FontWeight): (String) -> Float {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val style = TextStyle(fontFamily = MaterialTheme.typography.bodyLarge.fontFamily, fontFeatureSettings = MaterialTheme.typography.bodyLarge.fontFeatureSettings,
-        fontWeight = weight, letterSpacing = 0.sp, fontSize = with(density) { 100.dp.toSp() })
-    return remember(measurer, density, style) {
-        { text: String -> measurer.measure(text, style, softWrap = false, maxLines = 1).size.width / with(density) { 100.dp.toPx() } }
+    val family = MaterialTheme.typography.bodyLarge.fontFamily
+    val features = MaterialTheme.typography.bodyLarge.fontFeatureSettings
+    val fonts = LocalFontFamilyResolver.current
+    return remember(family, features, fonts, weight) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            typeface = fonts.resolve(family, weight).value as? Typeface
+            fontFeatureSettings = features
+            textSize = 100f
+        };
+        { text: String -> paint.measureText(text) / 100f * 1.005f }
     }
 }
 

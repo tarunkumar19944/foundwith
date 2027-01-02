@@ -1,0 +1,7 @@
+# The screens' own code, which Android prepares ahead of time once the app is installed, so a page opens
+# quickly also the first time (2 Jan 2027: a number's page took 0.1 to 0.4 s to appear on cheap phones).
+# The libraries bring their own lists.
+HSPLapp/foundwith/ui/**;->**(**)**
+HSPLapp/foundwith/core/**;->**(**)**
+Lapp/foundwith/ui/**;
+Lapp/foundwith/core/**;
