@@ -1,0 +1,42 @@
+> Task :app:mergeFullReleaseArtProfile
+> Task :app:expandFullReleaseArtProfileWildcards
+> Task :app:compileFullReleaseArtProfile
+app/build/intermediates/binary_art_profile_metadata
+app/build/intermediates/binary_art_profile_metadata/fullRelease/compileFullReleaseArtProfile
+app/build/intermediates/binary_art_profile_metadata/fullRelease/compileFullReleaseArtProfile/baseline.profm
+app/build/intermediates/binary_art_profile
+app/build/intermediates/binary_art_profile/fullRelease/compileFullReleaseArtProfile
+app/build/intermediates/binary_art_profile/fullRelease/compileFullReleaseArtProfile/baseline.prof
+app/build/intermediates/merged_art_profile
+app/build/intermediates/merged_art_profile/fullRelease/mergeFullReleaseArtProfile
+app/build/intermediates/merged_art_profile/fullRelease/mergeFullReleaseArtProfile/baseline-prof.txt
+app/build/intermediates/r8_art_profile
+app/build/intermediates/r8_art_profile/fullRelease/minifyFullReleaseWithR8/baseline-prof.txt
+app/build/intermediates/r8_art_profile/fullRelease/expandFullReleaseArtProfileWildcards
+app/build/intermediates/r8_art_profile/fullRelease/expandFullReleaseArtProfileWildcards/baseline-prof.txt
+app/build/intermediates/combined_art_profile
+app/build/intermediates/combined_art_profile/fullRelease/compileFullReleaseArtProfile
+app/build/intermediates/combined_art_profile/fullRelease/compileFullReleaseArtProfile/baseline-prof.txt
+app/build/intermediates/dex_metadata_directory/fullRelease/compileFullReleaseArtProfile
+app/build/intermediates/merged_startup_profile
+app/build/intermediates/merged_startup_profile/fullRelease/mergeFullReleaseStartupProfile
+app/build/intermediates/merged_art_profile/fullRelease/mergeFullReleaseArtProfile/baseline-prof.txt: 2784 lines, ours 4
+HSPLapp/foundwith/ui/**;->**(**)**
+HSPLapp/foundwith/core/**;->**(**)**
+Lapp/foundwith/ui/**;
+Lapp/foundwith/core/**;
+app/build/intermediates/r8_art_profile/fullRelease/minifyFullReleaseWithR8/baseline-prof.txt: 11260 lines, ours 1
+HSPLt0/e0;-><init>(Lapp/foundwith/MainActivity;)V
+app/build/intermediates/r8_art_profile/fullRelease/expandFullReleaseArtProfileWildcards/baseline-prof.txt: 38469 lines, ours 4185
+Lapp/foundwith/core/AccountText$WhenMappings;
+HSPLapp/foundwith/core/AccountText$WhenMappings;-><clinit>()V
+Lapp/foundwith/core/AccountText;
+HSPLapp/foundwith/core/AccountText;-><clinit>()V
+HSPLapp/foundwith/core/AccountText;-><init>()V
+grep: write error: Broken pipe
+app/build/intermediates/combined_art_profile/fullRelease/compileFullReleaseArtProfile/baseline-prof.txt: 11260 lines, ours 1
+HSPLt0/e0;-><init>(Lapp/foundwith/MainActivity;)V
+-rw-r--r-- 1 runner runner 4391 Jan  2 12:19 app/build/intermediates/binary_art_profile/fullRelease/compileFullReleaseArtProfile/baseline.prof
+-rw-r--r-- 1 runner runner  684 Jan  2 12:19 app/build/intermediates/binary_art_profile_metadata/fullRelease/compileFullReleaseArtProfile/baseline.profm
+     4391  1981-01-01 01:01   assets/dexopt/baseline.prof
+      684  1981-01-01 01:01   assets/dexopt/baseline.profm
