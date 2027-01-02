@@ -157,7 +157,7 @@ class NumberPageTest {
     fun theyComeOutOfTheNumber() {
         compose.mainClock.autoAdvance = false
         compose.setContent { FoundWithTheme(dark = false) { Surface(Modifier.fillMaxSize()) { NumberPage(info(), NumberActions(), dots) } } }
-        for ((i, step) in listOf(48L, 160L, 160L, 200L, 240L, 400L).withIndex()) {
+        for ((i, step) in listOf(16L, 48L, 128L, 128L, 160L, 200L, 240L, 400L).withIndex()) {
             compose.mainClock.advanceTimeBy(step)
             draw("03-opening-${i + 1}")
         }

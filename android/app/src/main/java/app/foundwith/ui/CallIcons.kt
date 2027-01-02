@@ -28,12 +28,12 @@ object CallIcons {
     val Called = build("Called", PHONE, "M15 3h6v6M21 3l-6 6")
     val Rejected = build("Rejected", PHONE, "M3 3l18 18")
     val Phone = build("Phone", PHONE)
-    /** For a number's page (2 Jan 2027): back, copy, and someone you don't know. */
+    /** For a number's page (2 Jan 2027): back, copy, and someone you don't know (drawn by the Circle itself). */
     val Back = build("Back", "M19 12H5M11 6l-6 6l6 6")
     val Copy = build("Copy", "M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
         "M5 15.7a2 2 0 0 1-1-1.7V6a2 2 0 0 1 2-2h8a2 2 0 0 1 1.7 1")
-    val Someone = build("Someone", "M8.4 7.6a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0-7.2 0",
-        "M5.4 18.6a4 4 0 0 1 4-4h5.2a4 4 0 0 1 4 4a1.8 1.8 0 0 1-1.8 1.8H7.2a1.8 1.8 0 0 1-1.8-1.8z")
+    const val SOMEONE = "M8.4 7.6a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0-7.2 0" +
+        "M5.4 18.6a4 4 0 0 1 4-4h5.2a4 4 0 0 1 4 4a1.8 1.8 0 0 1-1.8 1.8H7.2a1.8 1.8 0 0 1-1.8-1.8z"
     /** An arrow up: what is sent, on the Allow call log card. */
     val Sent = build("Sent", "M12 20V5M5.5 11.5L12 5l6.5 6.5")
 

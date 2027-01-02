@@ -1,15 +1,13 @@
 package app.foundwith.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -169,12 +167,15 @@ internal fun NumberPage(info: NumberInfo, actions: NumberActions, menu: @Composa
     // Whom the Ask button names: the first one, until another face is tapped.
     val asking = !info.saved && !info.mine && !info.takenOut && !info.blocked
     var tapped by rememberSaveable(info.e164) { mutableStateOf<String?>(null) }
-    val faces = if (info.takenOut || info.blocked || info.total <= 0) emptyList() else info.people.take(Circle.faces(info.people.size, info.known)).map { it.first }
+    val faces = remember(info) {
+        if (info.takenOut || info.blocked || info.total <= 0) emptyList() else info.people.take(Circle.faces(info.people.size, info.known)).map { it.first }
+    }
     val picked = if (asking) faces.firstOrNull { it.id == tapped } ?: faces.firstOrNull() else null
-    // The page comes in over three frames, so a slow phone starts moving at once: the number in the middle, then the
-    // people and the words, then the rest. When you come back to the page it is whole from the start.
+    // The page comes in over a few frames, so the number is there at once also on a slow phone: first the number in the
+    // middle, then the words and the buttons, then the people (still behind the number) and your calls. Only when all
+    // is there do the people come out, so nothing holds up the movement. Back on the page, it is whole from the start.
     var parts by rememberSaveable(info.e164) { mutableIntStateOf(1) }
-    LaunchedEffect(info.e164) { while (parts < 3) { withFrameNanos { }; parts++ } }
+    LaunchedEffect(info.e164) { while (parts < READY) { withFrameNanos { }; parts++ } }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)) {
         val top = with(density) { WindowInsets.statusBars.getTop(density).toDp() } + BAR
@@ -186,19 +187,24 @@ internal fun NumberPage(info: NumberInfo, actions: NumberActions, menu: @Composa
         val below = 44f + 121f * density.fontScale.coerceAtMost(1.15f) + if (!info.saved && info.name.source != NameSource.NUMBER) 42f else 0f
         val scale = if (sideways) Circle.scale(left.value, (maxHeight - top).value, 0f) else Circle.scale(maxWidth.value, (maxHeight - top).value, below)
 
+        val people = parts >= 3
+        val view = remember(info, people) {
+            val nobody = !people || info.takenOut || info.blocked || info.total <= 0
+            CircleView(
+                e164 = info.e164,
+                name = if (info.saved && !info.mine) info.name.text else null,
+                mine = info.mine,
+                faces = if (nobody) emptyList() else faces.map { RingFace(it.id, it.name, it.id in info.newPeople) },
+                more = if (nobody) 0 else info.known - faces.size,
+                strangers = if (nobody) 0 else (info.total - info.known).coerceAtLeast(0),
+                level = if (info.total > 0) Levels.of(info.total, info.lowerBound) else null,
+                checking = (info.checking && info.card == null) || info.rechecking,
+                off = info.takenOut || info.blocked,
+            )
+        }
         val circle: @Composable (Modifier) -> Unit = { place ->
             NumberCircle(
-                CircleView(
-                    e164 = info.e164,
-                    name = if (info.saved && !info.mine) info.name.text else null,
-                    mine = info.mine,
-                    faces = if (parts < 2) emptyList() else faces.map { RingFace(it.id, it.name, it.id in info.newPeople) },
-                    more = if (parts < 2 || info.takenOut || info.blocked || info.total <= 0) 0 else info.known - faces.size,
-                    strangers = if (parts < 2 || info.takenOut || info.blocked) 0 else (info.total - info.known).coerceAtLeast(0),
-                    level = if (info.total > 0) Levels.of(info.total, info.lowerBound) else null,
-                    checking = (info.checking && info.card == null) || info.rechecking,
-                    off = info.takenOut || info.blocked,
-                ),
+                view,
                 scale = scale,
                 picked = picked?.id,
                 onFace = { face ->
@@ -208,6 +214,7 @@ internal fun NumberPage(info: NumberInfo, actions: NumberActions, menu: @Composa
                 onMore = actions.people,
                 onMiddle = actions.copy,
                 modifier = place,
+                go = parts >= READY,
             )
         }
         // How wide the words and the buttons may be.
@@ -216,7 +223,7 @@ internal fun NumberPage(info: NumberInfo, actions: NumberActions, menu: @Composa
             if (parts >= 2) Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp)) {
                 Words(info, actions, room)
                 Actions(info, actions, picked, room)
-                if (parts < 3) return@Column
+                if (parts < 4) return@Column
                 if (info.mine) Growth(info, actions)
                 // Whether they are on WhoHas is known once the answer is in.
                 if (info.canTell && !info.unanswered && !info.blocked && !info.takenOut) TellBlock(info, actions)
@@ -271,6 +278,9 @@ internal fun NumberPage(info: NumberInfo, actions: NumberActions, menu: @Composa
 
 /** The bar with the arrow, Copy and ⋮. */
 private val BAR = 48.dp
+
+/** How many frames the page takes to be whole: the number, the words, the people, your calls, and one to settle. */
+private const val READY = 5
 
 /** The Circle's share of the width on a phone held sideways. */
 private const val SIDE = 0.47f
@@ -457,13 +467,8 @@ internal fun PillButton(
                     modifier = Modifier.size(symbol(20)))
                 Spacer(Modifier.width(7.dp))
             }
-            val label: @Composable (String) -> Unit = { words ->
-                Text(words, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold, maxLines = lines,
-                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-            }
-            if (!changes) label(text)
-            else AnimatedContent(text, transitionSpec = { fadeIn(tween(160, 60)) togetherWith fadeOut(tween(90)) using SizeTransform(clip = false) },
-                contentAlignment = Alignment.Center, label = "words") { label(it) }
+            Text(text, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold, maxLines = lines,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = if (changes) Modifier.comesInSoftly(text) else Modifier)
         }
     }
 }
@@ -471,6 +476,15 @@ internal fun PillButton(
 /** A symbol beside words: it grows with them, up to half as big again. */
 @Composable
 private fun symbol(size: Int): Dp = (size * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).dp
+
+/** New words come in softly; the first ones are simply there. */
+@Composable
+private fun Modifier.comesInSoftly(words: String): Modifier {
+    val times = remember { intArrayOf(0) }
+    val here = remember(words) { Animatable(if (times[0]++ == 0) 1f else 0f) }
+    LaunchedEffect(here) { here.animateTo(1f, tween(220)) }
+    return graphicsLayer { alpha = here.value }
+}
 
 private enum class Kind { GREY, BLUE, GREEN, GOLD }
 

@@ -58,11 +58,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalView
@@ -154,9 +157,10 @@ private fun FaceMark(name: String, ink: Color, scale: Float) {
 private fun drawn(size: Float): TextUnit = with(LocalDensity.current) { size.dp.toSp() }
 
 /**
- * The Circle (Y, 2 Jan 2027). The first time a number's page opens, the middle grows in and the people
- * come out of it one after the other; that is not repeated when you come back to the page. With the
- * phone's animations off, everyone is simply there.
+ * The Circle (Y, 2 Jan 2027). The number is there at once. The first time the page opens, the middle then
+ * swells a little and the people come out of it one after the other; that is not repeated when you come
+ * back to the page. With the phone's animations off, everyone is simply there.
+ *  - [go]: the rest of the page is ready, so nothing holds up the movement.
  *  - [onFace]: a tap on someone. [picked] is who the Ask button names, a little bigger than the others;
  *    null where nobody is asked (a contact's page, your own).
  */
@@ -169,6 +173,7 @@ internal fun NumberCircle(
     onMore: () -> Unit,
     onMiddle: () -> Unit,
     modifier: Modifier = Modifier,
+    go: Boolean = true,
 ) {
     val colours = circleColours()
     val places = view.faces.size + if (view.more > 0) 1 else 0
@@ -180,26 +185,16 @@ internal fun NumberCircle(
     val grown = remember(view.e164) { Animatable(if (came) 1f else 0f) }
     val out = remember(view.e164) { Animatable(if (came) 1f else 0f) }
     val someone = places > 0 || figures.isNotEmpty()
-    LaunchedEffect(view.e164) { grown.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 340f)) }
-    LaunchedEffect(view.e164, someone) {
-        if (!someone) return@LaunchedEffect
+    LaunchedEffect(view.e164, go) { if (go) grown.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 320f)) }
+    LaunchedEffect(view.e164, go && someone) {
+        if (!go || !someone) return@LaunchedEffect
         came = true
         out.animateTo(1f, tween(durationMillis = 900, easing = LinearEasing))
     }
 
     Box(modifier.fillMaxWidth().height((Circle.HEIGHT * scale).dp).then(if (picked != null) Modifier.selectableGroup() else Modifier)) {
         Rings(colours, scale, view.checking, appeared = { grown.value })
-        for ((i, spot) in figures.withIndex()) {
-            Box(
-                place(spot.x, spot.y - Circle.FIGURE, scale).size((2 * Circle.FIGURE * scale).dp).graphicsLayer {
-                    val here = ((out.value - 0.5f - 0.04f * i) / 0.22f).coerceIn(0f, 1f)
-                    alpha = here
-                    scaleX = 0.5f + 0.5f * here
-                    scaleY = scaleX
-                }.background(colours.figure, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Icon(CallIcons.Someone, contentDescription = null, tint = colours.onFigure, modifier = Modifier.size((15 * scale).dp)) }
-        }
+        if (figures.isNotEmpty()) Figures(figures, colours, scale, appeared = { out.value })
         val names = ringNames(view.faces.map { it.name }, places, scale)
         for ((i, face) in view.faces.withIndex()) key(face.id) {
             val (tint, ink) = colours.faces[tints[i]]
@@ -229,9 +224,29 @@ internal fun NumberCircle(
 private fun BoxScope.place(x: Float, top: Float, scale: Float): Modifier =
     Modifier.align(Alignment.TopCenter).absoluteOffset(x = (x * scale).dp, y = ((Circle.MIDDLE_Y + top) * scale).dp)
 
+/** The people you don't know: small grey figures, drawn together in one go (one by one they made the page slow to open). */
+@Composable
+private fun Figures(spots: List<Circle.Spot>, colours: CircleColours, scale: Float, appeared: () -> Float) {
+    val person = remember { PathParser().parsePathString(CallIcons.SOMEONE).toPath() }
+    Canvas(Modifier.fillMaxSize()) {
+        val one = scale.dp.toPx()
+        for ((i, spot) in spots.withIndex()) {
+            val here = ((appeared() - 0.5f - 0.04f * i) / 0.22f).coerceIn(0f, 1f)
+            if (here <= 0f) continue
+            val at = Offset(size.width / 2 + spot.x * one, (Circle.MIDDLE_Y + spot.y) * one)
+            val big = 0.5f + 0.5f * here
+            drawCircle(colours.figure, Circle.FIGURE * one * big, at, alpha = here)
+            val line = 15f / 24f * one * big                                // the drawing is 24 wide and stands 15 wide
+            withTransform({ translate(at.x - 12 * line, at.y - 12 * line); scale(line, line, Offset.Zero) }) {
+                drawPath(person, colours.onFigure, alpha = here, style = Stroke(2.1f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+    }
+}
+
 @Composable
 private fun Rings(colours: CircleColours, scale: Float, checking: Boolean, appeared: () -> Float) {
-    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = appeared().coerceIn(0f, 1f) }) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = (0.35f + 0.65f * appeared()).coerceIn(0f, 1f) }) {
         val middle = Offset(size.width / 2, (Circle.MIDDLE_Y * scale).dp.toPx())
         drawCircle(colours.ring, (Circle.RING * scale).dp.toPx(), middle, style = Stroke(1.5.dp.toPx()))
         drawCircle(colours.outer, (Circle.OUTER * scale).dp.toPx(), middle, style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round,
@@ -393,10 +408,8 @@ private fun BoxScope.Middle(view: CircleView, scale: Float, colours: CircleColou
     Box(
         place(0f, -Circle.MIDDLE, scale).size((2 * Circle.MIDDLE * scale).dp)
             .graphicsLayer {
-                val here = appeared()
-                scaleX = 0.5f + 0.5f * here
+                scaleX = 0.88f + 0.12f * appeared()
                 scaleY = scaleX
-                alpha = (here * 2f).coerceIn(0f, 1f)
             }
             .clip(CircleShape).background(if (view.off) colours.figure else colours.middle)
             .then(if (edge != null) Modifier.border(around, edge, CircleShape) else Modifier)
